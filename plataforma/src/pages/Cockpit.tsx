@@ -138,10 +138,11 @@ function Geral({ resumo, totais, csat }: { resumo: Resumo[]; totais: { perda: nu
   const est = (v: number | null, s: 'menor' | 'maior', bom: number, ruim: number) => (v === null ? 'off' : v <= -1 ? 'off' : (({ '#34d399': 'ok', '#fbbf24': 'atencao', '#f87171': 'critico' } as Record<string, 'ok' | 'atencao' | 'critico'>)[corFaixa(v, s, bom, ruim)] ?? 'off'))
   const luzQtd = (n: number, atencao = 1, critico = 3): 'ok' | 'atencao' | 'critico' => (n === 0 ? 'ok' : n >= critico ? 'critico' : n >= atencao ? 'atencao' : 'ok')
   return (
-    <div className="rounded-2xl bg-[#0e1320] p-4 text-[#e6ebf5] sm:p-6">
-      <div className="mb-1 flex items-baseline justify-between gap-2">
-        <h2 className="text-sm font-semibold text-[#e6ebf5]">Equipe</h2>
-        <span className="text-[11px] text-[#8a94ab]">{resumo.length} analista(s) no período</span>
+    <div className="space-y-5">
+      <Card>
+      <div className="mb-2 flex items-baseline justify-between gap-2">
+        <h2 className="text-sm font-semibold text-ink">Equipe</h2>
+        <span className="text-[11px] text-slate-500">{resumo.length} analista(s) no período</span>
       </div>
       <div className="grid grid-cols-2 gap-x-2 gap-y-4 lg:grid-cols-4">
         <Gauge grande valor={totais.uso} rotulo="Uso da ferramenta" sub="dias úteis com acesso" sentido="maior" bom={90} ruim={70} titulo="Dias úteis em que abriu a plataforma ÷ dias úteis do período" />
@@ -149,16 +150,17 @@ function Geral({ resumo, totais, csat }: { resumo: Resumo[]; totais: { perda: nu
         <Gauge grande valor={totais.tarefas} rotulo="Tarefas concluídas" sub="do To do diário" sentido="maior" bom={80} ruim={60} />
         <Gauge grande valor={csatGeral} rotulo="C-SAT geral" sub={csat ? csat.geral.n + ' respostas' : ''} sentido="maior" bom={80} ruim={60} />
       </div>
+      </Card>
 
-      <div className="mt-6 grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         {resumo.map((r) => {
           const perda = pct(r.ativ_perdidas, r.ativ_prazo), uso = pct(r.dias_com_acesso, r.dias_uteis), jorn = pct(r.dias_com_jornada, r.dias_uteis)
           const tar = pct(r.feitas, r.tarefas), fix = pct(r.fixas_feitas, r.fixas), cs = csatDe(r), fora = pct(r.chamados_carteira_fora, r.chamados_carteira_periodo)
           return (
-            <section key={r.id} className="rounded-xl border border-[#26304a] bg-[#151b2b] p-4">
+            <Card key={r.id} className="!p-4">
               <div className="mb-2 flex items-baseline justify-between gap-2">
-                <h3 className="text-base font-semibold text-[#e6ebf5]">{r.nome}</h3>
-                <span className="text-[11px] text-[#8a94ab]">{r.clientes.length ? r.clientes.length + ' cliente' + (r.clientes.length > 1 ? 's' : '') : 'sem carteira'}</span>
+                <h3 className="text-base font-semibold text-ink">{r.nome}</h3>
+                <span className="text-[11px] text-slate-500">{r.clientes.length ? r.clientes.length + ' cliente' + (r.clientes.length > 1 ? 's' : '') : 'sem carteira'}</span>
               </div>
               <div className="grid grid-cols-3 gap-1">
                 <Gauge valor={uso} rotulo="Uso" sub={`${r.dias_com_acesso}/${r.dias_uteis} dias`} sentido="maior" bom={90} ruim={70} titulo="Dias úteis com acesso à plataforma ÷ dias úteis" />
@@ -173,16 +175,16 @@ function Geral({ resumo, totais, csat }: { resumo: Resumo[]; totais: { perda: nu
                 <Luz rotulo="Atividades em atraso" valor={String(r.ativ_atrasadas_total)} estado={luzQtd(r.ativ_atrasadas_total)} titulo="Hoje, independente do período" />
                 <Luz rotulo="Melhorias atrasadas" valor={String(r.melhorias_atrasadas)} estado={luzQtd(r.melhorias_atrasadas, 1, 2)} />
               </div>
-              <div className="mt-3 grid grid-cols-4 gap-2 border-t border-[#26304a] pt-3 text-center">
+              <div className="mt-3 grid grid-cols-4 gap-2 border-t border-linha pt-3 text-center">
                 {([['1º acesso', hm(r.primeiro_acesso_min)], ['1º check', hm(r.primeiro_check_min)], ['Blocos fim.', String(r.blocos_finalizados)], ['Chamados abertos', String(r.chamados_carteira_abertos)]] as [string, string][]).map(([l, v]) => (
-                  <div key={l}><div className="font-mono text-lg tabular-nums text-[#22d3ee]">{v}</div><div className="text-[10px] text-[#8a94ab]">{l}</div></div>
+                  <div key={l}><div className="text-lg font-semibold tabular-nums text-ink">{v}</div><div className="text-[10px] text-slate-500">{l}</div></div>
                 ))}
               </div>
-            </section>
+            </Card>
           )
         })}
       </div>
-      <p className="mt-4 text-[11px] text-[#8a94ab]">Zonas do velocímetro: verde = dentro do esperado, âmbar = atenção, vermelho = crítico. Passe o mouse sobre um indicador para ver como é calculado. O horário médio do 1º acesso considera só os dias registrados pela plataforma (não o histórico importado). A escala da perda de prazo vai até 40%.</p>
+      <p className="text-[11px] text-slate-500">Zonas do velocímetro: verde = dentro do esperado, âmbar = atenção, vermelho = crítico. Passe o mouse sobre um indicador para ver como é calculado. O horário médio do 1º acesso considera só os dias registrados pela plataforma (não o histórico importado). A escala da perda de prazo vai até 40%.</p>
     </div>
   )
 }
