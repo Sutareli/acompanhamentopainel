@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthContext'
 import { addDays, DEFAULT_BLOCKS, fmtDate, todayStr } from '../lib/rules'
-import { btnG, btnP, btnSm, Card, Chip, Empty, Field, inp, Msg } from '../components/ui'
+import { btnG, btnP, btnSm, Card, Chip, Empty, Field, inp, Modal, Msg } from '../components/ui'
 import { confirmar } from '../components/Confirm'
 
 interface Pessoa { id: string; nome: string; perfil: string }
@@ -24,6 +24,8 @@ export default function AtividadesFixas({ somenteLeitura = false }: { somenteLei
   const [dias, setDias] = useState<number[]>([1, 2, 3, 4, 5])
   const [ini, setIni] = useState(todayStr()); const [fim, setFim] = useState('')
   const hoje = todayStr()
+  const [ed, setEd] = useState<Fixa | null>(null)   // atividade em edição
+  const [edDesc, setEdDesc] = useState(''); const [edBloco, setEdBloco] = useState(1); const [edDias, setEdDias] = useState<number[]>([]); const [edIni, setEdIni] = useState(''); const [edFim, setEdFim] = useState('')
 
   const load = useCallback(async () => {
     const [p, f, r] = await Promise.all([
@@ -49,6 +51,18 @@ export default function AtividadesFixas({ somenteLeitura = false }: { somenteLei
     const r = await supabase.from('atividades_fixas').insert(alvo.map((id) => ({ analista_id: id, descricao: d, bloco_numero: bloco, dias, data_inicio: ini, data_fim: fim || null, criado_por: profile!.id })))
     if (r.error) { setErr('Não foi possível salvar: ' + r.error.message); return }
     setDesc(''); setOk(alvo.length > 1 ? `Atividade criada para ${alvo.length} pessoas. Ela aparece no To do diário de cada uma a partir do próximo acesso.` : 'Atividade criada. Ela aparece no To do diário da pessoa a partir do próximo acesso.'); setErr(''); load()
+  }
+  function abrirEdicao(f: Fixa) { setEd(f); setEdDesc(f.descricao); setEdBloco(f.bloco_numero); setEdDias([...f.dias]); setEdIni(f.data_inicio); setEdFim(f.data_fim || ''); setErr('') }
+  async function salvarEdicao() {
+    if (!ed) return
+    const d = edDesc.trim()
+    if (!d) { setErr('Escreva a atividade.'); return }
+    if (!edDias.length) { setErr('Marque ao menos um dia da semana.'); return }
+    if (!edIni) { setErr('Informe a data de início.'); return }
+    if (edFim && edFim < edIni) { setErr('A data final não pode ser anterior ao início.'); return }
+    const r = await supabase.rpc('fixa_editar', { p_id: ed.id, p_descricao: d, p_bloco: edBloco, p_dias: edDias, p_inicio: edIni, p_fim: edFim || null })
+    if (r.error) { setErr('Não foi possível salvar: ' + r.error.message + ' (a migração 042 foi executada?)'); return }
+    setEd(null); setOk('Atividade atualizada. O To do de hoje em diante da pessoa já reflete a mudança; o que foi feito em dias passados não muda.'); load()
   }
   async function alternar(f: Fixa) {
     const r = await supabase.from('atividades_fixas').update({ ativa: !f.ativa }).eq('id', f.id)
@@ -98,7 +112,7 @@ export default function AtividadesFixas({ somenteLeitura = false }: { somenteLei
           <button className={btnP} onClick={adicionar}>Adicionar atividade</button>
         </div>
       </Card>}
-      {somenteLeitura && <Msg kind="aviso">Somente consulta: só o Analista Sr e o Gerente criam, pausam ou excluem atividades fixas.</Msg>}
+      {somenteLeitura && <Msg kind="aviso">Somente consulta: só Analista Sr, Gerente e Diretor criam, editam, pausam ou excluem atividades fixas.</Msg>}
 
       {porPessoa.length === 0 ? <Card><Empty>Nenhuma atividade fixa cadastrada.</Empty></Card> : porPessoa.map(({ p, itens }) => (
         <Card key={p.id} className="!p-0 overflow-x-auto">
@@ -114,11 +128,31 @@ export default function AtividadesFixas({ somenteLeitura = false }: { somenteLei
                   <td>{fmtDate(f.data_inicio)}{f.data_fim ? ` a ${fmtDate(f.data_fim)}` : ' em diante'}</td>
                   <td>{situacaoHoje(f)}</td>
                   <td>{resumo(f)}</td>
-                  <td className="whitespace-nowrap pr-4 text-right">{!somenteLeitura && <><button className={btnG + ' ' + btnSm} onClick={() => alternar(f)}>{f.ativa ? 'Pausar' : 'Reativar'}</button> <button className={btnG + ' ' + btnSm} onClick={() => excluir(f)}>Excluir</button></>}</td>
+                  <td className="whitespace-nowrap pr-4 text-right">{!somenteLeitura && <><button className={btnG + ' ' + btnSm} onClick={() => abrirEdicao(f)}>Editar</button> <button className={btnG + ' ' + btnSm} onClick={() => alternar(f)}>{f.ativa ? 'Pausar' : 'Reativar'}</button> <button className={btnG + ' ' + btnSm} onClick={() => excluir(f)}>Excluir</button></>}</td>
                 </tr>))}
             </tbody>
           </table>
         </Card>))}
+
+      {ed && (
+        <Modal title="Editar atividade fixa" onClose={() => setEd(null)} wide>
+          <div className="space-y-3">
+            <p className="text-sm text-slate-500">Vale só para a atividade de <b>{pessoas.find((x) => x.id === ed.analista_id)?.nome || 'esta pessoa'}</b>. Texto, bloco e dias mudam no To do de hoje em diante (o que já foi feito em dias passados fica como está).</p>
+            {err && <Msg kind="erro">{err}</Msg>}
+            <Field label="Atividade"><input className={inp} maxLength={300} value={edDesc} onChange={(e) => setEdDesc(e.target.value)} autoFocus /></Field>
+            <Field label="Bloco do dia"><select className={inp} value={edBloco} onChange={(e) => setEdBloco(Number(e.target.value))}>{DEFAULT_BLOCKS.map((b, i) => <option key={i} value={i + 1}>{i + 1}. {b.nome}</option>)}</select></Field>
+            <fieldset><legend className="mb-1 text-xs text-slate-600">Recorrência (dias da semana)</legend>
+              <div className="flex flex-wrap gap-1">{DIAS.map(([n, l]) => (
+                <button type="button" key={n} aria-pressed={edDias.includes(n)} onClick={() => setEdDias((d) => (d.includes(n) ? d.filter((x) => x !== n) : [...d, n].sort()))}
+                  className={'rounded-md border px-2.5 py-1 text-xs font-medium ' + (edDias.includes(n) ? 'border-navy bg-navy text-white' : 'border-slate-300 bg-white text-slate-600')}>{l}</button>))}</div>
+            </fieldset>
+            <div className="flex flex-wrap gap-4">
+              <Field label="Vale a partir de"><input type="date" className={inp + ' !w-auto'} value={edIni} onChange={(e) => setEdIni(e.target.value)} /></Field>
+              <Field label="Até (opcional)"><input type="date" className={inp + ' !w-auto'} value={edFim} onChange={(e) => setEdFim(e.target.value)} /></Field>
+            </div>
+            <div className="flex justify-end gap-2 pt-1"><button className={btnG} onClick={() => setEd(null)}>Cancelar</button><button className={btnP} onClick={salvarEdicao}>Salvar alterações</button></div>
+          </div>
+        </Modal>)}
     </div>
   )
 }
