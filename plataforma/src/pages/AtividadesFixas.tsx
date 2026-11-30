@@ -26,6 +26,7 @@ export default function AtividadesFixas({ somenteLeitura = false }: { somenteLei
   const hoje = todayStr()
   const [ed, setEd] = useState<Fixa | null>(null)   // atividade em edição
   const [edDesc, setEdDesc] = useState(''); const [edBloco, setEdBloco] = useState(1); const [edDias, setEdDias] = useState<number[]>([]); const [edIni, setEdIni] = useState(''); const [edFim, setEdFim] = useState('')
+  const [edTodos, setEdTodos] = useState(true)   // aplicar também às demais pessoas que têm a mesma atividade
 
   const load = useCallback(async () => {
     const [p, f, r] = await Promise.all([
@@ -52,7 +53,9 @@ export default function AtividadesFixas({ somenteLeitura = false }: { somenteLei
     if (r.error) { setErr('Não foi possível salvar: ' + r.error.message); return }
     setDesc(''); setOk(alvo.length > 1 ? `Atividade criada para ${alvo.length} pessoas. Ela aparece no To do diário de cada uma a partir do próximo acesso.` : 'Atividade criada. Ela aparece no To do diário da pessoa a partir do próximo acesso.'); setErr(''); load()
   }
-  function abrirEdicao(f: Fixa) { setEd(f); setEdDesc(f.descricao); setEdBloco(f.bloco_numero); setEdDias([...f.dias]); setEdIni(f.data_inicio); setEdFim(f.data_fim || ''); setErr('') }
+  const mesma = (a: Fixa, b: Fixa) => a.descricao === b.descricao && a.bloco_numero === b.bloco_numero && a.data_inicio === b.data_inicio && (a.data_fim || '') === (b.data_fim || '') && [...a.dias].sort().join() === [...b.dias].sort().join()
+  const irmas = (f: Fixa | null) => (f ? fixas.filter((x) => x.id !== f.id && mesma(x, f)) : [])   // mesma atividade criada para outras pessoas (ex.: "Todos")
+  function abrirEdicao(f: Fixa) { setEdTodos(true); setEd(f); setEdDesc(f.descricao); setEdBloco(f.bloco_numero); setEdDias([...f.dias]); setEdIni(f.data_inicio); setEdFim(f.data_fim || ''); setErr('') }
   async function salvarEdicao() {
     if (!ed) return
     const d = edDesc.trim()
@@ -60,9 +63,12 @@ export default function AtividadesFixas({ somenteLeitura = false }: { somenteLei
     if (!edDias.length) { setErr('Marque ao menos um dia da semana.'); return }
     if (!edIni) { setErr('Informe a data de início.'); return }
     if (edFim && edFim < edIni) { setErr('A data final não pode ser anterior ao início.'); return }
-    const r = await supabase.rpc('fixa_editar', { p_id: ed.id, p_descricao: d, p_bloco: edBloco, p_dias: edDias, p_inicio: edIni, p_fim: edFim || null })
-    if (r.error) { setErr('Não foi possível salvar: ' + r.error.message + ' (a migração 042 foi executada?)'); return }
-    setEd(null); setOk('Atividade atualizada. O To do de hoje em diante da pessoa já reflete a mudança; o que foi feito em dias passados não muda.'); load()
+    const alvos = [ed, ...(edTodos ? irmas(ed) : [])]
+    for (const f of alvos) {
+      const r = await supabase.rpc('fixa_editar', { p_id: f.id, p_descricao: d, p_bloco: edBloco, p_dias: edDias, p_inicio: edIni, p_fim: edFim || null })
+      if (r.error) { setErr('Não foi possível salvar: ' + r.error.message + ' (a migração 042 foi executada?)'); load(); return }
+    }
+    setEd(null); setOk((alvos.length > 1 ? `Atividade atualizada para ${alvos.length} pessoas.` : 'Atividade atualizada.') + " O To do de hoje em diante já reflete a mudança; o que foi feito em dias passados não muda."); load()
   }
   async function alternar(f: Fixa) {
     const r = await supabase.from('atividades_fixas').update({ ativa: !f.ativa }).eq('id', f.id)
@@ -137,7 +143,12 @@ export default function AtividadesFixas({ somenteLeitura = false }: { somenteLei
       {ed && (
         <Modal title="Editar atividade fixa" onClose={() => setEd(null)} wide>
           <div className="space-y-3">
-            <p className="text-sm text-slate-500">Vale só para a atividade de <b>{pessoas.find((x) => x.id === ed.analista_id)?.nome || 'esta pessoa'}</b>. Texto, bloco e dias mudam no To do de hoje em diante (o que já foi feito em dias passados fica como está).</p>
+            <p className="text-sm text-slate-500">Atividade de <b>{pessoas.find((x) => x.id === ed.analista_id)?.nome || 'esta pessoa'}</b>. Texto, bloco e dias mudam no To do de hoje em diante (o que já foi feito em dias passados fica como está).</p>
+            {irmas(ed).length > 0 && (
+              <label className="flex items-start gap-2 rounded-md border border-linha bg-slate-50 p-3 text-sm text-ink">
+                <input type="checkbox" className="mt-0.5" checked={edTodos} onChange={(e) => setEdTodos(e.target.checked)} />
+                <span><b>Aplicar a todos</b> que têm esta mesma atividade ({irmas(ed).length + 1} pessoas: {[ed, ...irmas(ed)].map((f) => pessoas.find((x) => x.id === f.analista_id)?.nome).filter(Boolean).join(', ')}). Desmarque para mudar só a de {pessoas.find((x) => x.id === ed.analista_id)?.nome || 'esta pessoa'}.</span>
+              </label>)}
             {err && <Msg kind="erro">{err}</Msg>}
             <Field label="Atividade"><input className={inp} maxLength={300} value={edDesc} onChange={(e) => setEdDesc(e.target.value)} autoFocus /></Field>
             <Field label="Bloco do dia"><select className={inp} value={edBloco} onChange={(e) => setEdBloco(Number(e.target.value))}>{DEFAULT_BLOCKS.map((b, i) => <option key={i} value={i + 1}>{i + 1}. {b.nome}</option>)}</select></Field>
