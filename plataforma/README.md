@@ -528,3 +528,10 @@ Menu **Cockpit** (Diretor, Gerente e Analista Sr; para o Diretor fica em "Demais
 - **Linha do tempo** — escolha analista e dia: faixas de *ferramenta aberta*, *blocos*, *checks* e *ações* (criou/atualizou/excluiu) mais a sequência do dia, e a tabela dos últimos dias úteis (acesso e 1º→último check).
 - **Carteiras** — define de qual analista é cada cliente (lista vem do C-SAT e dos chamados; o nome precisa bater com as bases). Cada cliente tem um único analista.
 - Os horários de uso detalhados (sessões) só são guardados **a partir desta atualização** (tabela `acesso_pings`, 1 registro a cada ~10 min com a aba aberta, mantidos por 120 dias). Antes disso há só o primeiro/último acesso do dia, os checks, os blocos e as ações.
+
+## Log de atividade e comportamento de uso (migrações 044 e 045)
+Rode `supabase/044_log_atividade.sql` e `045_cockpit_uso.sql` (já aplicadas no banco do projeto). Gatilhos gravam em `log_atividade` cada ação do analista: check/desmarcar, criar/editar/excluir tarefa, iniciar/finalizar bloco, criar/editar/mudar status de atividade, comentário (sem o texto) e início de sessão. Guarda 180 dias; gestores veem todos e cada analista vê o próprio log. Importações e rotinas do servidor não entram.
+Cockpit › **Comportamento de uso**: ranking com selo, mapa de calor (dias × horas) por analista e a explicação das regras.
+- 🔴 **Marcação em lote**: ≥ 50% dos checks a partir das 17h, ou ≥ 50% em rajadas (5+ checks em 3 min), ou ≤ 2 horas ativas por dia. 🟢 **Uso contínuo**: ≤ 15% na última hora, ≤ 15% em rajadas e ≥ 5 horas ativas por dia. 🟡 **Uso concentrado**: o intermediário. ⚪ **Poucos dados**: menos de 10 checks ou 3 dias com ação.
+- Faixas: manhã < 12h, tarde 12h–16h, fim do dia ≥ 16h. Os limites estão no topo de `src/pages/CockpitUso.tsx` e os horários nos parâmetros de `cockpit_uso`.
+- Serve para puxar conversa, não como veredito. O histórico detalhado começa em 30/11/2026; antes só existem os horários dos checks.

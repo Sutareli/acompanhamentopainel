@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthContext'
 import { todayStr } from '../lib/rules'
 import { corFaixa, Gauge, Luz } from '../components/Gauge'
+import CockpitUso from './CockpitUso'
 import { Bar, btnG, btnP, btnSm, Card, Empty, Field, inp, Msg } from '../components/ui'
 
 /**
@@ -14,7 +15,7 @@ import { Bar, btnG, btnP, btnSm, Card, Empty, Field, inp, Msg } from '../compone
  * Os cálculos ficam no banco (migração 043). Permissão: is_viewer_all() nas funções; escrita da carteira: is_manager().
  */
 const TZ = 'America/Sao_Paulo'
-type Aba = 'geral' | 'csat' | 'tempo' | 'carteiras'
+type Aba = 'geral' | 'csat' | 'uso' | 'tempo' | 'carteiras'
 
 type Resumo = {
   id: string; nome: string; perfil: string; dias_uteis: number; dias_com_acesso: number; dias_com_jornada: number
@@ -85,7 +86,7 @@ export default function Cockpit() {
     else { const p = addDias(hoje.slice(0, 8) + '01', -1); setIni(p.slice(0, 8) + '01'); setFim(p) }
   }
 
-  const abas: [Aba, string][] = [['geral', 'Visão geral'], ['csat', 'C-SAT por carteira'], ['tempo', 'Linha do tempo'], ['carteiras', 'Carteiras']]
+  const abas: [Aba, string][] = [['geral', 'Visão geral'], ['csat', 'C-SAT por carteira'], ['uso', 'Comportamento de uso'], ['tempo', 'Linha do tempo'], ['carteiras', 'Carteiras']]
   const totais = useMemo(() => {
     const s = (f: (r: Resumo) => number) => resumo.reduce((a, r) => a + f(r), 0)
     return { perda: pct(s((r) => r.ativ_perdidas), s((r) => r.ativ_prazo)), uso: pct(s((r) => r.dias_com_acesso), s((r) => r.dias_uteis)), tarefas: pct(s((r) => r.feitas), s((r) => r.tarefas)) }
@@ -120,6 +121,7 @@ export default function Cockpit() {
 
       {aba === 'geral' && <Geral resumo={resumo} totais={totais} csat={csat} />}
       {aba === 'csat' && <CsatCarteira resumo={resumo} csat={csat} nomes={nomes} />}
+      {aba === 'uso' && <CockpitUso ini={ini} fim={fim} />}
       {aba === 'tempo' && <Tempo resumo={resumo} ini={ini} fim={fim} hoje={hoje} />}
       {aba === 'carteiras' && <Carteiras resumo={resumo} nomes={nomes} onSalvo={carregar} uid={profile!.id} />}
     </div>
