@@ -520,3 +520,11 @@ Imagens coladas ou anexadas agora são mantidas até **2400 px** no maior lado (
   - **Planilha completa** (primeira carga): traz a base, os quadros e o que foi editado em Regras/Hierarquia; substitui tudo.
 - Layout/fórmulas ficam em `src/csat/modelo.json`, gerado da planilha por `ferramentas/csat/gerar_modelo.py` (veja o LEIAME de lá).
 - Banco: rode **`supabase/041_csat_rocco_planilha.sql`** uma vez (tabelas `csat_base`, `csat_quadros`, `csat_ajustes`). As tabelas `csat_respostas`/`csat_quadro` da versão anterior (040) não são mais usadas.
+
+## Cockpit de acompanhamento (migração 043)
+Menu **Cockpit** (Diretor, Gerente e Analista Sr; para o Diretor fica em "Demais itens"). Rode `supabase/043_cockpit.sql` (já aplicada no banco do projeto). Período no topo (7 dias, 30 dias, este mês, mês anterior ou datas livres). Quatro abas:
+- **Visão geral** — por analista: **perda de prazo** (atividades com data-alvo vencida e ainda não concluídas ÷ atividades com data-alvo até hoje no período), **uso da ferramenta** (dias úteis com acesso ÷ dias úteis), jornada registrada (dias com To do), tarefas e fixas concluídas, **C-SAT da carteira**, chamados da carteira fora do prazo, atividades e melhorias em atraso, horário médio do 1º acesso e do 1º check. Verde/âmbar/vermelho conforme a faixa.
+- **C-SAT por carteira** — C-SAT (notas 4 e 5 ÷ respostas) dos clientes de cada analista no período, cliente a cliente; lista também clientes com resposta mas sem responsável.
+- **Linha do tempo** — escolha analista e dia: faixas de *ferramenta aberta*, *blocos*, *checks* e *ações* (criou/atualizou/excluiu) mais a sequência do dia, e a tabela dos últimos dias úteis (acesso e 1º→último check).
+- **Carteiras** — define de qual analista é cada cliente (lista vem do C-SAT e dos chamados; o nome precisa bater com as bases). Cada cliente tem um único analista.
+- Os horários de uso detalhados (sessões) só são guardados **a partir desta atualização** (tabela `acesso_pings`, 1 registro a cada ~10 min com a aba aberta, mantidos por 120 dias). Antes disso há só o primeiro/último acesso do dia, os checks, os blocos e as ações.
