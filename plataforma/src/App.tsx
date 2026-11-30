@@ -43,7 +43,8 @@ const grupoMenu = (k: string) => (['atencao'].includes(k) ? 0 : ['equipe', 'cock
 export default function App() {
   const { session, profile, loading, authError, needsPassword, pendingLink, signOut } = useAuth()
   const [pg, setPage] = useState<string | null>(null)   // null = tela inicial do perfil (viewers: Atenção · demais: To do diário)
-  const [abreDemais, setAbreDemais] = useState(false)   // Diretor: pasta "Demais itens" do menu
+  const [abreDemais, setAbreDemais] = useState(false)
+  const [manual, setManual] = useState<Record<string, boolean>>({})   // submenus abertos/fechados à mão (senão abre o que contém a página atual)   // Diretor: pasta "Demais itens" do menu
   useRegistrarAcesso(!!profile)   // marca o dia como "acessou" (visão Acesso da equipe)
   useFeriados(!!profile)   // carrega os feriados do SLA e re-renderiza quando chegam
 
@@ -84,6 +85,18 @@ export default function App() {
   const demais: [string, string, string][] = diretor ? [...todos.filter(([k]) => !PRINCIPAIS_DIRETOR.includes(k)), ['seguranca', '', 'Segurança']] : []
   const demaisAberto = diretor && (abreDemais || demais.some(([k]) => k === pg))
   const items: [string, string, string][] = diretor ? [...principais, ...demais] : todos   // (celular: lista única)
+  /** Botão de item do menu lateral (recuado quando está dentro de um submenu). */
+  const botaoMenu = ([k, , l]: [string, string, string], recuo: boolean) => (
+    <button key={k} onClick={() => setPage(k)} aria-current={view === k ? 'page' : undefined}
+      className={'mt-0.5 flex w-full items-center rounded-md border-l-[3px] py-2 pr-3 text-left text-sm ' + (recuo ? 'pl-5 ' : 'pl-3 ') + (view === k ? 'border-turq bg-slate-100 font-semibold text-ink' : 'border-transparent text-slate-600 hover:bg-slate-50 hover:text-ink')}>
+      {l}
+    </button>
+  )
+  const submenus = ([
+    { k: 'rotina', t: 'Minha rotina', keys: ['painel', 'micro', 'historico', 'atas', 'lixeira', 'config'] },
+    { k: 'equipe', t: 'Equipe', keys: ['equipe', 'cockpit', 'acessos', 'semanal', 'metas', 'csat'] },
+    { k: 'chamados', t: 'Chamados e melhorias', keys: ['melhorias', 'backlog', 'pareto'] },
+  ]).map((g) => ({ ...g, itens: g.keys.map((k) => todos.find(([x]) => x === k)!).filter(Boolean) })).filter((g) => g.itens.length)
   const pag = page === 'jornadas' ? 'equipe' : page   // 'Jornadas da equipe' agora é um gatilho de análise dentro de Equipe
   const view = ((pag === 'equipe' || pag === 'cockpit' || pag === 'metas' || pag === 'csat' || pag === 'config' || pag === 'imprevistos') && !viewer) || ((pag === 'importar' || pag === 'seguranca' || pag === 'semanal' || pag === 'acessos') && !canAdmin(profile.perfil)) ? 'painel' : pag
 
@@ -93,12 +106,27 @@ export default function App() {
       <aside className="app-menu fixed inset-y-0 left-0 hidden w-56 flex-col border-r border-linha bg-white p-3 md:flex">
         <div className="px-2 py-4"><LogoHorizontal /></div>
         <nav className="flex-1 overflow-y-auto" aria-label="Menu principal">
-          {(diretor ? principais : items).map(([k, , l], n, arr) => (
+          {diretor ? principais.map(([k, , l], n, arr) => (
             <button key={k} onClick={() => setPage(k)} aria-current={view === k ? 'page' : undefined}
               className={'flex w-full items-center rounded-md border-l-[3px] px-3 py-2 text-left text-sm ' + (n > 0 && grupoMenu(arr[n - 1][0]) !== grupoMenu(k) ? 'mt-3 ' : 'mt-0.5 ') + (view === k ? 'border-turq bg-slate-100 font-semibold text-ink' : 'border-transparent text-slate-600 hover:bg-slate-50 hover:text-ink')}>
               {l}
             </button>
-          ))}
+          )) : (<>
+            {(['atencao'] as const).map((k) => { const it = todos.find(([x]) => x === k); return it ? botaoMenu(it, false) : null })}
+            {submenus.map((g) => {
+              const aberto = g.k in manual ? manual[g.k] : g.itens.some(([k]) => k === view)
+              return (
+                <div key={g.k} className="mt-3">
+                  <button onClick={() => setManual((m) => ({ ...m, [g.k]: !aberto }))} aria-expanded={aberto}
+                    className="flex w-full items-center justify-between rounded-md px-3 py-1.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 hover:bg-slate-50 hover:text-ink">
+                    <span>{g.t}</span><span aria-hidden className="text-[10px]">{aberto ? '▾' : '▸'}</span>
+                  </button>
+                  {aberto && g.itens.map((it) => botaoMenu(it, true))}
+                </div>
+              )
+            })}
+            {todos.some(([k]) => k === 'importar') && <div className="mt-3">{botaoMenu(['importar', '', 'Importar bases'], false)}</div>}
+          </>)}
           {diretor && (
             <div className="mt-4 border-t border-linha pt-2">
               <button onClick={() => setAbreDemais((v) => !v)} aria-expanded={demaisAberto} className="flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm font-semibold text-slate-600 hover:bg-slate-50 hover:text-ink">
