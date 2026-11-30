@@ -2,6 +2,7 @@ import { ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthContext'
 import { todayStr } from '../lib/rules'
+import { corFaixa, Gauge, Luz } from '../components/Gauge'
 import { Bar, btnG, btnP, btnSm, Card, Empty, Field, inp, Msg } from '../components/ui'
 
 /**
@@ -53,16 +54,6 @@ const cor = (v: number | null, bom: number, ruim: number, pior = true) => {
   const ok = pior ? v <= bom : v >= bom
   const mal = pior ? v > ruim : v < ruim
   return ok ? '#16a34a' : mal ? '#dc2626' : '#d97706'
-}
-
-function Indic({ label, valor, cor: c, sub, titulo }: { label: string; valor: string; cor: string; sub?: string; titulo?: string }) {
-  return (
-    <div title={titulo} className="min-w-0">
-      <div className="text-[11px] text-slate-500">{label}</div>
-      <div className="text-xl font-semibold leading-tight" style={{ color: c }}>{valor}</div>
-      {sub && <div className="text-[11px] text-slate-500">{sub}</div>}
-    </div>
-  )
 }
 
 export default function Cockpit() {
@@ -135,7 +126,7 @@ export default function Cockpit() {
   )
 }
 
-/* ───────────── Visão geral ───────────── */
+/* ───────────── Visão geral (painel de instrumentos) ───────────── */
 function Geral({ resumo, totais, csat }: { resumo: Resumo[]; totais: { perda: number | null; uso: number | null; tarefas: number | null }; csat: CsatRes | null }) {
   const csatDe = (r: Resumo) => {
     const c = (csat?.clientes || []).filter((x) => x.analista_id === r.id)
@@ -143,47 +134,55 @@ function Geral({ resumo, totais, csat }: { resumo: Resumo[]; totais: { perda: nu
     return { n, v: pct(c.reduce((a, x) => a + x.prom, 0), n) }
   }
   if (!resumo.length) return <Empty>Nenhum analista ativo encontrado.</Empty>
+  const csatGeral = csat && csat.geral.n ? pct(csat.geral.prom, csat.geral.n) : null
+  const est = (v: number | null, s: 'menor' | 'maior', bom: number, ruim: number) => (v === null ? 'off' : v <= -1 ? 'off' : (({ '#34d399': 'ok', '#fbbf24': 'atencao', '#f87171': 'critico' } as Record<string, 'ok' | 'atencao' | 'critico'>)[corFaixa(v, s, bom, ruim)] ?? 'off'))
+  const luzQtd = (n: number, atencao = 1, critico = 3): 'ok' | 'atencao' | 'critico' => (n === 0 ? 'ok' : n >= critico ? 'critico' : n >= atencao ? 'atencao' : 'ok')
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Card className="!p-4"><Indic label="Perda de prazo (equipe)" valor={fmtPct(totais.perda)} cor={cor(totais.perda, 5, 15)} titulo="Atividades com data-alvo vencida e ainda não concluídas ÷ atividades com data-alvo até hoje no período" /></Card>
-        <Card className="!p-4"><Indic label="Uso da ferramenta (equipe)" valor={fmtPct(totais.uso)} cor={cor(totais.uso, 90, 70, false)} titulo="Dias úteis em que abriu a plataforma ÷ dias úteis do período" /></Card>
-        <Card className="!p-4"><Indic label="Tarefas do dia concluídas" valor={fmtPct(totais.tarefas)} cor={cor(totais.tarefas, 80, 60, false)} /></Card>
-        <Card className="!p-4"><Indic label="C-SAT geral (período)" valor={csat && csat.geral.n ? fmtPct(pct(csat.geral.prom, csat.geral.n)) : '—'} cor="#1d2230" sub={csat ? csat.geral.n + ' respostas' : ''} /></Card>
+    <div className="rounded-2xl bg-[#0e1320] p-4 text-[#e6ebf5] sm:p-6">
+      <div className="mb-1 flex items-baseline justify-between gap-2">
+        <h2 className="text-sm font-semibold text-[#e6ebf5]">Equipe</h2>
+        <span className="text-[11px] text-[#8a94ab]">{resumo.length} analista(s) no período</span>
+      </div>
+      <div className="grid grid-cols-2 gap-x-2 gap-y-4 lg:grid-cols-4">
+        <Gauge grande valor={totais.uso} rotulo="Uso da ferramenta" sub="dias úteis com acesso" sentido="maior" bom={90} ruim={70} titulo="Dias úteis em que abriu a plataforma ÷ dias úteis do período" />
+        <Gauge grande valor={totais.perda} rotulo="Perda de prazo" sub="atividades vencidas em aberto" sentido="menor" bom={5} ruim={15} max={40} titulo="Atividades com data-alvo vencida e ainda não concluídas ÷ atividades com data-alvo até hoje (escala até 40%)" />
+        <Gauge grande valor={totais.tarefas} rotulo="Tarefas concluídas" sub="do To do diário" sentido="maior" bom={80} ruim={60} />
+        <Gauge grande valor={csatGeral} rotulo="C-SAT geral" sub={csat ? csat.geral.n + ' respostas' : ''} sentido="maior" bom={80} ruim={60} />
       </div>
 
-      <div className="grid gap-3 lg:grid-cols-2">
+      <div className="mt-6 grid gap-4 lg:grid-cols-2">
         {resumo.map((r) => {
           const perda = pct(r.ativ_perdidas, r.ativ_prazo), uso = pct(r.dias_com_acesso, r.dias_uteis), jorn = pct(r.dias_com_jornada, r.dias_uteis)
           const tar = pct(r.feitas, r.tarefas), fix = pct(r.fixas_feitas, r.fixas), cs = csatDe(r), fora = pct(r.chamados_carteira_fora, r.chamados_carteira_periodo)
           return (
-            <Card key={r.id}>
-              <div className="mb-3 flex items-baseline justify-between gap-2">
-                <h2 className="text-base font-semibold text-ink">{r.nome}</h2>
-                <span className="text-xs text-slate-500">{r.clientes.length ? r.clientes.length + ' cliente' + (r.clientes.length > 1 ? 's' : '') : 'sem carteira cadastrada'}</span>
+            <section key={r.id} className="rounded-xl border border-[#26304a] bg-[#151b2b] p-4">
+              <div className="mb-2 flex items-baseline justify-between gap-2">
+                <h3 className="text-base font-semibold text-[#e6ebf5]">{r.nome}</h3>
+                <span className="text-[11px] text-[#8a94ab]">{r.clientes.length ? r.clientes.length + ' cliente' + (r.clientes.length > 1 ? 's' : '') : 'sem carteira'}</span>
               </div>
-              <div className="grid grid-cols-3 gap-x-4 gap-y-3">
-                <Indic label="Perda de prazo" valor={fmtPct(perda)} cor={cor(perda, 5, 15)} sub={`${r.ativ_perdidas} de ${r.ativ_prazo} ativ.`} titulo="Atividades vencidas e não concluídas ÷ atividades com data-alvo até hoje" />
-                <Indic label="Uso da ferramenta" valor={fmtPct(uso)} cor={cor(uso, 90, 70, false)} sub={`${r.dias_com_acesso} de ${r.dias_uteis} dias úteis`} titulo="Dias úteis com acesso à plataforma ÷ dias úteis" />
-                <Indic label="Jornada registrada" valor={fmtPct(jorn)} cor={cor(jorn, 90, 70, false)} sub={`${r.dias_com_jornada} dias com To do`} titulo="Dias úteis em que montou o To do diário" />
-                <Indic label="Tarefas concluídas" valor={fmtPct(tar)} cor={cor(tar, 80, 60, false)} sub={`${r.feitas} de ${r.tarefas}`} />
-                <Indic label="Fixas cumpridas" valor={fmtPct(fix)} cor={cor(fix, 90, 70, false)} sub={`${r.fixas_feitas} de ${r.fixas}`} />
-                <Indic label="C-SAT da carteira" valor={fmtPct(cs.v)} cor={cor(cs.v, 80, 60, false)} sub={cs.n ? cs.n + ' respostas' : 'sem respostas'} />
-                <Indic label="Chamados fora do prazo" valor={fmtPct(fora)} cor={cor(fora, 15, 30)} sub={`${r.chamados_carteira_fora} de ${r.chamados_carteira_periodo} (carteira)`} />
-                <Indic label="Atividades em atraso" valor={String(r.ativ_atrasadas_total)} cor={r.ativ_atrasadas_total ? '#dc2626' : '#16a34a'} sub={`${r.ativ_abertas} abertas no total`} titulo="Hoje, independente do período" />
-                <Indic label="Melhorias atrasadas" valor={String(r.melhorias_atrasadas)} cor={r.melhorias_atrasadas ? '#dc2626' : '#16a34a'} sub={`${r.melhorias_abertas} abertas`} />
+              <div className="grid grid-cols-3 gap-1">
+                <Gauge valor={uso} rotulo="Uso" sub={`${r.dias_com_acesso}/${r.dias_uteis} dias`} sentido="maior" bom={90} ruim={70} titulo="Dias úteis com acesso à plataforma ÷ dias úteis" />
+                <Gauge valor={perda} rotulo="Perda de prazo" sub={`${r.ativ_perdidas} de ${r.ativ_prazo}`} sentido="menor" bom={5} ruim={15} max={40} titulo="Atividades vencidas e não concluídas ÷ atividades com data-alvo até hoje" />
+                <Gauge valor={cs.v} rotulo="C-SAT carteira" sub={cs.n ? cs.n + ' resp.' : 'sem respostas'} sentido="maior" bom={80} ruim={60} />
               </div>
-              <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 border-t border-linha pt-2 text-xs text-slate-600">
-                <span>1º acesso (média): <b>{hm(r.primeiro_acesso_min)}</b></span>
-                <span>1º check (média): <b>{hm(r.primeiro_check_min)}</b></span>
-                <span>Blocos finalizados: <b>{r.blocos_finalizados}</b></span>
-                <span>Chamados abertos da carteira: <b>{r.chamados_carteira_abertos}</b></span>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <Luz rotulo="Jornada registrada" valor={fmtPct(jorn)} estado={est(jorn, 'maior', 90, 70)} titulo="Dias úteis em que montou o To do diário" />
+                <Luz rotulo="Tarefas concluídas" valor={fmtPct(tar)} estado={est(tar, 'maior', 80, 60)} />
+                <Luz rotulo="Fixas cumpridas" valor={fmtPct(fix)} estado={est(fix, 'maior', 90, 70)} />
+                <Luz rotulo="Chamados fora do prazo" valor={fmtPct(fora)} estado={est(fora, 'menor', 15, 30)} titulo={`${r.chamados_carteira_fora} de ${r.chamados_carteira_periodo} chamados da carteira no período`} />
+                <Luz rotulo="Atividades em atraso" valor={String(r.ativ_atrasadas_total)} estado={luzQtd(r.ativ_atrasadas_total)} titulo="Hoje, independente do período" />
+                <Luz rotulo="Melhorias atrasadas" valor={String(r.melhorias_atrasadas)} estado={luzQtd(r.melhorias_atrasadas, 1, 2)} />
               </div>
-            </Card>
+              <div className="mt-3 grid grid-cols-4 gap-2 border-t border-[#26304a] pt-3 text-center">
+                {([['1º acesso', hm(r.primeiro_acesso_min)], ['1º check', hm(r.primeiro_check_min)], ['Blocos fim.', String(r.blocos_finalizados)], ['Chamados abertos', String(r.chamados_carteira_abertos)]] as [string, string][]).map(([l, v]) => (
+                  <div key={l}><div className="font-mono text-lg tabular-nums text-[#22d3ee]">{v}</div><div className="text-[10px] text-[#8a94ab]">{l}</div></div>
+                ))}
+              </div>
+            </section>
           )
         })}
       </div>
-      <p className="text-xs text-slate-500">Cores: verde = dentro do esperado, âmbar = atenção, vermelho = crítico. Passe o mouse sobre o indicador para ver como é calculado. O horário do 1º acesso considera só os dias registrados pela plataforma (não o histórico importado).</p>
+      <p className="mt-4 text-[11px] text-[#8a94ab]">Zonas do velocímetro: verde = dentro do esperado, âmbar = atenção, vermelho = crítico. Passe o mouse sobre um indicador para ver como é calculado. O horário médio do 1º acesso considera só os dias registrados pela plataforma (não o histórico importado). A escala da perda de prazo vai até 40%.</p>
     </div>
   )
 }
