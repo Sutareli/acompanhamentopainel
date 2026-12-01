@@ -2,7 +2,8 @@ import { ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthContext'
 import { todayStr } from '../lib/rules'
-import { corFaixa, Gauge, Luz } from '../components/Gauge'
+import CockpitGeral from './CockpitGeral'
+import { C } from '../lib/cockpitUi'
 import CockpitUso from './CockpitUso'
 import { Bar, btnG, btnP, btnSm, Card, Empty, Field, inp, Msg } from '../components/ui'
 
@@ -17,7 +18,7 @@ import { Bar, btnG, btnP, btnSm, Card, Empty, Field, inp, Msg } from '../compone
 const TZ = 'America/Sao_Paulo'
 type Aba = 'geral' | 'csat' | 'uso' | 'tempo' | 'carteiras'
 
-type Resumo = {
+export type Resumo = {
   id: string; nome: string; perfil: string; dias_uteis: number; dias_com_acesso: number; dias_com_jornada: number
   tarefas: number; feitas: number; fixas: number; fixas_feitas: number; blocos_finalizados: number
   primeiro_acesso_min: number | null; primeiro_check_min: number | null
@@ -26,7 +27,7 @@ type Resumo = {
   chamados_carteira_abertos: number; chamados_carteira_periodo: number; chamados_carteira_fora: number
 }
 type CsatCli = { cliente: string; analista_id: string | null; n: number; prom: number }
-type CsatRes = { geral: { n: number; prom: number }; clientes: CsatCli[]; carteira_sem_resposta: { cliente: string; analista_id: string }[] }
+export type CsatRes = { geral: { n: number; prom: number }; clientes: CsatCli[]; carteira_sem_resposta: { cliente: string; analista_id: string }[] }
 type Dia = { id: string; dia: string; acessou: boolean; primeiro: string | null; ultimo: string | null; tarefas: number; feitas: number; primeiro_check: string | null; ultimo_check: string | null; feriado: boolean }
 type Linha = {
   acesso: { primeiro: string; ultimo: string; origem: string; pings: number } | null
@@ -87,106 +88,49 @@ export default function Cockpit() {
   }
 
   const abas: [Aba, string][] = [['geral', 'Visão geral'], ['csat', 'C-SAT por carteira'], ['uso', 'Comportamento de uso'], ['tempo', 'Linha do tempo'], ['carteiras', 'Carteiras']]
-  const totais = useMemo(() => {
-    const s = (f: (r: Resumo) => number) => resumo.reduce((a, r) => a + f(r), 0)
-    return { perda: pct(s((r) => r.ativ_perdidas), s((r) => r.ativ_prazo)), uso: pct(s((r) => r.dias_com_acesso), s((r) => r.dias_uteis)), tarefas: pct(s((r) => r.feitas), s((r) => r.tarefas)) }
-  }, [resumo])
+
+  const presetAtivo = (() => {
+    if (fim !== hoje && ini !== addDias(hoje.slice(0, 8) + '01', -1).slice(0, 8) + '01') return ''
+    if (ini === hoje.slice(0, 8) + '01' && fim === hoje) return 'mes'
+    if (ini === addDias(hoje, -6) && fim === hoje) return '7'
+    if (ini === addDias(hoje, -29) && fim === hoje) return '30'
+    const p = addDias(hoje.slice(0, 8) + '01', -1)
+    return ini === p.slice(0, 8) + '01' && fim === p ? 'mesant' : ''
+  })()
+  const btnP2 = (k: string) => 'rounded-lg border px-2.5 py-1 text-xs font-medium ' + (presetAtivo === k ? 'border-[#6554A4] bg-[#6554A4] text-white' : 'border-[#E4E8F0] bg-white text-[#263653] hover:bg-[#F7F8FB]')
 
   return (
-    <div>
+    <div className="-m-1 rounded-2xl p-4 sm:p-5" style={{ background: C.fundo }}>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-navy">Cockpit</h1>
+          <h1 className="text-xl font-bold" style={{ color: C.navy }}>Cockpit</h1>
           <p className="text-sm text-slate-500">Acompanhamento dos analistas: prazo, uso da ferramenta, C-SAT da carteira e jornada do dia.</p>
         </div>
         <div className="flex flex-wrap items-end gap-2">
           <Field label="De"><input type="date" className={inp} value={ini} max={fim} onChange={(e) => setIni(e.target.value)} /></Field>
           <Field label="Até"><input type="date" className={inp} value={fim} min={ini} max={hoje} onChange={(e) => setFim(e.target.value)} /></Field>
-          <button className={btnG + ' ' + btnSm} onClick={() => preset('7')}>7 dias</button>
-          <button className={btnG + ' ' + btnSm} onClick={() => preset('30')}>30 dias</button>
-          <button className={btnG + ' ' + btnSm} onClick={() => preset('mes')}>Este mês</button>
-          <button className={btnG + ' ' + btnSm} onClick={() => preset('mesant')}>Mês anterior</button>
+          <button className={btnP2('7')} onClick={() => preset('7')}>7 dias</button>
+          <button className={btnP2('30')} onClick={() => preset('30')}>30 dias</button>
+          <button className={btnP2('mes')} onClick={() => preset('mes')}>Este mês</button>
+          <button className={btnP2('mesant')} onClick={() => preset('mesant')}>Mês anterior</button>
         </div>
       </div>
 
       <div role="tablist" className="mb-4 flex gap-1 overflow-x-auto border-b border-linha">
         {abas.map(([k, l]) => (
           <button key={k} role="tab" aria-selected={aba === k} onClick={() => setAba(k)}
-            className={'whitespace-nowrap border-b-2 px-4 py-2 text-sm ' + (aba === k ? 'border-turq font-semibold text-ink' : 'border-transparent text-slate-500 hover:text-ink')}>{l}</button>
+            className={'whitespace-nowrap border-b-2 px-4 py-2 text-sm ' + (aba === k ? 'border-[#6554A4] font-semibold text-[#263653]' : 'border-transparent text-slate-500 hover:text-[#263653]')}>{l}</button>
         ))}
       </div>
 
       {erro && <Msg kind="erro">{erro}</Msg>}
       {carregando && !resumo.length && <p className="text-sm text-slate-500">Carregando…</p>}
 
-      {aba === 'geral' && <Geral resumo={resumo} totais={totais} csat={csat} />}
+      {aba === 'geral' && <CockpitGeral resumo={resumo} csat={csat} />}
       {aba === 'csat' && <CsatCarteira resumo={resumo} csat={csat} nomes={nomes} />}
       {aba === 'uso' && <CockpitUso ini={ini} fim={fim} />}
       {aba === 'tempo' && <Tempo resumo={resumo} ini={ini} fim={fim} hoje={hoje} />}
       {aba === 'carteiras' && <Carteiras resumo={resumo} nomes={nomes} onSalvo={carregar} uid={profile!.id} />}
-    </div>
-  )
-}
-
-/* ───────────── Visão geral (painel de instrumentos) ───────────── */
-function Geral({ resumo, totais, csat }: { resumo: Resumo[]; totais: { perda: number | null; uso: number | null; tarefas: number | null }; csat: CsatRes | null }) {
-  const csatDe = (r: Resumo) => {
-    const c = (csat?.clientes || []).filter((x) => x.analista_id === r.id)
-    const n = c.reduce((a, x) => a + x.n, 0)
-    return { n, v: pct(c.reduce((a, x) => a + x.prom, 0), n) }
-  }
-  if (!resumo.length) return <Empty>Nenhum analista ativo encontrado.</Empty>
-  const csatGeral = csat && csat.geral.n ? pct(csat.geral.prom, csat.geral.n) : null
-  const est = (v: number | null, s: 'menor' | 'maior', bom: number, ruim: number) => (v === null ? 'off' : v <= -1 ? 'off' : (({ '#34d399': 'ok', '#fbbf24': 'atencao', '#f87171': 'critico' } as Record<string, 'ok' | 'atencao' | 'critico'>)[corFaixa(v, s, bom, ruim)] ?? 'off'))
-  const luzQtd = (n: number, atencao = 1, critico = 3): 'ok' | 'atencao' | 'critico' => (n === 0 ? 'ok' : n >= critico ? 'critico' : n >= atencao ? 'atencao' : 'ok')
-  return (
-    <div className="space-y-5">
-      <Card>
-      <div className="mb-2 flex items-baseline justify-between gap-2">
-        <h2 className="text-sm font-semibold text-ink">Equipe</h2>
-        <span className="text-[11px] text-slate-500">{resumo.length} analista(s) no período</span>
-      </div>
-      <div className="grid grid-cols-2 gap-x-2 gap-y-4 lg:grid-cols-4">
-        <Gauge grande valor={totais.uso} rotulo="Uso da ferramenta" sub="dias úteis com acesso" sentido="maior" bom={90} ruim={70} titulo="Dias úteis em que abriu a plataforma ÷ dias úteis do período" />
-        <Gauge grande valor={totais.perda} rotulo="Perda de prazo" sub="atividades vencidas em aberto" sentido="menor" bom={5} ruim={15} max={40} titulo="Atividades com data-alvo vencida e ainda não concluídas ÷ atividades com data-alvo até hoje (escala até 40%)" />
-        <Gauge grande valor={totais.tarefas} rotulo="Tarefas concluídas" sub="do To do diário" sentido="maior" bom={80} ruim={60} />
-        <Gauge grande valor={csatGeral} rotulo="C-SAT geral" sub={csat ? csat.geral.n + ' respostas' : ''} sentido="maior" bom={80} ruim={60} />
-      </div>
-      </Card>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        {resumo.map((r) => {
-          const perda = pct(r.ativ_perdidas, r.ativ_prazo), uso = pct(r.dias_com_acesso, r.dias_uteis), jorn = pct(r.dias_com_jornada, r.dias_uteis)
-          const tar = pct(r.feitas, r.tarefas), fix = pct(r.fixas_feitas, r.fixas), cs = csatDe(r), fora = pct(r.chamados_carteira_fora, r.chamados_carteira_periodo)
-          return (
-            <Card key={r.id} className="!p-4">
-              <div className="mb-2 flex items-baseline justify-between gap-2">
-                <h3 className="text-base font-semibold text-ink">{r.nome}</h3>
-                <span className="text-[11px] text-slate-500">{r.clientes.length ? r.clientes.length + ' cliente' + (r.clientes.length > 1 ? 's' : '') : 'sem carteira'}</span>
-              </div>
-              <div className="grid grid-cols-3 gap-1">
-                <Gauge valor={uso} rotulo="Uso" sub={`${r.dias_com_acesso}/${r.dias_uteis} dias`} sentido="maior" bom={90} ruim={70} titulo="Dias úteis com acesso à plataforma ÷ dias úteis" />
-                <Gauge valor={perda} rotulo="Perda de prazo" sub={`${r.ativ_perdidas} de ${r.ativ_prazo}`} sentido="menor" bom={5} ruim={15} max={40} titulo="Atividades vencidas e não concluídas ÷ atividades com data-alvo até hoje" />
-                <Gauge valor={cs.v} rotulo="C-SAT carteira" sub={cs.n ? cs.n + ' resp.' : 'sem respostas'} sentido="maior" bom={80} ruim={60} />
-              </div>
-              <div className="mt-3 grid grid-cols-2 gap-2">
-                <Luz rotulo="Jornada registrada" valor={fmtPct(jorn)} estado={est(jorn, 'maior', 90, 70)} titulo="Dias úteis em que montou o To do diário" />
-                <Luz rotulo="Tarefas concluídas" valor={fmtPct(tar)} estado={est(tar, 'maior', 80, 60)} />
-                <Luz rotulo="Fixas cumpridas" valor={fmtPct(fix)} estado={est(fix, 'maior', 90, 70)} />
-                <Luz rotulo="Chamados fora do prazo" valor={fmtPct(fora)} estado={est(fora, 'menor', 15, 30)} titulo={`${r.chamados_carteira_fora} de ${r.chamados_carteira_periodo} chamados da carteira no período`} />
-                <Luz rotulo="Atividades em atraso" valor={String(r.ativ_atrasadas_total)} estado={luzQtd(r.ativ_atrasadas_total)} titulo="Hoje, independente do período" />
-                <Luz rotulo="Melhorias atrasadas" valor={String(r.melhorias_atrasadas)} estado={luzQtd(r.melhorias_atrasadas, 1, 2)} />
-              </div>
-              <div className="mt-3 grid grid-cols-4 gap-2 border-t border-linha pt-3 text-center">
-                {([['1º acesso', hm(r.primeiro_acesso_min)], ['1º check', hm(r.primeiro_check_min)], ['Blocos fim.', String(r.blocos_finalizados)], ['Chamados abertos', String(r.chamados_carteira_abertos)]] as [string, string][]).map(([l, v]) => (
-                  <div key={l}><div className="text-lg font-semibold tabular-nums text-ink">{v}</div><div className="text-[10px] text-slate-500">{l}</div></div>
-                ))}
-              </div>
-            </Card>
-          )
-        })}
-      </div>
-      <p className="text-[11px] text-slate-500">Zonas do velocímetro: verde = dentro do esperado, âmbar = atenção, vermelho = crítico. Passe o mouse sobre um indicador para ver como é calculado. O horário médio do 1º acesso considera só os dias registrados pela plataforma (não o histórico importado). A escala da perda de prazo vai até 40%.</p>
     </div>
   )
 }

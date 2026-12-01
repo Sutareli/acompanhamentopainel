@@ -544,3 +544,7 @@ Rode `supabase/046_chamados_cadastro.sql` (já aplicada no banco do projeto).
 - **Importação da planilha** passa a apagar só os chamados importados: os criados na plataforma ficam (o "desfazer carga" também os preserva). Só os criados aqui podem ser editados (quem criou, o Analista Rocco do chamado, Analista Sr, Gerente e Diretor); os da planilha são só consulta.
 - **Expurgo:** chamado marcado como expurgado (com justificativa) sai da Análise de chamados, da lista e das atividades.
 - **Anexos:** imagens (PNG/JPG), PDF, Word e Excel, até 10 MB cada, no bucket privado `anexos-chamados`; liberados depois de salvar o chamado.
+
+### Cockpit · Visão geral (reformulação visual)
+Painel executivo: 4 cartões (uso, perda de prazo, tarefas, C-SAT), tabela "Desempenho individual" ordenável com detalhe por analista e "Pontos de atenção" gerados dos dados reais.
+Sem mudança de banco nem de cálculo. Os critérios verde/âmbar/vermelho ficam em `src/lib/cockpitUi.ts` (`LIMITES`) e aparecem na tela; indicador sem dados aparece como "Sem dados"/"Sem respostas", nunca como zero. `Gauge.tsx` foi removido.
