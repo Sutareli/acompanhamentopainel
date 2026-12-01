@@ -39,7 +39,8 @@ export default function CsatRocco({ onNavigate }: { onNavigate: (p: string) => v
     try {
       const calc = calcularBase(dados.base.map((b) => ({ id: b.id, linha: b.linha, cat_manual: b.cat_manual })), { colab: dados.quadros['Quadro Colaboradores'] ?? [], staff: dados.quadros['Quadro STAFF'] ?? [] }, lerCadastros(dados.ajustes, modelo))
       const R = (r: number) => { const a = dados.ajustes.find((x) => x.folha === 'Regras' && x.celula === r + ',3'); return typeof a?.valor === 'number' ? a.valor : null }
-      return { calc, params: { meta: R(25) ?? PARAMETROS_PADRAO.meta, minSemana: R(27) ?? PARAMETROS_PADRAO.minSemana, z: R(30) ?? PARAMETROS_PADRAO.z } }
+      const categorias = lerCadastros(dados.ajustes, modelo).categorias
+      return { calc, categorias, params: { meta: R(25) ?? PARAMETROS_PADRAO.meta, minSemana: R(27) ?? PARAMETROS_PADRAO.minSemana, z: R(30) ?? PARAMETROS_PADRAO.z } }
     } catch (e) { console.warn('Painel novo', e); return null }
   }, [pronto, dados, modelo])
   const [barra, setBarra] = useState(true)
@@ -145,7 +146,7 @@ export default function CsatRocco({ onNavigate }: { onNavigate: (p: string) => v
       {conf && (
         <div className="mb-3 rounded-xl border border-violet-200 bg-white p-3 text-xs text-slate-700">
           <div className="flex items-center justify-between gap-2">
-            <b className={conf.total === 0 ? 'text-emerald-700' : 'text-amber-700'}>{conf.total === 0 ? `Base: idêntica ao atual (${conf.linhas} linhas × ${conf.colunas} colunas).` : `Base: ${conf.total} diferença(s) em ${Object.keys(conf.divergentes).length} coluna(s).`}{conf.painel ? (conf.painel.total === 0 ? ` Painel (cartões, destaques e gráficos): idêntico em ${conf.painel.celulas} valores.` : ` Painel: ${conf.painel.total} diferença(s) em ${conf.painel.celulas} valores.`) : ''}</b>
+            <b className={conf.total === 0 ? 'text-emerald-700' : 'text-amber-700'}>{conf.total === 0 ? `Base: idêntica ao atual (${conf.linhas} linhas × ${conf.colunas} colunas).` : `Base: ${conf.total} diferença(s) em ${Object.keys(conf.divergentes).length} coluna(s).`}{conf.painel ? (conf.painel.total === 0 ? ` Painel (cartões, gráficos, Pareto e comparativo): idêntico em ${conf.painel.celulas} valores.` : ` Painel: ${conf.painel.total} diferença(s) em ${conf.painel.celulas} valores.`) : ''}</b>
             <button className="underline" onClick={() => setConf(null)}>fechar</button>
           </div>
           {conf.painel && conf.painel.total > 0 && <ul className="mt-1 max-h-40 overflow-auto font-mono text-[11px]">{conf.painel.amostras.map((a, i) => <li key={i}>{a}</li>)}</ul>}
@@ -163,7 +164,7 @@ export default function CsatRocco({ onNavigate }: { onNavigate: (p: string) => v
       {!err && pronto && dados && !dados.base.length && <Msg kind="aviso">A base ainda está vazia. {admin ? 'Em Importar bases → C-SAT Rocco, carregue a planilha Rocco_CSAT_Dashboard.xlsx (primeira carga) ou uma exportação do Rocco.' : 'O Analista Sr carrega a base em Importar bases.'}</Msg>}
       {!err && pronto && !apres && (
         <div className="relative min-h-0 flex-1 overflow-hidden rounded-xl border border-violet-100 bg-white shadow-sm">
-          {aba === 'Painel novo' ? (nativo && dados ? <PainelNovo base={dados.base} calc={nativo.calc} params={nativo.params} onVoltar={() => setAba('Dashboard')} /> : <p className="p-4 text-sm text-slate-500">Não foi possível montar o painel novo.</p>) : folha(false)}
+          {aba === 'Painel novo' ? (nativo && dados ? <PainelNovo base={dados.base} calc={nativo.calc} params={nativo.params} categorias={nativo.categorias} onVoltar={() => setAba('Dashboard')} /> : <p className="p-4 text-sm text-slate-500">Não foi possível montar o painel novo.</p>) : folha(false)}
           {calc && <div className="pointer-events-none absolute right-3 top-3 rounded-lg bg-white/95 px-3 py-1.5 text-xs text-slate-600 shadow">{calc}</div>}
         </div>
       )}

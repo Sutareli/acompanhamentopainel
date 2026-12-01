@@ -153,3 +153,115 @@ export function painelB(L: Linha[], A: PainelA, serialParaDM: (s: number) => str
   void p2
   return { notas, motivos: { nomes, ...motivosPerfil }, semanas, evolucao, legendas: { performance: leg(A.performance[3], evolucao.performance), executiva: leg(A.executiva[47], evolucao.executiva), geral: leg(A.geral[91], evolucao.executiva) } }
 }
+
+/* ───────────── Bloco C: Pareto dos problemas e comparativo mês × mês ───────────── */
+import { dataDe, serialDe } from '../motor/valores'
+export const BASES_PARETO = ['Negativas (notas 1–2)', 'Negativas e neutras (1–3)', 'Todas as notas']
+export interface OpcoesPareto { base: string; semDetalhe: boolean }
+export const OPCOES_PARETO_PADRAO: OpcoesPareto = { base: 'Negativas e neutras (1–3)', semDetalhe: false }
+export interface Categoria { categoria: Esc; tipo: Esc }
+const MES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez']
+const rotuloMes = (s: number) => (s === 0 ? '–' : (() => { const d = dataDe(s); return MES[d.m - 1] + '/' + String(d.y).slice(-2) })())
+const somaMes = (s: number, k: number) => { if (s === 0) return 0; const d = dataDe(s); return serialDe(d.y, d.m + k, 1)! }
+
+export interface ParetoLinha { categoria: string; qtd: number; pct: number; acum: number; classe: string; exemplo: string }
+export interface PainelC {
+  mesRef: number; mesAnt: number; rotRef: string; rotAnt: string; nRef: number; nAnt: number
+  textoComparacao: string; textoEvolucao: string
+  seis: { rotulos: string[]; csat: (number | null)[]; neg: (number | null)[] }
+  motivos: { nomes: string[]; ant: number[]; ref: number[] }
+  melhorias: { nomes: string[]; ant: number[]; ref: number[] }
+  temas: { nomes: string[]; ant: number[]; ref: number[] }
+  sites: { nomes: string[]; csatAnt: number[]; csatRef: number[]; negAnt: number[]; negRef: number[]; nAnt: number[]; nRef: number[] }
+  pareto: { linhas: ParetoLinha[]; lim: number; texto: string; ranking: { texto: string; classe: string }[] }
+  acoes: { texto: string; sub: string }[]
+  /** células auxiliares da planilha (AM147–AM159) para a conferência */
+  aux: Record<number, Esc>
+}
+
+export function painelC(L: Linha[], cats: Categoria[], motivosNomes: string[], O: OpcoesPareto, P: Parametros): PainelC {
+  const A = L.filter((l) => l.analise), T = L.filter((l) => l.tendencia)
+  const datas = A.map((l) => l.c['Data']).filter((x): x is number => typeof x === 'number')
+  const maxData = datas.length ? Math.max(...datas) : null
+  const mesRef = maxData === null ? 0 : (() => { const d = dataDe(maxData); return serialDe(d.y, d.m, 1)! })()
+  const mesAnt = mesRef === 0 ? 0 : somaMes(mesRef, -1)
+  const rotRef = rotuloMes(mesRef), rotAnt = rotuloMes(mesAnt)
+  const doMes = (m: number) => T.filter((l) => l.c['Mes_Inicio'] === m)
+  const nRef = doMes(mesRef).length, nAnt = doMes(mesAnt).length
+  const R: Record<number, Esc> = {}
+  R[147] = mesRef; R[148] = mesAnt; R[149] = rotRef; R[150] = rotAnt; R[151] = nRef; R[152] = nAnt
+  const textoComparacao = `Comparação: ${rotRef} (${nRef} respostas) × ${rotAnt} (${nAnt} respostas)${nAnt === 0 ? ' — mês anterior sem dados' : ''}`
+  const textoEvolucao = 'C-SAT e % de negativas · últimos 6 meses até ' + rotRef
+  R[153] = textoComparacao; R[154] = textoEvolucao
+  /* últimos 6 meses */
+  const seis = { rotulos: [] as string[], csat: [] as (number | null)[], neg: [] as (number | null)[] }
+  for (let k = -5; k <= 0; k++) {
+    const m = mesRef === 0 ? 0 : somaMes(mesRef, k)
+    seis.rotulos.push(mesRef === 0 ? '' : rotuloMes(m))
+    const x = mesRef === 0 ? [] : doMes(m)
+    seis.csat.push(x.length ? x.filter((l) => l.c['Sentimento'] === 'Positiva').length / x.length : null)
+    seis.neg.push(x.length ? x.filter((l) => l.c['Sentimento'] === 'Negativa').length / x.length : null)
+  }
+  const frac = (x: Linha[], s: string) => (x.length === 0 ? 0 : x.filter((l) => l.c['Sentimento'] === s).length / x.length)
+  /* motivos mês × mês */
+  const motivos = { nomes: motivosNomes, ant: [] as number[], ref: [] as number[] }
+  for (const mo of motivosNomes) {
+    motivos.ant.push(frac(doMes(mesAnt).filter((l) => eq(l.c['Motivo'] ?? '', mo)), 'Positiva'))
+    motivos.ref.push(frac(doMes(mesRef).filter((l) => eq(l.c['Motivo'] ?? '', mo)), 'Positiva'))
+  }
+  /* categorias: contagens por mês */
+  const tipoDe = (c: Categoria) => txt(c.tipo)
+  const cat = cats.map((c, i) => {
+    const nome = txt(c.categoria)
+    const ant = doMes(mesAnt).filter((l) => eq(l.c['Categoria'], nome)), ref = doMes(mesRef).filter((l) => eq(l.c['Categoria'], nome))
+    const vazio = nome === ''
+    return { i, nome, tipo: vazio ? '' : tipoDe(c), qAnt: vazio ? 0 : ant.length, qRef: vazio ? 0 : ref.length, nAnt: vazio ? 0 : ant.filter((l) => l.c['Sentimento'] === 'Negativa').length, nRef: vazio ? 0 : ref.filter((l) => l.c['Sentimento'] === 'Negativa').length }
+  }).slice(0, 16)
+  const rec = (t: string) => eq(t, 'Reclamação') || eq(t, 'Sugestão')
+  R[155] = cat.filter((c) => rec(c.tipo)).reduce((s, c) => s + c.nAnt, 0)
+  R[156] = cat.filter((c) => rec(c.tipo)).reduce((s, c) => s + c.nRef, 0)
+  const topo = <X,>(itens: { k: number; x: X }[], n: number) => itens.filter((o) => o.k >= 0).sort((a, b) => b.k - a.k).slice(0, n).map((o) => o.x)
+  const melh = topo(cat.map((c, i) => ({ k: rec(c.tipo) && c.nRef + c.nAnt > 0 ? c.nRef + c.nAnt / 1000 + (100 - (i + 1)) / 1e6 : -1, x: c })), 5)
+  const melhorias = { nomes: melh.map((c) => c.nome), ant: melh.map((c) => ((R[155] as number) === 0 ? 0 : c.nAnt / (R[155] as number))), ref: melh.map((c) => ((R[156] as number) === 0 ? 0 : c.nRef / (R[156] as number))) }
+  const tem = topo(cat.map((c, i) => ({ k: !eq(c.tipo, 'Sem conteúdo') && c.nome !== '' && c.qRef + c.qAnt > 0 ? c.qRef + c.qAnt / 1000 + (100 - (i + 1)) / 1e6 : -1, x: c })), 6)
+  const temas = { nomes: tem.map((c) => c.nome), ant: tem.map((c) => (nAnt === 0 ? 0 : c.qAnt / nAnt)), ref: tem.map((c) => (nRef === 0 ? 0 : c.qRef / nRef)) }
+  /* sites: os 30 primeiros (ordem alfabética), ranking pelo mês de referência */
+  const nomesSite = [...new Map(L.map((l) => [txt(l.c['NomeSite']).toLowerCase(), txt(l.c['NomeSite'])] as [string, string])).values()].filter((s) => s !== '').sort((a, b) => a.localeCompare(b, 'pt-BR')).slice(0, 30)
+  const st = nomesSite.map((nm, i) => {
+    const a = doMes(mesAnt).filter((l) => eq(l.c['NomeSite'], nm)), r = doMes(mesRef).filter((l) => eq(l.c['NomeSite'], nm))
+    const cn = (x: Linha[], s: string) => x.filter((l) => l.c['Sentimento'] === s).length
+    return { nm, nAnt: a.length, nRef: r.length, pAnt: cn(a, 'Positiva'), pRef: cn(r, 'Positiva'), gAnt: cn(a, 'Negativa'), gRef: cn(r, 'Negativa'), k: r.length + a.length === 0 ? -1 : r.length + a.length / 1000 + (i + 1) / 1e7 }
+  })
+  const ts = topo(st.map((x) => ({ k: x.k, x })), 6)
+  const d0 = (a: number, b: number) => (b === 0 ? 0 : a / b)
+  const sites = { nomes: ts.map((x) => x.nm), csatAnt: ts.map((x) => d0(x.pAnt, x.nAnt)), csatRef: ts.map((x) => d0(x.pRef, x.nRef)), negAnt: ts.map((x) => d0(x.gAnt, x.nAnt)), negRef: ts.map((x) => d0(x.gRef, x.nRef)), nAnt: ts.map((x) => x.nAnt), nRef: ts.map((x) => x.nRef) }
+  /* comentários que pedem ação: as 3 últimas reclamações negativas, sem repetição (linhas mais baixas da base) */
+  const neg = L.filter((l) => l.analise && eq(l.c['Sentimento'], 'Negativa') && eq(l.c['Tipo_Comentario'], 'Reclamação') && eq(l.c['Comentario_Repetido'], 'Não')).slice(-3).reverse()
+  const acoes = [0, 1, 2].map((i) => {
+    const l = neg[i]
+    if (!l) return { texto: '', sub: '' }
+    return { texto: '"' + l.comentario.slice(0, 130) + (l.comentario.length > 130 ? '…' : '') + '"', sub: `${txt(l.c['Perfil'])} · nota ${txt(l.c['Nota_Num'])} · ${txt(l.c['NomeSite'])} · ${txt(l.c['Categoria'])}` }
+  })
+  acoes.forEach((a, i) => { R[139 + 3 * i] = a.texto; R[140 + 3 * i] = a.sub })
+  /* Pareto */
+  const lim = O.base.startsWith('Negativas') ? (/neutras/i.test(O.base) ? 3 : 2) : 5
+  R[157] = lim; R[158] = O.semDetalhe
+  const par = cats.map((c, i) => {
+    const nome = txt(c.categoria), tipo = nome === '' ? '' : txt(c.tipo)
+    const entra = nome !== '' && (rec(tipo) || (eq(tipo, 'Sem conteúdo') && O.semDetalhe))
+    const q = entra ? A.filter((l) => eq(l.c['Categoria'], nome) && typeof l.c['Nota_Num'] === 'number' && (l.c['Nota_Num'] as number) <= lim).length : null
+    return { nome, q, i }
+  }).slice(0, 16)
+  const totalPar = par.reduce((s, x) => s + (x.q ?? 0), 0)
+  R[159] = `Base: ${O.base} · ${totalPar} avaliações com motivo identificado${O.semDetalhe ? ' (inclui sem detalhe)' : ''}`
+  const ord = par.filter((x) => x.q !== null && x.q > 0).sort((a, b) => b.q! + (100 - (b.i + 1)) / 1000 - (a.q! + (100 - (a.i + 1)) / 1000))
+  let acum = 0
+  const linhas: ParetoLinha[] = ord.slice(0, 16).map((x) => {
+    const pct = x.q! / totalPar; acum += pct; const antes = acum - pct
+    const ex = A.filter((l) => eq(l.c['Categoria'], x.nome) && typeof l.c['Nota_Num'] === 'number' && (l.c['Nota_Num'] as number) <= lim && eq(l.c['Comentario_Repetido'], 'Não'))
+    return { categoria: x.nome, qtd: x.q!, pct, acum, classe: antes < 0.8 ? 'A — prioridade' : antes < 0.95 ? 'B — monitorar' : 'C — pontual', exemplo: ex.length ? ex[ex.length - 1].comentario : '' }
+  })
+  const ranking = Array.from({ length: 8 }, (_, i) => { const l = linhas[i]; return l ? { texto: `${i + 1}.  ${l.categoria}   —   ${l.qtd} (${fixed(l.pct * 100, 0)}%) · acum. ${fixed(l.acum * 100, 0)}%`, classe: l.classe.slice(0, 1) } : { texto: '', classe: '' } })
+  ranking.forEach((r, i) => { R[160 + 2 * i] = r.texto; R[161 + 2 * i] = r.classe })
+  return { mesRef, mesAnt, rotRef, rotAnt, nRef, nAnt, textoComparacao, textoEvolucao, seis, motivos, melhorias, temas, sites, pareto: { linhas, lim, texto: R[159] as string, ranking }, acoes, aux: R }
+}

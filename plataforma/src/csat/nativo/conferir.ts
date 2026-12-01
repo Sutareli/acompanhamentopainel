@@ -3,7 +3,7 @@ import type { Pasta, Modelo } from '../motor/pasta'
 import type { Esc } from '../motor/valores'
 import type { Dados } from '../dados'
 import { Cadastros, calcularBase, COLUNAS_CALCULADAS, trim } from './base'
-import { aplicarFiltros, Filtros, FILTROS_VAZIOS, painelA, painelB, Parametros, PARAMETROS_PADRAO, TODOS } from './painel'
+import { aplicarFiltros, Filtros, FILTROS_VAZIOS, painelA, painelB, painelC, Parametros, PARAMETROS_PADRAO, TODOS } from './painel'
 import { dataDe } from '../motor/valores'
 
 type Ajustes = Dados['ajustes']
@@ -81,5 +81,25 @@ export function conferir(modelo: Modelo, pasta: Pasta, dados: Dados): Conferenci
     cmp(`Semana ${i + 1}`, 5 + i, 66, w ? w.inicio : '#N/A')
     cmp(`Semana ${i + 1} Perf.`, 5 + i, 67, w ? B.evolucao.performance[i] ?? '#N/A' : '#N/A'); cmp(`Semana ${i + 1} Exec.`, 5 + i, 68, w ? B.evolucao.executiva[i] ?? '#N/A' : '#N/A'); cmp(`Semana ${i + 1} Geral`, 5 + i, 69, w ? B.evolucao.geral[i] ?? '#N/A' : '#N/A')
   }
+  /* Painel · bloco C: Pareto e comparativo mês × mês */
+  const opB = pasta.valor('Dashboard', 8, 24), opS = pasta.valor('Dashboard', 8, 29)
+  const O = { base: typeof opB === 'string' && opB !== '' ? opB : 'Negativas e neutras (1–3)', semDetalhe: opS === 'Sim' }
+  const C = painelC(L, cad.categorias, B.motivos.nomes, O, P)
+  for (const [r, v] of Object.entries(C.aux)) {
+    pc++; const b = pasta.valor('Dashboard', +r, 39)
+    if (norm(v) !== norm(b)) { pt++; if (pam.length < 30) pam.push(`AM${r}: novo = «${String(v)}» · atual = «${String(b)}»`) }
+  }
+  const col = (rot: string, folha: string, r0: number, c: number, n: number, vals: Esc[], vazio: Esc) => {
+    for (let i = 0; i < n; i++) { pc++; const b = pasta.valor(folha, r0 + i, c); const bb = b !== null && typeof b === 'object' ? '#N/A' : b; const v = i < vals.length ? vals[i] : vazio; if (norm(v) !== norm(bb as Esc)) { pt++; if (pam.length < 30) pam.push(`${rot} ${i + 1}: novo = «${String(v)}» · atual = «${String(bb)}»`) } }
+  }
+  const nulo = (a: (number | null)[]) => a.map((x) => (x === null ? '#N/A' : x))
+  col('6 meses · mês', 'Dashboard', 5, 75, 6, C.seis.rotulos, ''); col('6 meses · C-SAT', 'Dashboard', 5, 76, 6, nulo(C.seis.csat), '#N/A'); col('6 meses · % neg.', 'Dashboard', 5, 77, 6, nulo(C.seis.neg), '#N/A')
+  col('Motivos', 'Dashboard', 4, 79, 3, C.motivos.nomes, ''); col('Motivos mês ant.', 'Dashboard', 4, 80, 3, C.motivos.ant, 0); col('Motivos mês ref.', 'Dashboard', 4, 81, 3, C.motivos.ref, 0)
+  col('Melhorias', 'Dashboard', 4, 95, 5, C.melhorias.nomes, ''); col('Melhorias ant.', 'Dashboard', 4, 96, 5, C.melhorias.ant, 0); col('Melhorias ref.', 'Dashboard', 4, 97, 5, C.melhorias.ref, 0)
+  col('Temas', 'Dashboard', 4, 99, 6, C.temas.nomes, ''); col('Temas ant.', 'Dashboard', 4, 100, 6, C.temas.ant, 0); col('Temas ref.', 'Dashboard', 4, 101, 6, C.temas.ref, 0)
+  col('Sites', 'Dashboard', 4, 114, 6, C.sites.nomes, ''); col('Sites C-SAT ant.', 'Dashboard', 4, 115, 6, C.sites.csatAnt, 0); col('Sites C-SAT ref.', 'Dashboard', 4, 116, 6, C.sites.csatRef, 0)
+  col('Sites neg. ant.', 'Dashboard', 4, 117, 6, C.sites.negAnt, 0); col('Sites neg. ref.', 'Dashboard', 4, 118, 6, C.sites.negRef, 0); col('Sites n ant.', 'Dashboard', 4, 119, 6, C.sites.nAnt, 0); col('Sites n ref.', 'Dashboard', 4, 120, 6, C.sites.nRef, 0)
+  const PL = C.pareto.linhas
+  col('Pareto categoria', 'Calc', 5, 121, 8, PL.map((x) => x.categoria), ''); col('Pareto qtd', 'Calc', 5, 122, 8, PL.map((x) => x.qtd), ''); col('Pareto %', 'Calc', 5, 123, 8, PL.map((x) => x.pct), ''); col('Pareto acum.', 'Calc', 5, 124, 8, PL.map((x) => x.acum), ''); col('Pareto classe', 'Calc', 5, 125, 8, PL.map((x) => x.classe), '')
   return { linhas: calc.length, colunas: COLUNAS_CALCULADAS.length, divergentes: div, amostras: am, total, painel: { celulas: pc, total: pt, amostras: pam } }
 }
