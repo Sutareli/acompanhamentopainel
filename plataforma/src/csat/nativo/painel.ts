@@ -109,3 +109,47 @@ export interface PainelA { performance: Record<number, Esc>; executiva: Record<n
 export function painelA(L: Linha[], P: Parametros): PainelA {
   return { performance: blocoPerfil(L, PERFIL_PERFORMANCE, P, 3), executiva: blocoPerfil(L, PERFIL_EXECUTIVA, P, 47), geral: blocoPerfil(L, null, P, 91) }
 }
+
+/* ───────────── Bloco B: distribuição das notas, C-SAT por motivo e evolução semanal ───────────── */
+export interface Semana { inicio: number; rotulo: string }
+export interface PainelB {
+  /** % das respostas por nota 1–5, por perfil */
+  notas: { performance: number[]; executiva: number[] }
+  /** os três primeiros motivos (ordem alfabética) e o C-SAT de cada um por perfil */
+  motivos: { nomes: string[]; performance: number[]; executiva: number[] }
+  /** até 12 semanas (a janela termina na última semana com dados) e o C-SAT de cada uma (null = sem avaliações) */
+  semanas: Semana[]
+  evolucao: { performance: (number | null)[]; executiva: (number | null)[]; geral: (number | null)[] }
+  /** textos "C-SAT por semana · N semana(s) com dados" (linhas 46, 90 e 134 da coluna AM) */
+  legendas: { performance: string; executiva: string; geral: string }
+}
+const p2 = (n: number) => String(n).padStart(2, '0')
+export function painelB(L: Linha[], A: PainelA, serialParaDM: (s: number) => string): PainelB {
+  const perfis: [string, 'performance' | 'executiva'][] = [[PERFIL_PERFORMANCE, 'performance'], [PERFIL_EXECUTIVA, 'executiva']]
+  const analise = (p: string | null) => L.filter((l) => l.analise && (p === null || eq(l.c['Perfil'], p)))
+  const notas = {} as PainelB['notas'], motivosPerfil = {} as { performance: number[]; executiva: number[] }
+  const distintos = [...new Set(L.map((l) => txt(l.c['Motivo'] ?? '')).filter((m) => m !== ''))]
+  const porMinus = new Map<string, string>(); distintos.forEach((m) => { if (!porMinus.has(m.toLowerCase())) porMinus.set(m.toLowerCase(), m) })
+  const nomes = [...porMinus.values()].sort((a, b) => a.localeCompare(b, 'pt-BR')).slice(0, 3)
+  for (const [p, k] of perfis) {
+    const a = analise(p)
+    notas[k] = [1, 2, 3, 4, 5].map((n) => (a.length === 0 ? 0 : a.filter((l) => l.c['Nota_Num'] === n).length / a.length))
+    motivosPerfil[k] = nomes.map((m) => { const x = a.filter((l) => eq(l.c['Motivo'] ?? '', m)); return x.length === 0 ? 0 : x.filter((l) => l.c['Sentimento'] === 'Positiva').length / x.length })
+  }
+  /* semanas */
+  const T = L.filter((l) => l.tendencia)
+  const sems = T.map((l) => l.c['Semana_Inicio']).filter((x): x is number => typeof x === 'number')
+  const ultima = sems.length ? Math.max(...sems) : 0, primeira = sems.length ? Math.min(...sems) : 0
+  const nSem = ultima === 0 ? 0 : (ultima - primeira) / 7 + 1
+  const ini = nSem > 12 ? ultima - 77 : primeira
+  const semanas: Semana[] = []
+  if (ultima !== 0) for (let k = 0; k < 12; k++) { const s = ini + 7 * k; if (s <= ultima) semanas.push({ inicio: s, rotulo: serialParaDM(s) }) }
+  const serie = (p: string | null) => semanas.map((w) => {
+    const x = T.filter((l) => (p === null || eq(l.c['Perfil'], p)) && l.c['Semana_Inicio'] === w.inicio)
+    return x.length === 0 ? null : x.filter((l) => l.c['Sentimento'] === 'Positiva').length / x.length
+  })
+  const evolucao = { performance: serie(PERFIL_PERFORMANCE), executiva: serie(PERFIL_EXECUTIVA), geral: serie(null) }
+  const leg = (total: Esc, s: (number | null)[]) => (total === 0 ? 'Sem avaliações deste perfil no recorte' : 'C-SAT por semana · ' + s.filter((x) => x !== null).length + ' semana(s) com dados')
+  void p2
+  return { notas, motivos: { nomes, ...motivosPerfil }, semanas, evolucao, legendas: { performance: leg(A.performance[3], evolucao.performance), executiva: leg(A.executiva[47], evolucao.executiva), geral: leg(A.geral[91], evolucao.geral) } }
+}

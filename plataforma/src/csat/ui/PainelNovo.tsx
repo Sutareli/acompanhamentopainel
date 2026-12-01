@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import type { Esc } from '../motor/valores'
 import type { Calculada } from '../nativo/base'
-import { aplicarFiltros, Filtros, FILTROS_VAZIOS, painelA, Parametros, PERFIL_EXECUTIVA, PERFIL_PERFORMANCE, TODOS } from '../nativo/painel'
+import { Evolucao, Motivos, Notas } from './GraficosNovos'
+import { aplicarFiltros, Filtros, FILTROS_VAZIOS, painelA, painelB, PainelB, Parametros, PERFIL_EXECUTIVA, PERFIL_PERFORMANCE, TODOS } from '../nativo/painel'
 import { serialDe, dataDe } from '../motor/valores'
 
 /** Painel nativo do C-SAT Rocco (sem motor de planilha) — Bloco A: filtros, cartões por perfil e destaques. */
@@ -11,6 +12,7 @@ const pct = (v: Esc) => (typeof v === 'number' ? (v * 100).toLocaleString('pt-BR
 const dmy = (s: number) => { const d = dataDe(s); return String(d.d).padStart(2, '0') + '/' + String(d.m).padStart(2, '0') + '/' + d.y }
 const isoParaSerial = (iso: string) => (iso ? serialDe(+iso.slice(0, 4), +iso.slice(5, 7), +iso.slice(8, 10)) : null)
 const serialParaIso = (s: number | null) => { if (s === null) return ''; const d = dataDe(s); return d.y + '-' + String(d.m).padStart(2, '0') + '-' + String(d.d).padStart(2, '0') }
+const dmy2 = (s: number) => { const d = dataDe(s); return String(d.d).padStart(2, '0') + '/' + String(d.m).padStart(2, '0') }
 const unicos = (a: string[]) => [...new Set(a.filter((x) => x !== ''))]
 const ptSort = (a: string[]) => [...a].sort((x, y) => x.localeCompare(y, 'pt-BR'))
 
@@ -30,7 +32,16 @@ function Cartao({ rotulo, icone, valor, cor, deltas, apoio }: { rotulo: string; 
     </div>
   )
 }
-function Perfil({ titulo, icone, cor, fundo, R, r0 }: { titulo: string; icone: string; cor: string; fundo: string; R: Bloco; r0: number }) {
+function Quadro({ titulo, sub, children }: { titulo: string; sub: string; children: React.ReactNode }) {
+  return (
+    <div className="rounded-xl border bg-white p-3" style={{ borderColor: COR.borda }}>
+      <h3 className="text-[13px] font-bold" style={{ color: COR.texto }}>{titulo}</h3>
+      <p className="mb-1 text-[11px]" style={{ color: COR.suave }}>{sub}</p>
+      {children}
+    </div>
+  )
+}
+function Perfil({ titulo, icone, cor, fundo, R, r0, B, tipo }: { titulo: string; icone: string; cor: string; fundo: string; R: Bloco; r0: number; B: PainelB; tipo: 'performance' | 'executiva' }) {
   const g = (i: number) => R[r0 + i]
   const trio = (i: number): [Esc, string][] => [[g(i), COR.verde], [g(i + 1), COR.verm], [g(i + 2), COR.suave]]
   return (
@@ -42,6 +53,11 @@ function Perfil({ titulo, icone, cor, fundo, R, r0 }: { titulo: string; icone: s
         <Cartao rotulo="Nota média (1–5)" icone="📝" valor={num(g(6), 2)} cor={COR.texto} deltas={trio(33)} />
         <Cartao rotulo="% Negativas" icone="⚠️" valor={pct(g(5))} cor={COR.verm} deltas={trio(36)} />
         <Cartao rotulo="Respondentes únicos" icone="👥" valor={num(g(7))} cor={COR.teal} deltas={[]} apoio={String(g(39) ?? '')} />
+      </div>
+      <div className="mt-3 grid gap-3 md:grid-cols-3">
+        <Quadro titulo="Distribuição das notas" sub="% das respostas por nota"><Notas valores={B.notas[tipo]} /></Quadro>
+        <Quadro titulo="Satisfação por motivo avaliado" sub="C-SAT por aspecto escolhido na pesquisa"><Motivos nomes={B.motivos.nomes} valores={B.motivos[tipo]} cor={tipo === 'performance' ? '#5EDCEB' : '#B794F6'} /></Quadro>
+        <Quadro titulo="Evolução da satisfação" sub={B.legendas[tipo]}><Evolucao semanas={B.semanas} valores={B.evolucao[tipo]} cor={cor} /></Quadro>
       </div>
       <div className="mt-3 rounded-xl border bg-white p-3" style={{ borderColor: COR.borda }}>
         <h3 className="mb-2 text-[13px] font-bold" style={{ color: COR.texto }}>Principais destaques (comentários)</h3>
@@ -59,6 +75,7 @@ export default function PainelNovo({ base, calc, params, onVoltar }: { base: { l
   const [F, setF] = useState<Filtros>(FILTROS_VAZIOS)
   const L = useMemo(() => aplicarFiltros(base, calc, F), [base, calc, F])
   const A = useMemo(() => painelA(L, params), [L, params])
+  const B = useMemo(() => painelB(L, A, dmy2), [L, A])
   const lista = useMemo(() => {
     const val = (k: string) => ptSort(unicos(calc.map((c) => String(c[k] ?? ''))))
     const meses = [...new Map(calc.filter((c) => c['Mes_Label'] !== '').map((c) => [String(c['Mes_Label']), c['Mes_Inicio'] as number])).entries()].sort((a, b) => a[1] - b[1]).map((x) => x[0])
@@ -95,10 +112,10 @@ export default function PainelNovo({ base, calc, params, onVoltar }: { base: { l
         {filtrado && <button className="rounded-md border border-violet-200 px-2 py-1 text-xs text-violet-800 hover:bg-violet-50" onClick={() => setF(FILTROS_VAZIOS)}>Limpar filtros</button>}
       </div>
       <div className="grid gap-4 xl:grid-cols-2">
-        <Perfil titulo="PERFORMANCE" icone="🎧" cor={COR.teal} fundo="#E9FAFC" R={A.performance} r0={3} />
-        <Perfil titulo="EXECUTIVA" icone="👔" cor={COR.roxo} fundo="#F3EDFD" R={A.executiva} r0={47} />
+        <Perfil titulo="PERFORMANCE" icone="🎧" cor={COR.teal} fundo="#E9FAFC" R={A.performance} r0={3} B={B} tipo="performance" />
+        <Perfil titulo="EXECUTIVA" icone="👔" cor={COR.roxo} fundo="#F3EDFD" R={A.executiva} r0={47} B={B} tipo="executiva" />
       </div>
-      <p className="mt-4 text-[11px] text-slate-500">Versão nova em construção: faltam os gráficos, o Pareto e o comparativo mês × mês. {onVoltar && <button className="underline" onClick={onVoltar}>Voltar ao Painel atual</button>}</p>
+      <p className="mt-4 text-[11px] text-slate-500">Versão nova em construção: faltam o Pareto e o comparativo mês × mês. {onVoltar && <button className="underline" onClick={onVoltar}>Voltar ao Painel atual</button>}</p>
     </div>
   )
 }

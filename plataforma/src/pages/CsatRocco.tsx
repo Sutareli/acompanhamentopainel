@@ -145,7 +145,7 @@ export default function CsatRocco({ onNavigate }: { onNavigate: (p: string) => v
       {conf && (
         <div className="mb-3 rounded-xl border border-violet-200 bg-white p-3 text-xs text-slate-700">
           <div className="flex items-center justify-between gap-2">
-            <b className={conf.total === 0 ? 'text-emerald-700' : 'text-amber-700'}>{conf.total === 0 ? `Base: idêntica ao atual (${conf.linhas} linhas × ${conf.colunas} colunas).` : `Base: ${conf.total} diferença(s) em ${Object.keys(conf.divergentes).length} coluna(s).`}{conf.painel ? (conf.painel.total === 0 ? ` Painel (cartões e destaques): idêntico em ${conf.painel.celulas} valores.` : ` Painel: ${conf.painel.total} diferença(s) em ${conf.painel.celulas} valores.`) : ''}</b>
+            <b className={conf.total === 0 ? 'text-emerald-700' : 'text-amber-700'}>{conf.total === 0 ? `Base: idêntica ao atual (${conf.linhas} linhas × ${conf.colunas} colunas).` : `Base: ${conf.total} diferença(s) em ${Object.keys(conf.divergentes).length} coluna(s).`}{conf.painel ? (conf.painel.total === 0 ? ` Painel (cartões, destaques e gráficos): idêntico em ${conf.painel.celulas} valores.` : ` Painel: ${conf.painel.total} diferença(s) em ${conf.painel.celulas} valores.`) : ''}</b>
             <button className="underline" onClick={() => setConf(null)}>fechar</button>
           </div>
           {conf.painel && conf.painel.total > 0 && <ul className="mt-1 max-h-40 overflow-auto font-mono text-[11px]">{conf.painel.amostras.map((a, i) => <li key={i}>{a}</li>)}</ul>}

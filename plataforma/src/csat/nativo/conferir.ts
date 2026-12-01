@@ -3,7 +3,8 @@ import type { Pasta, Modelo } from '../motor/pasta'
 import type { Esc } from '../motor/valores'
 import type { Dados } from '../dados'
 import { Cadastros, calcularBase, COLUNAS_CALCULADAS, trim } from './base'
-import { aplicarFiltros, Filtros, FILTROS_VAZIOS, painelA, Parametros, PARAMETROS_PADRAO, TODOS } from './painel'
+import { aplicarFiltros, Filtros, FILTROS_VAZIOS, painelA, painelB, Parametros, PARAMETROS_PADRAO, TODOS } from './painel'
+import { dataDe } from '../motor/valores'
 
 type Ajustes = Dados['ajustes']
 const celulas = (aj: Ajustes, folha: string) => { const m = new Map<string, Esc>(); for (const a of aj) if (a.folha === folha) m.set(a.celula, a.valor); return m }
@@ -63,12 +64,22 @@ export function conferir(modelo: Modelo, pasta: Pasta, dados: Dados): Conferenci
   const A = painelA(L, P)
   const feitos: Record<number, Esc> = { ...A.performance, ...A.executiva, ...A.geral }
   let pt = 0, pc = 0; const pam: string[] = []
-  const IGNORAR = new Set([46, 90, 134])   // dependem dos dados dos gráficos (próximo bloco)
+  const dm = (s: number) => { const d = dataDe(s); return String(d.d).padStart(2, '0') + '/' + String(d.m).padStart(2, '0') }
+  const B = painelB(L, A, dm)
+  feitos[46] = B.legendas.performance; feitos[90] = B.legendas.executiva; feitos[134] = B.legendas.geral
   for (const [r, v] of Object.entries(feitos)) {
-    if (IGNORAR.has(+r)) continue
     pc++
     const b = pasta.valor('Dashboard', +r, 39)
     if (norm(v) !== norm(b)) { pt++; if (pam.length < 20) pam.push(`AM${r}: novo = «${String(v)}» · atual = «${String(b)}»`) }
+  }
+  /* dados dos gráficos: notas (AP/AQ 4–8), motivos (AS 4–6; AT/AU), semanas (BN 5–16; BO/BP/BQ) */
+  const cmp = (rot: string, r: number, c: number, v: Esc) => { pc++; const b = pasta.valor('Dashboard', r, c); const bb = b !== null && typeof b === 'object' ? '#N/A' : b; if (norm(v) !== norm(bb as Esc)) { pt++; if (pam.length < 30) pam.push(`${rot}: novo = «${String(v)}» · atual = «${String(bb)}»`) } }
+  B.notas.performance.forEach((v, i) => cmp(`Nota ${i + 1} Performance`, 4 + i, 42, v)); B.notas.executiva.forEach((v, i) => cmp(`Nota ${i + 1} Executiva`, 4 + i, 43, v))
+  for (let i = 0; i < 3; i++) { cmp(`Motivo ${i + 1}`, 4 + i, 45, B.motivos.nomes[i] ?? ''); cmp(`Motivo ${i + 1} Perf.`, 4 + i, 46, B.motivos.nomes[i] === undefined ? 0 : B.motivos.performance[i]); cmp(`Motivo ${i + 1} Exec.`, 4 + i, 47, B.motivos.nomes[i] === undefined ? 0 : B.motivos.executiva[i]) }
+  for (let i = 0; i < 12; i++) {
+    const w = B.semanas[i]
+    cmp(`Semana ${i + 1}`, 5 + i, 66, w ? w.inicio : '#N/A')
+    cmp(`Semana ${i + 1} Perf.`, 5 + i, 67, w ? B.evolucao.performance[i] ?? '#N/A' : '#N/A'); cmp(`Semana ${i + 1} Exec.`, 5 + i, 68, w ? B.evolucao.executiva[i] ?? '#N/A' : '#N/A'); cmp(`Semana ${i + 1} Geral`, 5 + i, 69, w ? B.evolucao.geral[i] ?? '#N/A' : '#N/A')
   }
   return { linhas: calc.length, colunas: COLUNAS_CALCULADAS.length, divergentes: div, amostras: am, total, painel: { celulas: pc, total: pt, amostras: pam } }
 }
