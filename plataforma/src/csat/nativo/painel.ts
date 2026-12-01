@@ -121,7 +121,7 @@ export interface PainelB {
   semanas: Semana[]
   evolucao: { performance: (number | null)[]; executiva: (number | null)[]; geral: (number | null)[] }
   /** textos "C-SAT por semana · N semana(s) com dados" (linhas 46, 90 e 134 da coluna AM) */
-  legendas: { performance: string; executiva: string; geral: string }
+  legendas: { performance: string; executiva: string; geral: string }  // geral repete a contagem da série Executiva (BP5:BP16), como na planilha
 }
 const p2 = (n: number) => String(n).padStart(2, '0')
 export function painelB(L: Linha[], A: PainelA, serialParaDM: (s: number) => string): PainelB {
@@ -151,5 +151,5 @@ export function painelB(L: Linha[], A: PainelA, serialParaDM: (s: number) => str
   const evolucao = { performance: serie(PERFIL_PERFORMANCE), executiva: serie(PERFIL_EXECUTIVA), geral: serie(null) }
   const leg = (total: Esc, s: (number | null)[]) => (total === 0 ? 'Sem avaliações deste perfil no recorte' : 'C-SAT por semana · ' + s.filter((x) => x !== null).length + ' semana(s) com dados')
   void p2
-  return { notas, motivos: { nomes, ...motivosPerfil }, semanas, evolucao, legendas: { performance: leg(A.performance[3], evolucao.performance), executiva: leg(A.executiva[47], evolucao.executiva), geral: leg(A.geral[91], evolucao.geral) } }
+  return { notas, motivos: { nomes, ...motivosPerfil }, semanas, evolucao, legendas: { performance: leg(A.performance[3], evolucao.performance), executiva: leg(A.executiva[47], evolucao.executiva), geral: leg(A.geral[91], evolucao.executiva) } }
 }
