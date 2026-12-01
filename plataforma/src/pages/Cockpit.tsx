@@ -1,5 +1,6 @@
 import { ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import Jornadas from './Jornadas'
 import { useAuth } from '../auth/AuthContext'
 import { todayStr } from '../lib/rules'
 import CockpitGeral from './CockpitGeral'
@@ -16,7 +17,7 @@ import { Bar, btnG, btnP, btnSm, Card, Empty, Field, inp, Msg } from '../compone
  * Os cálculos ficam no banco (migração 043). Permissão: is_viewer_all() nas funções; escrita da carteira: is_manager().
  */
 const TZ = 'America/Sao_Paulo'
-type Aba = 'geral' | 'csat' | 'uso' | 'tempo' | 'carteiras'
+type Aba = 'geral' | 'csat' | 'uso' | 'tempo' | 'carteiras' | 'jornadas'
 
 export type Resumo = {
   id: string; nome: string; perfil: string; dias_uteis: number; dias_com_acesso: number; dias_com_jornada: number
@@ -88,7 +89,7 @@ export default function Cockpit({ proprio = false }: { proprio?: boolean }) {
     else { const p = addDias(hoje.slice(0, 8) + '01', -1); setIni(p.slice(0, 8) + '01'); setFim(p) }
   }
 
-  const abas: [Aba, string][] = ([['geral', 'Visão geral'], ['csat', proprio ? 'C-SAT da minha carteira' : 'C-SAT por carteira'], ['uso', 'Comportamento de uso'], ['tempo', 'Linha do tempo'], ['carteiras', 'Carteiras']] as [Aba, string][]).filter(([k]) => !proprio || k !== 'carteiras')
+  const abas: [Aba, string][] = ([['geral', 'Visão geral'], ['csat', proprio ? 'C-SAT da minha carteira' : 'C-SAT por carteira'], ['uso', 'Comportamento de uso'], ['tempo', 'Linha do tempo'], ['carteiras', 'Carteiras'], ['jornadas', 'Jornadas']] as [Aba, string][]).filter(([k]) => (!proprio || k !== 'carteiras') && (k !== 'jornadas' || (proprio && !!profile?.lidera_guardioes)))
 
   const presetAtivo = (() => {
     if (fim !== hoje && ini !== addDias(hoje.slice(0, 8) + '01', -1).slice(0, 8) + '01') return ''
@@ -131,6 +132,7 @@ export default function Cockpit({ proprio = false }: { proprio?: boolean }) {
       {aba === 'csat' && <CsatCarteira resumo={resumo} csat={csat} nomes={nomes} />}
       {aba === 'uso' && <CockpitUso ini={ini} fim={fim} />}
       {aba === 'tempo' && <Tempo resumo={resumo} ini={ini} fim={fim} hoje={hoje} />}
+      {aba === 'jornadas' && <Jornadas embedded />}
       {aba === 'carteiras' && <Carteiras resumo={resumo} nomes={nomes} onSalvo={carregar} uid={profile!.id} />}
     </div>
   )

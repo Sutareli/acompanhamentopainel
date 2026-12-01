@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthContext'
-import { addDays, fmtDate, PERFIL_LABEL, Perfil, todayStr } from '../lib/rules'
+import { addDays, canViewAll, fmtDate, PERFIL_LABEL, Perfil, todayStr } from '../lib/rules'
 import { Card, Chip, Empty, inp, Msg } from '../components/ui'
 import Resumo from '../components/Resumo'
 import DiaDetalhe from '../components/DiaDetalhe'
 
 /**
  * Jornadas da equipe — SOMENTE CONSULTA.
- * Disponível a Diretor, Gerente e Analista Sr. O banco (RLS) só permite SELECT nas jornadas de terceiros;
+ * Disponível a Diretor, Gerente e Analista Sr (todos) e ao analista líder dos Guardiões (só os Guardiões e a si). O banco (RLS) só permite SELECT nas jornadas de terceiros;
  * esta tela não contém nenhum botão de gravação.
  */
 export default function Jornadas({ embedded = false }: { embedded?: boolean }) {
@@ -27,7 +27,7 @@ export default function Jornadas({ embedded = false }: { embedded?: boolean }) {
         supabase.from('v_resumo_diario').select('user_id,data,pct_execucao').gte('data', addDays(hoje, -6)),
       ])
       if (p.error || r.error) setErr('Não foi possível carregar: ' + (p.error || r.error)!.message)
-      else { setPeople(p.data || []); setRows(r.data || []); setErr('') }
+      else { setPeople((p.data || []).filter((x: any) => canViewAll(profile?.perfil) || x.id === profile?.id || x.perfil === 'guardiao')); setRows(r.data || []); setErr('') }
     })()
   }, [hoje])
 
