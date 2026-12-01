@@ -230,6 +230,17 @@ export default function Equipe() {
 
       {veAdmin && <Card>
         <h3 className="mb-3 font-bold text-navy">Usuários{!isGestor && <span className="ml-2 text-xs font-normal text-slate-500">somente consulta</span>}</h3>
+        {isGestor && (
+          <div className="mb-4 flex flex-wrap items-end gap-3 rounded-lg border border-linha bg-slate-50 p-3">
+            <Field label="Líder dos guardiões" className="min-w-[240px]">
+              <select className={inp} value={profiles.find((p) => p.lidera_guardioes)?.id ?? ''} onChange={async (e) => { setErr(''); const r = await supabase.rpc('definir_lider_guardioes', { p_id: e.target.value || null }); if (r.error) setErr(r.error.message); else reload() }}>
+                <option value="">— ninguém —</option>
+                {profiles.filter((p) => p.ativo && p.perfil === 'analista').map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+              </select>
+            </Field>
+            <p className="max-w-xl text-xs text-slate-500">O analista escolhido passa a ver, no “Meu cockpit”, os mesmos dados gerenciais (prazo, uso, C-SAT da carteira e linha do tempo) dos Guardiões, além dos dele. Não vê dados de outros analistas.</p>
+          </div>
+        )}
         {isGestor && <form onSubmit={invite} className="mb-4 grid grid-cols-1 gap-2 md:grid-cols-4">
           <Field label="Nome"><input className={inp} value={inv.nome} onChange={(e) => setInv({ ...inv, nome: e.target.value })} /></Field>
           <Field label="E-mail"><input type="email" className={inp} value={inv.email} onChange={(e) => setInv({ ...inv, email: e.target.value })} /></Field>

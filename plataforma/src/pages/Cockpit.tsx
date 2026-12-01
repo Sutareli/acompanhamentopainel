@@ -104,8 +104,8 @@ export default function Cockpit({ proprio = false }: { proprio?: boolean }) {
     <div className="-m-1 rounded-2xl p-4 sm:p-5" style={{ background: C.fundo }}>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold" style={{ color: C.navy }}>{proprio ? 'Meu cockpit' : 'Cockpit'}</h1>
-          <p className="text-sm text-slate-500">{proprio ? 'Seu acompanhamento: prazo das atividades, uso da ferramenta, C-SAT da sua carteira e jornada do dia.' : 'Acompanhamento dos analistas: prazo, uso da ferramenta, C-SAT da carteira e jornada do dia.'}</p>
+          <h1 className="text-xl font-bold" style={{ color: C.navy }}>{proprio ? (profile?.lidera_guardioes ? 'Meu cockpit e dos guardiões' : 'Meu cockpit') : 'Cockpit'}</h1>
+          <p className="text-sm text-slate-500">{proprio ? (profile?.lidera_guardioes ? 'Seu acompanhamento e o dos Guardiões que você lidera: prazo, uso da ferramenta, C-SAT da carteira e jornada do dia.' : 'Seu acompanhamento: prazo das atividades, uso da ferramenta, C-SAT da sua carteira e jornada do dia.') : 'Acompanhamento dos analistas: prazo, uso da ferramenta, C-SAT da carteira e jornada do dia.'}</p>
         </div>
         <div className="flex flex-wrap items-end gap-2">
           <Field label="De"><input type="date" className={inp} value={ini} max={fim} onChange={(e) => setIni(e.target.value)} /></Field>
