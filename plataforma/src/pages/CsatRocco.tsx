@@ -17,8 +17,11 @@ import { carregarDados, Dados, gravarAjuste, gravarRevisao, montarPasta, podeEdi
 
 /** C-SAT Rocco — a planilha Rocco_CSAT_Dashboard dentro do painel: mesmas abas, mesmo layout e as mesmas fórmulas (executadas aqui).
  *  Os filtros valem só para quem está olhando; a base é atualizada em Importar bases. */
-const ABAS = ['Dashboard', 'Análise Detalhada', 'Evolução', 'Comentários', 'Base de Dados', 'Hierarquia', 'Regras', 'Dicionário']
-const ROTULO: Record<string, string> = { Dashboard: 'Painel', 'Análise Detalhada': 'Análise detalhada', 'Base de Dados': 'Base de dados' }
+const ABAS = ['Painel novo', 'Análise nova', 'Evolução nova', 'Comentários novo', 'Base de Dados', 'Hierarquia', 'Regras', 'Dicionário']
+/** telas antigas (motor de planilha): só para administradores, para comparação */
+const ANTIGAS = ['Dashboard', 'Análise Detalhada', 'Evolução', 'Comentários']
+const DE_PARA: Record<string, string> = { Dashboard: 'Painel novo', 'Análise Detalhada': 'Análise nova', 'Evolução': 'Evolução nova', 'Comentários': 'Comentários novo' }
+const ROTULO: Record<string, string> = { 'Painel novo': 'Painel', 'Análise nova': 'Análise detalhada', 'Evolução nova': 'Evolução', 'Comentários novo': 'Comentários', 'Base de Dados': 'Base de dados', Dashboard: 'Painel (antigo)', 'Análise Detalhada': 'Análise detalhada (antiga)', 'Evolução': 'Evolução (antiga)', 'Comentários': 'Comentários (antigos)' }
 /** Colunas do menu lateral da planilha (substituído pelas abas no topo). */
 const MENU_LATERAL: Record<string, number> = { Dashboard: 3, 'Análise Detalhada': 1, 'Evolução': 1, 'Comentários': 1, Hierarquia: 1, Regras: 1, 'Dicionário': 1 }
 const COL_CAT_MANUAL = 45, COL_OBS = 49, LINHA0 = 5
@@ -32,7 +35,7 @@ export default function CsatRocco({ onNavigate }: { onNavigate: (p: string) => v
   const [pronto, setPronto] = useState(false)
   const [calc, setCalc] = useState('Carregando a planilha…')
   const [err, setErr] = useState(''); const [aviso, setAviso] = useState('')
-  const [aba, setAba] = useState('Dashboard')
+  const [aba, setAba] = useState('Painel novo')
   const [zoom, setZoom] = useState<'ajustar' | number>('ajustar')
   const [versao, setVersao] = useState(0)
   const [apres, setApres] = useState(false)
@@ -92,7 +95,7 @@ export default function CsatRocco({ onNavigate }: { onNavigate: (p: string) => v
   const editavel = (r: number, c: number) => admin && (podeEditar(aba, r, c) || (aba === 'Base de Dados' && c === COL_OBS && r >= LINHA0 && r < LINHA0 + (dados?.base.length ?? 0)))
 
   // ---------- modo apresentação ----------
-  const idx = ABAS.indexOf(aba)
+  const idx = Math.max(0, ABAS.indexOf(DE_PARA[aba] ?? aba))
   const irPara = (d: number) => setAba(ABAS[(idx + d + ABAS.length) % ABAS.length])
   async function apresentar() { setApres(true); setTimeout(() => { palco.current?.requestFullscreen?.().catch(() => { /* sem tela cheia: segue em sobreposição */ }) }, 30) }
   function sair() { setApres(false); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}) }
@@ -105,10 +108,15 @@ export default function CsatRocco({ onNavigate }: { onNavigate: (p: string) => v
     return () => { document.removeEventListener('fullscreenchange', fs); window.removeEventListener('keydown', tecla); window.removeEventListener('mousemove', mexeu); window.clearTimeout(timer.current) }
   })   // eslint-disable-line react-hooks/exhaustive-deps
 
+  const conteudo = (emApresentacao: boolean) => (
+    <div className={ABAS.slice(0, 4).includes(aba) ? 'h-full overflow-auto' : 'h-full'}>
+      {aba === 'Painel novo' ? (nativo && dados ? <PainelNovo base={dados.base} calc={nativo.calc} params={nativo.params} categorias={nativo.categorias} filtros={filtrosNovos} onFiltros={setFiltrosNovos} /> : <p className="p-4 text-sm text-slate-500">Não foi possível montar o painel novo.</p>) : aba === 'Comentários novo' ? (nativo && dados ? <ComentariosNova base={dados.base} calc={nativo.calc} categorias={nativo.categorias} filtros={filtrosNovos} /> : <p className="p-4 text-sm text-slate-500">Não foi possível montar os comentários novos.</p>) : aba === 'Evolução nova' ? (nativo && dados ? <EvolucaoNova base={dados.base} calc={nativo.calc} params={nativo.params} categorias={nativo.categorias} filtros={filtrosNovos} /> : <p className="p-4 text-sm text-slate-500">Não foi possível montar a evolução nova.</p>) : aba === 'Análise nova' ? (nativo && dados ? <AnaliseNova base={dados.base} calc={nativo.calc} params={nativo.params} categorias={nativo.categorias} termos={nativo.termos} filtros={filtrosNovos} /> : <p className="p-4 text-sm text-slate-500">Não foi possível montar a análise nova.</p>) : folha(emApresentacao)}
+    </div>
+  )
   const folha = (emApresentacao: boolean) => modelo && pasta.current && (
     <Folha key={aba + (emApresentacao ? '-a' : '')} modelo={modelo} nome={aba} pasta={pasta.current} versao={versao}
       zoom={emApresentacao ? 'ajustar' : zoom === 'ajustar' ? (aba === 'Dashboard' ? 'ajustar' : 1) : zoom} larguraAjuste={aba === 'Dashboard' ? 2240 : undefined}
-      onNav={(a) => setAba(a)} onEntrada={onEntrada} editavel={emApresentacao ? undefined : editavel} onEditar={onEditar}
+      onNav={(a) => setAba(DE_PARA[a] ?? a)} onEntrada={onEntrada} editavel={emApresentacao ? undefined : editavel} onEditar={onEditar}
       imagem={(n) => `/csat/${n}`}
       linhasDados={aba === 'Base de Dados' ? dados?.base.length ?? 0 : undefined} congelar={aba === 'Base de Dados' ? [4, 5] : undefined}
       ocultarColunas={MENU_LATERAL[aba] ?? 0} />
@@ -141,12 +149,12 @@ export default function CsatRocco({ onNavigate }: { onNavigate: (p: string) => v
       </div>
       {pronto && (
         <div className="mb-3 flex gap-1 overflow-x-auto rounded-xl bg-violet-50/70 p-1" role="tablist">
-          <button role="tab" aria-selected={aba === 'Painel novo'} onClick={() => setAba('Painel novo')} className={'whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ' + (aba === 'Painel novo' ? 'bg-white text-[#3A1C71] shadow-sm ring-1 ring-violet-200' : 'text-slate-500 hover:bg-white/70 hover:text-[#3A1C71]')}>Painel (novo)</button>
-          <button role="tab" aria-selected={aba === 'Análise nova'} onClick={() => setAba('Análise nova')} className={'whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ' + (aba === 'Análise nova' ? 'bg-white text-[#3A1C71] shadow-sm ring-1 ring-violet-200' : 'text-slate-500 hover:bg-white/70 hover:text-[#3A1C71]')}>Análise (nova)</button>
-          <button role="tab" aria-selected={aba === 'Evolução nova'} onClick={() => setAba('Evolução nova')} className={'whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ' + (aba === 'Evolução nova' ? 'bg-white text-[#3A1C71] shadow-sm ring-1 ring-violet-200' : 'text-slate-500 hover:bg-white/70 hover:text-[#3A1C71]')}>Evolução (nova)</button>
-          <button role="tab" aria-selected={aba === 'Comentários novo'} onClick={() => setAba('Comentários novo')} className={'whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ' + (aba === 'Comentários novo' ? 'bg-white text-[#3A1C71] shadow-sm ring-1 ring-violet-200' : 'text-slate-500 hover:bg-white/70 hover:text-[#3A1C71]')}>Comentários (novo)</button>
           {ABAS.map((a) => (
             <button key={a} role="tab" aria-selected={aba === a} onClick={() => setAba(a)} className={'whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ' + (aba === a ? 'bg-white text-[#3A1C71] shadow-sm ring-1 ring-violet-200' : 'text-slate-500 hover:bg-white/70 hover:text-[#3A1C71]')}>{ROTULO[a] ?? a}</button>
+          ))}
+          {admin && <span className="mx-1 self-center text-[10px] text-slate-400">comparação:</span>}
+          {admin && ANTIGAS.map((a) => (
+            <button key={a} role="tab" aria-selected={aba === a} onClick={() => setAba(a)} className={'whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium transition ' + (aba === a ? 'bg-white text-[#3A1C71] shadow-sm ring-1 ring-violet-200' : 'text-slate-400 hover:bg-white/70 hover:text-[#3A1C71]')}>{ROTULO[a] ?? a}</button>
           ))}
         </div>
       )}
@@ -174,13 +182,13 @@ export default function CsatRocco({ onNavigate }: { onNavigate: (p: string) => v
       {!err && pronto && dados && !dados.base.length && <Msg kind="aviso">A base ainda está vazia. {admin ? 'Em Importar bases → C-SAT Rocco, carregue a planilha Rocco_CSAT_Dashboard.xlsx (primeira carga) ou uma exportação do Rocco.' : 'O Analista Sr carrega a base em Importar bases.'}</Msg>}
       {!err && pronto && !apres && (
         <div className="relative min-h-0 flex-1 overflow-hidden rounded-xl border border-violet-100 bg-white shadow-sm">
-          {aba === 'Painel novo' ? (nativo && dados ? <PainelNovo base={dados.base} calc={nativo.calc} params={nativo.params} categorias={nativo.categorias} filtros={filtrosNovos} onFiltros={setFiltrosNovos} onVoltar={() => setAba('Dashboard')} /> : <p className="p-4 text-sm text-slate-500">Não foi possível montar o painel novo.</p>) : aba === 'Comentários novo' ? (nativo && dados ? <ComentariosNova base={dados.base} calc={nativo.calc} categorias={nativo.categorias} filtros={filtrosNovos} onVoltar={() => setAba('Comentários')} /> : <p className="p-4 text-sm text-slate-500">Não foi possível montar os comentários novos.</p>) : aba === 'Evolução nova' ? (nativo && dados ? <EvolucaoNova base={dados.base} calc={nativo.calc} params={nativo.params} categorias={nativo.categorias} filtros={filtrosNovos} onVoltar={() => setAba('Evolução')} /> : <p className="p-4 text-sm text-slate-500">Não foi possível montar a evolução nova.</p>) : aba === 'Análise nova' ? (nativo && dados ? <AnaliseNova base={dados.base} calc={nativo.calc} params={nativo.params} categorias={nativo.categorias} termos={nativo.termos} filtros={filtrosNovos} onVoltar={() => setAba('Análise Detalhada')} /> : <p className="p-4 text-sm text-slate-500">Não foi possível montar a análise nova.</p>) : folha(false)}
+          {conteudo(false)}
           {calc && <div className="pointer-events-none absolute right-3 top-3 rounded-lg bg-white/95 px-3 py-1.5 text-xs text-slate-600 shadow">{calc}</div>}
         </div>
       )}
       {apres && (
         <div ref={palco} className="fixed inset-0 z-[100] bg-[#FBFAFE]" style={{ cursor: barra ? 'default' : 'none' }}>
-          {folha(true)}
+          {conteudo(true)}
           {calc && <div className="pointer-events-none absolute right-4 top-4 rounded-lg bg-white/95 px-3 py-1.5 text-xs text-slate-600 shadow">{calc}</div>}
           <div className={'absolute bottom-5 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-2xl bg-[#2B1260]/90 p-1.5 text-white shadow-xl backdrop-blur transition-opacity duration-300 ' + (barra ? 'opacity-100' : 'pointer-events-none opacity-0')}>
             <button className="rounded-xl px-3 py-2 text-sm hover:bg-white/15" onClick={() => irPara(-1)} aria-label="Aba anterior">◀</button>

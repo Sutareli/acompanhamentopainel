@@ -7,3 +7,6 @@ Nova aba "Evolução (nova)" (`src/csat/ui/EvolucaoNova.tsx`, cálculo em `src/c
 
 ### C-SAT Rocco · reescrita nativa — Comentários
 Nova aba "Comentários (novo)" (`src/csat/ui/ComentariosNova.tsx`, cálculo em `src/csat/nativo/comentarios.ts`): os 60 comentários mais recentes do recorte, com filtros de categoria, sentimento e repetidos. A conferência compara com a aba Comentários atual (lendo os filtros F5–F7 dela).
+
+### C-SAT Rocco · telas nativas como padrão
+Painel, Análise detalhada, Evolução e Comentários agora abrem nas versões nativas (sem motor de planilha), conferidas contra a planilha com zero diferenças. As telas antigas continuam disponíveis só para administradores, na faixa "comparação". Base de dados, Hierarquia, Regras e Dicionário seguem como estão.
