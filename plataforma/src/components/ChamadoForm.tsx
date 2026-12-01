@@ -43,13 +43,9 @@ export default function ChamadoFormModal({ init, base, usuarios, podeEditar, onC
     }
   }, [base, usuarios, f.categoria])
 
-  // sugestões automáticas (o usuário pode trocar): dias da tratativa e "tratado dentro do prazo?"
-  useEffect(() => {
-    if (!editavel) return
-    const d = dias(f.data_inicio, f.data_fim)
-    if (d !== null && d >= 0) setF((p) => ({ ...p, dias_tratativa: d }))   // sugestão: dias entre início e fim (pode ser ajustada)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [f.data_inicio, f.data_fim])
+  // Dias de tratativa = dias entre o início (ou, sem início, a identificação) e a data fim. Chamado aberto (sem data fim) fica em branco.
+  const diasTrat = useMemo(() => { const d = dias(f.data_inicio || f.data_identificacao, f.data_fim); return d !== null && d >= 0 ? d : null }, [f.data_inicio, f.data_identificacao, f.data_fim])
+  // sugestão automática de "tratado dentro do prazo?" (pode ser trocada)
   useEffect(() => {
     if (!editavel || f.prazo || !f.data_fim || !f.sla_gerado) return
     setF((p) => ({ ...p, prazo: (p.data_fim as string) <= (p.sla_gerado as string) ? 'Dentro do prazo' : 'Fora do prazo' }))
@@ -67,7 +63,7 @@ export default function ChamadoFormModal({ init, base, usuarios, podeEditar, onC
       categoria: f.categoria || '', subcategoria: f.subcategoria || '', item_sintoma: f.item_sintoma || '', descricao_sinalizacao: f.descricao_sinalizacao || '',
       cliente: f.cliente || '', site: f.site || '', sistema_ofensor: f.sistema_ofensor || '', visao_impacto: f.visao_impacto || '', impacto_uso: f.impacto_uso || '',
       tratativa: f.tratativa || '', data_inicio: f.data_inicio || '', ticket: f.ticket || '', sla_gerado: f.sla_gerado || '', status: f.status || '1 - A iniciar',
-      responsavel: f.responsavel || '', data_fim: f.data_fim || '', dias_tratativa: f.dias_tratativa == null ? '' : String(f.dias_tratativa), prazo: f.prazo || '',
+      responsavel: f.responsavel || '', data_fim: f.data_fim || '', dias_tratativa: diasTrat == null ? '' : String(diasTrat), prazo: f.prazo || '',
       observacao: f.observacao || '', reincidente: f.reincidente == null ? null : f.reincidente, chamado_anterior: f.chamado_anterior || '',
       expurgado: !!f.expurgado, justificativa_expurgo: f.expurgado ? f.justificativa_expurgo || '' : '',
     }
@@ -116,7 +112,7 @@ export default function ChamadoFormModal({ init, base, usuarios, podeEditar, onC
         <Field label="Status"><select className={inp} value={f.status || '1 - A iniciar'} disabled={dis} onChange={(e) => set('status', e.target.value)}>{STATUS_CHAMADO.map((s) => <option key={s}>{s}</option>)}</select></Field>
         <Lista id="ch-resp" label="Responsável pela correção" obrigatorio valor={f.responsavel || ''} onChange={(v) => set('responsavel', v)} opcoes={op.resp} desabilitado={dis} />
         <Field label="Data fim"><input className={inp} type="date" min={f.data_inicio || undefined} value={f.data_fim || ''} disabled={dis} onChange={(e) => set('data_fim', e.target.value)} /></Field>
-        <Field label="Dias tratativa"><input className={inp} type="number" min={0} value={f.dias_tratativa ?? ''} disabled={dis} onChange={(e) => set('dias_tratativa', e.target.value === '' ? null : Number(e.target.value))} /></Field>
+        <Field label="Dias tratativa (calculado)"><input className={inp + ' bg-slate-50'} value={diasTrat ?? ''} readOnly disabled title="Dias entre a data de início e a data fim; fica em branco enquanto o chamado está aberto" placeholder="—" /></Field>
         <Field label="Tratado dentro do prazo?"><select className={inp} value={f.prazo || ''} disabled={dis} onChange={(e) => set('prazo', e.target.value)}><option value="">—</option><option>Dentro do prazo</option><option>Fora do prazo</option></select></Field>
 
         {sec('Acompanhamento')}
