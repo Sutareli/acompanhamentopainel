@@ -43,7 +43,7 @@ export default function CsatRocco({ onNavigate }: { onNavigate: (p: string) => v
     try {
       const calc = calcularBase(dados.base.map((b) => ({ id: b.id, linha: b.linha, cat_manual: b.cat_manual })), { colab: dados.quadros['Quadro Colaboradores'] ?? [], staff: dados.quadros['Quadro STAFF'] ?? [] }, lerCadastros(dados.ajustes, modelo))
       const R = (r: number) => { const a = dados.ajustes.find((x) => x.folha === 'Regras' && x.celula === r + ',3'); return typeof a?.valor === 'number' ? a.valor : null }
-      const cad = lerCadastros(dados.ajustes, modelo), categorias = cad.categorias, termos = cad.regras.map((x) => x.palavra)
+      const cad = lerCadastros(dados.ajustes, modelo), categorias = cad.categorias, termos = cad.termos ?? []
       return { calc, categorias, termos, params: { meta: R(25) ?? PARAMETROS_PADRAO.meta, minSemana: R(27) ?? PARAMETROS_PADRAO.minSemana, z: R(30) ?? PARAMETROS_PADRAO.z, minAmostra: R(26) ?? PARAMETROS_PADRAO.minAmostra, minSemTend: R(28) ?? PARAMETROS_PADRAO.minSemTend, limTend: R(29) ?? PARAMETROS_PADRAO.limTend } }
     } catch (e) { console.warn('Painel novo', e); return null }
   }, [pronto, dados, modelo])

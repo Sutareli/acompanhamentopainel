@@ -14,6 +14,7 @@ export interface Cadastros {
   clientes: { cliente: Esc; empresa: Esc; diretor: Esc }[]
   campanhas: { campanha: Esc; empresa: Esc; diretor: Esc }[]
   sites: { sigla: Esc; site: Esc }[]
+  termos?: Esc[]   // tbTermos (Regras, coluna M, linhas 6–37), na posição da tabela
 }
 export type Quadro = Esc[][]   // linha 0 = cabeçalho
 

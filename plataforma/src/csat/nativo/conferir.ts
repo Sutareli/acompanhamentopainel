@@ -32,6 +32,7 @@ export function lerCadastros(aj: Ajustes, modelo?: Modelo): Cadastros {
     categorias: tab(R, 6, 21, (r) => ({ categoria: v(R, r, 2), tipo: v(R, r, 3) }), (x) => x.categoria === null),
     clientes: tab(C, 5, 58, (r) => ({ cliente: v(C, r, 1), empresa: v(C, r, 2), diretor: v(C, r, 3) }), (x) => x.cliente === null),
     campanhas: tab(C, 5, 1089, (r) => ({ campanha: v(C, r, 5), empresa: v(C, r, 7), diretor: v(C, r, 8) }), (x) => x.campanha === null),
+    termos: Array.from({ length: 32 }, (_, i) => v(R, 6 + i, 13)),
     sites: tab(C, 5, 24, (r) => ({ sigla: v(C, r, 10), site: v(C, r, 11) }), (x) => x.sigla === null),
   }
 }
@@ -105,7 +106,7 @@ export function conferir(modelo: Modelo, pasta: Pasta, dados: Dados): Conferenci
   const PL = C.pareto.linhas
   col('Pareto categoria', 'Calc', 5, 121, 8, PL.map((x) => x.categoria), ''); col('Pareto qtd', 'Calc', 5, 122, 8, PL.map((x) => x.qtd), ''); col('Pareto %', 'Calc', 5, 123, 8, PL.map((x) => x.pct), ''); col('Pareto acum.', 'Calc', 5, 124, 8, PL.map((x) => x.acum), ''); col('Pareto classe', 'Calc', 5, 125, 8, PL.map((x) => x.classe), '')
   /* Análise detalhada */
-  const AD = analiseDetalhada(L, cad.categorias, cad.regras.map((x) => x.palavra), P)
+  const AD = analiseDetalhada(L, cad.categorias, cad.termos ?? [], P)
   let ac = 0, at = 0; const aam: string[] = []
   for (const [k, v] of Object.entries(AD.celulas)) {
     const [r, c] = k.split(',').map(Number); ac++
