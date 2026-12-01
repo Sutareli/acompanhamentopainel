@@ -47,7 +47,7 @@ function Perfil({ titulo, icone, cor, fundo, R, r0, B, tipo }: { titulo: string;
   return (
     <section className="rounded-2xl border p-4" style={{ background: fundo, borderColor: '#E3DCF2' }} aria-label={titulo}>
       <h2 className="mb-3 flex items-center gap-2 text-[15px] font-bold" style={{ color: cor }}><span className="text-2xl" aria-hidden>{icone}</span>{titulo}</h2>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 2xl:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
         <Cartao rotulo="Total de respostas" icone="📊" valor={num(g(0))} cor={COR.texto} deltas={trio(27)} />
         <Cartao rotulo="C-SAT" icone="⭐" valor={pct(g(4))} cor={COR.teal} deltas={trio(30)} />
         <Cartao rotulo="Nota média (1–5)" icone="📝" valor={num(g(6), 2)} cor={COR.texto} deltas={trio(33)} />
@@ -113,7 +113,7 @@ export default function PainelNovo({ base, calc, params, categorias, onVoltar }:
         {sel('NOTA', 'nota', ['1', '2', '3', '4', '5'])}{sel('SUPERVISOR', 'superv', lista.superv)}{sel('MOTIVO', 'motivo', lista.motivo)}{sel('CATEGORIA DO COMENTÁRIO', 'categoria', lista.categoria)}{sel('SENTIMENTO', 'sentimento', ['Positiva', 'Neutra', 'Negativa'])}
         {filtrado && <button className="rounded-md border border-violet-200 px-2 py-1 text-xs text-violet-800 hover:bg-violet-50" onClick={() => setF(FILTROS_VAZIOS)}>Limpar filtros</button>}
       </div>
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid gap-4 2xl:grid-cols-2">
         <Perfil titulo="PERFORMANCE" icone="🎧" cor={COR.teal} fundo="#E9FAFC" R={A.performance} r0={3} B={B} tipo="performance" />
         <Perfil titulo="EXECUTIVA" icone="👔" cor={COR.roxo} fundo="#F3EDFD" R={A.executiva} r0={47} B={B} tipo="executiva" />
       </div>
