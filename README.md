@@ -4,3 +4,6 @@ Nova aba "Análise (nova)" (`plataforma/src/csat/ui/AnaliseNova.tsx`, cálculo e
 
 ### C-SAT Rocco · reescrita nativa — Evolução
 Nova aba "Evolução (nova)" (`src/csat/ui/EvolucaoNova.tsx`, cálculo em `src/csat/nativo/evolucao.ts`): leitura de tendência (inclinação, R², classificação), evolução semanal e mensal com teste de duas proporções, e categorias por semana. A conferência compara a aba Evolução e os dados dos gráficos (Calc).
+
+### C-SAT Rocco · reescrita nativa — Comentários
+Nova aba "Comentários (novo)" (`src/csat/ui/ComentariosNova.tsx`, cálculo em `src/csat/nativo/comentarios.ts`): os 60 comentários mais recentes do recorte, com filtros de categoria, sentimento e repetidos. A conferência compara com a aba Comentários atual (lendo os filtros F5–F7 dela).

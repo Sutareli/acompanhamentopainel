@@ -7,6 +7,7 @@ import { aplicarFiltros, Filtros, FILTROS_VAZIOS, painelA, painelB, painelC, Par
 import { dataDe } from '../motor/valores'
 import { analiseDetalhada } from './analise'
 import { evolucao } from './evolucao'
+import { comentarios, TODAS } from './comentarios'
 
 type Ajustes = Dados['ajustes']
 const celulas = (aj: Ajustes, folha: string) => { const m = new Map<string, Esc>(); for (const a of aj) if (a.folha === folha) m.set(a.celula, a.valor); return m }
@@ -36,7 +37,7 @@ export function lerCadastros(aj: Ajustes, modelo?: Modelo): Cadastros {
 }
 
 export interface Divergencia { coluna: string; linha: number; nativo: Esc; planilha: Esc }
-export interface Conferencia { linhas: number; colunas: number; divergentes: Record<string, number>; amostras: Divergencia[]; total: number; painel?: { celulas: number; total: number; amostras: string[] }; analise?: { celulas: number; total: number; amostras: string[] }; evolucao?: { celulas: number; total: number; amostras: string[] } }
+export interface Conferencia { linhas: number; colunas: number; divergentes: Record<string, number>; amostras: Divergencia[]; total: number; painel?: { celulas: number; total: number; amostras: string[] }; analise?: { celulas: number; total: number; amostras: string[] }; evolucao?: { celulas: number; total: number; amostras: string[] }; comentarios?: { celulas: number; total: number; amostras: string[] } }
 
 const norm = (v: Esc): string => (v === null ? '' : typeof v === 'number' ? String(Math.round(v * 1e6) / 1e6) : String(v))
 
@@ -122,5 +123,14 @@ export function conferir(modelo: Modelo, pasta: Pasta, dados: Dados): Conferenci
       if (norm(v) !== norm(bb as Esc)) { et++; if (eam.length < 30) eam.push(`${folha === 'Calc' ? 'Calc ' : 'Evolução '}${letra(c)}${r}: novo = «${String(v)}» · atual = «${String(bb)}»`) }
     }
   }
-  return { linhas: calc.length, colunas: COLUNAS_CALCULADAS.length, divergentes: div, amostras: am, total, painel: { celulas: pc, total: pt, amostras: pam }, analise: { celulas: ac, total: at, amostras: aam }, evolucao: { celulas: ec, total: et, amostras: eam } }
+  /* Comentários: filtros lidos da própria aba (F5 categoria, F6 sentimento, F7 incluir repetidos) */
+  const xv = (r: number, pad: string) => { const v = pasta.valor('Comentários', r, 6); return v === null || v === '' ? pad : String(v) }
+  const CM = comentarios(L, { categoria: xv(5, TODAS), sentimento: xv(6, '(Todos)'), repetidos: xv(7, 'Não') === 'Sim' ? 'Sim' : 'Não' })
+  let cc = 0, ct = 0; const cam: string[] = []
+  for (const [k, v] of Object.entries(CM.celulas)) {
+    const [r, c] = k.split(',').map(Number); cc++
+    const b = pasta.valor('Comentários', r, c), bb = b !== null && typeof b === 'object' ? '#N/A' : b
+    if (norm(v) !== norm(bb as Esc)) { ct++; if (cam.length < 30) cam.push(`Comentários ${letra(c)}${r}: novo = «${String(v).slice(0, 60)}» · atual = «${String(bb).slice(0, 60)}»`) }
+  }
+  return { linhas: calc.length, colunas: COLUNAS_CALCULADAS.length, divergentes: div, amostras: am, total, painel: { celulas: pc, total: pt, amostras: pam }, analise: { celulas: ac, total: at, amostras: aam }, evolucao: { celulas: ec, total: et, amostras: eam }, comentarios: { celulas: cc, total: ct, amostras: cam } }
 }
