@@ -12,8 +12,8 @@ export interface Filtros {
   mes: string; perfil: string; site: string; cliente: string; emp: string; superv: string; motivo: string; categoria: string; sentimento: string; nota: string
 }
 export const FILTROS_VAZIOS: Filtros = { dataIni: null, dataFim: null, mes: TODOS, perfil: TODOS, site: TODOS, cliente: TODOS, emp: TODOS, superv: TODOS, motivo: TODOS, categoria: TODOS, sentimento: TODOS, nota: TODOS }
-export interface Parametros { meta: number; minSemana: number; z: number }
-export const PARAMETROS_PADRAO: Parametros = { meta: 0.8, minSemana: 10, z: 1.96 }
+export interface Parametros { meta: number; minSemana: number; z: number; minAmostra?: number }
+export const PARAMETROS_PADRAO: Parametros = { meta: 0.8, minSemana: 10, z: 1.96, minAmostra: 5 }
 
 export const PERFIL_PERFORMANCE = 'Performance (operadores)', PERFIL_EXECUTIVA = 'Executiva (gestores)'
 
@@ -161,8 +161,8 @@ export interface OpcoesPareto { base: string; semDetalhe: boolean }
 export const OPCOES_PARETO_PADRAO: OpcoesPareto = { base: 'Negativas e neutras (1–3)', semDetalhe: false }
 export interface Categoria { categoria: Esc; tipo: Esc }
 const MES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez']
-const rotuloMes = (s: number) => (s === 0 ? '–' : (() => { const d = dataDe(s); return MES[d.m - 1] + '/' + String(d.y).slice(-2) })())
-const somaMes = (s: number, k: number) => { if (s === 0) return 0; const d = dataDe(s); return serialDe(d.y, d.m + k, 1)! }
+export const rotuloMes = (s: number) => (s === 0 ? '–' : (() => { const d = dataDe(s); return MES[d.m - 1] + '/' + String(d.y).slice(-2) })())
+export const somaMes = (s: number, k: number) => { if (s === 0) return 0; const d = dataDe(s); return serialDe(d.y, d.m + k, 1)! }
 
 export interface ParetoLinha { categoria: string; qtd: number; pct: number; acum: number; classe: string; exemplo: string }
 export interface PainelC {

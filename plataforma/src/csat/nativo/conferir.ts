@@ -5,6 +5,7 @@ import type { Dados } from '../dados'
 import { Cadastros, calcularBase, COLUNAS_CALCULADAS, trim } from './base'
 import { aplicarFiltros, Filtros, FILTROS_VAZIOS, painelA, painelB, painelC, Parametros, PARAMETROS_PADRAO, TODOS } from './painel'
 import { dataDe } from '../motor/valores'
+import { analiseDetalhada } from './analise'
 
 type Ajustes = Dados['ajustes']
 const celulas = (aj: Ajustes, folha: string) => { const m = new Map<string, Esc>(); for (const a of aj) if (a.folha === folha) m.set(a.celula, a.valor); return m }
@@ -34,7 +35,7 @@ export function lerCadastros(aj: Ajustes, modelo?: Modelo): Cadastros {
 }
 
 export interface Divergencia { coluna: string; linha: number; nativo: Esc; planilha: Esc }
-export interface Conferencia { linhas: number; colunas: number; divergentes: Record<string, number>; amostras: Divergencia[]; total: number; painel?: { celulas: number; total: number; amostras: string[] } }
+export interface Conferencia { linhas: number; colunas: number; divergentes: Record<string, number>; amostras: Divergencia[]; total: number; painel?: { celulas: number; total: number; amostras: string[] }; analise?: { celulas: number; total: number; amostras: string[] } }
 
 const norm = (v: Esc): string => (v === null ? '' : typeof v === 'number' ? String(Math.round(v * 1e6) / 1e6) : String(v))
 
@@ -59,7 +60,7 @@ export function conferir(modelo: Modelo, pasta: Pasta, dados: Dados): Conferenci
   const F: Filtros = { ...FILTROS_VAZIOS, dataIni: typeof f(4) === 'number' ? (f(4) as number) : null, dataFim: typeof f(6) === 'number' ? (f(6) as number) : null,
     mes: txtF(8), perfil: txtF(10), site: txtF(13), cliente: txtF(15), emp: txtF(18), nota: txtF(19), superv: txtF(20), motivo: txtF(24), categoria: txtF(26), sentimento: txtF(29) }
   const R = (c: number) => { const v = pasta.valor('Regras', 25 + c, 3); return typeof v === 'number' ? v : null }
-  const P: Parametros = { meta: R(0) ?? PARAMETROS_PADRAO.meta, minSemana: R(2) ?? PARAMETROS_PADRAO.minSemana, z: R(5) ?? PARAMETROS_PADRAO.z }
+  const P: Parametros = { meta: R(0) ?? PARAMETROS_PADRAO.meta, minSemana: R(2) ?? PARAMETROS_PADRAO.minSemana, z: R(5) ?? PARAMETROS_PADRAO.z, minAmostra: R(1) ?? PARAMETROS_PADRAO.minAmostra }
   const L = aplicarFiltros(dados.base, calc, F)
   const A = painelA(L, P)
   const feitos: Record<number, Esc> = { ...A.performance, ...A.executiva, ...A.geral }
@@ -101,5 +102,13 @@ export function conferir(modelo: Modelo, pasta: Pasta, dados: Dados): Conferenci
   col('Sites neg. ant.', 'Dashboard', 4, 117, 6, C.sites.negAnt, 0); col('Sites neg. ref.', 'Dashboard', 4, 118, 6, C.sites.negRef, 0); col('Sites n ant.', 'Dashboard', 4, 119, 6, C.sites.nAnt, 0); col('Sites n ref.', 'Dashboard', 4, 120, 6, C.sites.nRef, 0)
   const PL = C.pareto.linhas
   col('Pareto categoria', 'Calc', 5, 121, 8, PL.map((x) => x.categoria), ''); col('Pareto qtd', 'Calc', 5, 122, 8, PL.map((x) => x.qtd), ''); col('Pareto %', 'Calc', 5, 123, 8, PL.map((x) => x.pct), ''); col('Pareto acum.', 'Calc', 5, 124, 8, PL.map((x) => x.acum), ''); col('Pareto classe', 'Calc', 5, 125, 8, PL.map((x) => x.classe), '')
-  return { linhas: calc.length, colunas: COLUNAS_CALCULADAS.length, divergentes: div, amostras: am, total, painel: { celulas: pc, total: pt, amostras: pam } }
+  /* Análise detalhada */
+  const AD = analiseDetalhada(L, cad.categorias, cad.regras.map((x) => x.palavra), P)
+  let ac = 0, at = 0; const aam: string[] = []
+  for (const [k, v] of Object.entries(AD.celulas)) {
+    const [r, c] = k.split(',').map(Number); ac++
+    const b = pasta.valor('Análise Detalhada', r, c), bb = b !== null && typeof b === 'object' ? '#N/A' : b
+    if (norm(v) !== norm(bb as Esc)) { at++; if (aam.length < 30) aam.push(`Análise ${String.fromCharCode(64 + c)}${r}: novo = «${String(v)}» · atual = «${String(bb)}»`) }
+  }
+  return { linhas: calc.length, colunas: COLUNAS_CALCULADAS.length, divergentes: div, amostras: am, total, painel: { celulas: pc, total: pt, amostras: pam }, analise: { celulas: ac, total: at, amostras: aam } }
 }

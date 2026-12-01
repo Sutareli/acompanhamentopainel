@@ -71,8 +71,9 @@ function Perfil({ titulo, icone, cor, fundo, R, r0, B, tipo }: { titulo: string;
   )
 }
 
-export default function PainelNovo({ base, calc, params, categorias, onVoltar }: { base: { linha: Record<string, Esc> }[]; calc: Calculada[]; params: Parametros; categorias: { categoria: Esc; tipo: Esc }[]; onVoltar?: () => void }) {
-  const [F, setF] = useState<Filtros>(FILTROS_VAZIOS)
+export default function PainelNovo({ base, calc, params, categorias, onVoltar, filtros, onFiltros }: { filtros?: Filtros; onFiltros?: (f: Filtros) => void; base: { linha: Record<string, Esc> }[]; calc: Calculada[]; params: Parametros; categorias: { categoria: Esc; tipo: Esc }[]; onVoltar?: () => void }) {
+  const [F0, setF0] = useState<Filtros>(FILTROS_VAZIOS)
+  const F = filtros ?? F0, setF = onFiltros ?? setF0
   const L = useMemo(() => aplicarFiltros(base, calc, F), [base, calc, F])
   const A = useMemo(() => painelA(L, params), [L, params])
   const B = useMemo(() => painelB(L, A, dmy2), [L, A])

@@ -36,7 +36,7 @@ function curinga(p: string, inteiro: boolean): RegExp {
 }
 const temCuringa = (p: string) => /[*?~]/.test(p)
 /** SEARCH(chave; texto) > 0 */
-const procura = (chave: string, texto: string) => (temCuringa(chave) ? curinga(chave, false).test(texto) : minus(texto).includes(minus(chave)))
+export const procura = (chave: string, texto: string) => (temCuringa(chave) ? curinga(chave, false).test(texto) : minus(texto).includes(minus(chave)))
 /** igualdade usada por COUNTIF/MATCH com texto (sem diferenciar maiúsculas, com curingas) */
 const igualTxt = (padrao: string, valor: string) => (temCuringa(padrao) ? curinga(padrao, true).test(valor) : minus(padrao) === minus(valor))
 const proper = (s: string) => s.toLowerCase().replace(/(^|[^a-zA-ZÀ-ÿ])([a-zà-ÿ])/g, (_, a, b) => a + b.toUpperCase())
