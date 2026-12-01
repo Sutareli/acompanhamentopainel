@@ -3,6 +3,7 @@ import type { Pasta, Modelo } from '../motor/pasta'
 import type { Esc } from '../motor/valores'
 import type { Dados } from '../dados'
 import { Cadastros, calcularBase, COLUNAS_CALCULADAS, trim } from './base'
+import { aplicarFiltros, Filtros, FILTROS_VAZIOS, painelA, Parametros, PARAMETROS_PADRAO, TODOS } from './painel'
 
 type Ajustes = Dados['ajustes']
 const celulas = (aj: Ajustes, folha: string) => { const m = new Map<string, Esc>(); for (const a of aj) if (a.folha === folha) m.set(a.celula, a.valor); return m }
@@ -32,7 +33,7 @@ export function lerCadastros(aj: Ajustes, modelo?: Modelo): Cadastros {
 }
 
 export interface Divergencia { coluna: string; linha: number; nativo: Esc; planilha: Esc }
-export interface Conferencia { linhas: number; colunas: number; divergentes: Record<string, number>; amostras: Divergencia[]; total: number }
+export interface Conferencia { linhas: number; colunas: number; divergentes: Record<string, number>; amostras: Divergencia[]; total: number; painel?: { celulas: number; total: number; amostras: string[] } }
 
 const norm = (v: Esc): string => (v === null ? '' : typeof v === 'number' ? String(Math.round(v * 1e6) / 1e6) : String(v))
 
@@ -51,5 +52,23 @@ export function conferir(modelo: Modelo, pasta: Pasta, dados: Dados): Conferenci
     })
   })
   void trim
-  return { linhas: calc.length, colunas: COLUNAS_CALCULADAS.length, divergentes: div, amostras: am, total }
+  /* Painel · bloco A: filtros lidos do próprio Painel da planilha, para os dois lados verem o mesmo recorte */
+  const f = (c: number) => { const v = pasta.valor('Dashboard', 6, c); return v === null || v === '' ? null : v }
+  const txtF = (c: number) => (f(c) === null ? TODOS : String(f(c)))
+  const F: Filtros = { ...FILTROS_VAZIOS, dataIni: typeof f(4) === 'number' ? (f(4) as number) : null, dataFim: typeof f(6) === 'number' ? (f(6) as number) : null,
+    mes: txtF(8), perfil: txtF(10), site: txtF(13), cliente: txtF(15), emp: txtF(18), nota: txtF(19), superv: txtF(20), motivo: txtF(24), categoria: txtF(26), sentimento: txtF(29) }
+  const R = (c: number) => { const v = pasta.valor('Regras', 25 + c, 3); return typeof v === 'number' ? v : null }
+  const P: Parametros = { meta: R(0) ?? PARAMETROS_PADRAO.meta, minSemana: R(2) ?? PARAMETROS_PADRAO.minSemana, z: R(5) ?? PARAMETROS_PADRAO.z }
+  const L = aplicarFiltros(dados.base, calc, F)
+  const A = painelA(L, P)
+  const feitos: Record<number, Esc> = { ...A.performance, ...A.executiva, ...A.geral }
+  let pt = 0, pc = 0; const pam: string[] = []
+  const IGNORAR = new Set([46, 90, 134])   // dependem dos dados dos gráficos (próximo bloco)
+  for (const [r, v] of Object.entries(feitos)) {
+    if (IGNORAR.has(+r)) continue
+    pc++
+    const b = pasta.valor('Dashboard', +r, 39)
+    if (norm(v) !== norm(b)) { pt++; if (pam.length < 20) pam.push(`AM${r}: novo = «${String(v)}» · atual = «${String(b)}»`) }
+  }
+  return { linhas: calc.length, colunas: COLUNAS_CALCULADAS.length, divergentes: div, amostras: am, total, painel: { celulas: pc, total: pt, amostras: pam } }
 }

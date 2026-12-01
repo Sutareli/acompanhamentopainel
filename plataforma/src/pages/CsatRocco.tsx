@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { canAdmin, fmtDateTime } from '../lib/rules'
 import { Msg } from '../components/ui'
@@ -6,7 +6,10 @@ import type { Modelo, Pasta } from '../csat/motor/pasta'
 import type { Esc } from '../csat/motor/valores'
 import type { ModeloUI } from '../csat/ui/Folha'
 import Folha from '../csat/ui/Folha'
-import { conferir, Conferencia } from '../csat/nativo/conferir'
+import { conferir, Conferencia, lerCadastros } from '../csat/nativo/conferir'
+import { calcularBase } from '../csat/nativo/base'
+import { PARAMETROS_PADRAO } from '../csat/nativo/painel'
+import PainelNovo from '../csat/ui/PainelNovo'
 import { carregarDados, Dados, gravarAjuste, gravarRevisao, montarPasta, podeEditar } from '../csat/dados'
 
 /** C-SAT Rocco — a planilha Rocco_CSAT_Dashboard dentro do painel: mesmas abas, mesmo layout e as mesmas fórmulas (executadas aqui).
@@ -31,6 +34,14 @@ export default function CsatRocco({ onNavigate }: { onNavigate: (p: string) => v
   const [versao, setVersao] = useState(0)
   const [apres, setApres] = useState(false)
   const [conf, setConf] = useState<Conferencia | null>(null)
+  const nativo = useMemo(() => {
+    if (!pronto || !dados || !modelo) return null
+    try {
+      const calc = calcularBase(dados.base.map((b) => ({ id: b.id, linha: b.linha, cat_manual: b.cat_manual })), { colab: dados.quadros['Quadro Colaboradores'] ?? [], staff: dados.quadros['Quadro STAFF'] ?? [] }, lerCadastros(dados.ajustes, modelo))
+      const R = (r: number) => { const a = dados.ajustes.find((x) => x.folha === 'Regras' && x.celula === r + ',3'); return typeof a?.valor === 'number' ? a.valor : null }
+      return { calc, params: { meta: R(25) ?? PARAMETROS_PADRAO.meta, minSemana: R(27) ?? PARAMETROS_PADRAO.minSemana, z: R(30) ?? PARAMETROS_PADRAO.z } }
+    } catch (e) { console.warn('Painel novo', e); return null }
+  }, [pronto, dados, modelo])
   const [barra, setBarra] = useState(true)
   const palco = useRef<HTMLDivElement>(null)
   const timer = useRef<number>()
@@ -125,6 +136,7 @@ export default function CsatRocco({ onNavigate }: { onNavigate: (p: string) => v
       </div>
       {pronto && (
         <div className="mb-3 flex gap-1 overflow-x-auto rounded-xl bg-violet-50/70 p-1" role="tablist">
+          <button role="tab" aria-selected={aba === 'Painel novo'} onClick={() => setAba('Painel novo')} className={'whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ' + (aba === 'Painel novo' ? 'bg-white text-[#3A1C71] shadow-sm ring-1 ring-violet-200' : 'text-slate-500 hover:bg-white/70 hover:text-[#3A1C71]')}>Painel (novo)</button>
           {ABAS.map((a) => (
             <button key={a} role="tab" aria-selected={aba === a} onClick={() => setAba(a)} className={'whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ' + (aba === a ? 'bg-white text-[#3A1C71] shadow-sm ring-1 ring-violet-200' : 'text-slate-500 hover:bg-white/70 hover:text-[#3A1C71]')}>{ROTULO[a] ?? a}</button>
           ))}
@@ -133,9 +145,10 @@ export default function CsatRocco({ onNavigate }: { onNavigate: (p: string) => v
       {conf && (
         <div className="mb-3 rounded-xl border border-violet-200 bg-white p-3 text-xs text-slate-700">
           <div className="flex items-center justify-between gap-2">
-            <b className={conf.total === 0 ? 'text-emerald-700' : 'text-amber-700'}>{conf.total === 0 ? `Cálculo novo idêntico ao atual: ${conf.linhas} linhas × ${conf.colunas} colunas, nenhuma diferença.` : `${conf.total} diferença(s) em ${Object.keys(conf.divergentes).length} coluna(s) (${conf.linhas} linhas conferidas).`}</b>
+            <b className={conf.total === 0 ? 'text-emerald-700' : 'text-amber-700'}>{conf.total === 0 ? `Base: idêntica ao atual (${conf.linhas} linhas × ${conf.colunas} colunas).` : `Base: ${conf.total} diferença(s) em ${Object.keys(conf.divergentes).length} coluna(s).`}{conf.painel ? (conf.painel.total === 0 ? ` Painel (cartões e destaques): idêntico em ${conf.painel.celulas} valores.` : ` Painel: ${conf.painel.total} diferença(s) em ${conf.painel.celulas} valores.`) : ''}</b>
             <button className="underline" onClick={() => setConf(null)}>fechar</button>
           </div>
+          {conf.painel && conf.painel.total > 0 && <ul className="mt-1 max-h-40 overflow-auto font-mono text-[11px]">{conf.painel.amostras.map((a, i) => <li key={i}>{a}</li>)}</ul>}
           {conf.total > 0 && (
             <>
               <p className="mt-1">{Object.entries(conf.divergentes).map(([k, n]) => `${k}: ${n}`).join(' · ')}</p>
@@ -150,7 +163,7 @@ export default function CsatRocco({ onNavigate }: { onNavigate: (p: string) => v
       {!err && pronto && dados && !dados.base.length && <Msg kind="aviso">A base ainda está vazia. {admin ? 'Em Importar bases → C-SAT Rocco, carregue a planilha Rocco_CSAT_Dashboard.xlsx (primeira carga) ou uma exportação do Rocco.' : 'O Analista Sr carrega a base em Importar bases.'}</Msg>}
       {!err && pronto && !apres && (
         <div className="relative min-h-0 flex-1 overflow-hidden rounded-xl border border-violet-100 bg-white shadow-sm">
-          {folha(false)}
+          {aba === 'Painel novo' ? (nativo && dados ? <PainelNovo base={dados.base} calc={nativo.calc} params={nativo.params} onVoltar={() => setAba('Dashboard')} /> : <p className="p-4 text-sm text-slate-500">Não foi possível montar o painel novo.</p>) : folha(false)}
           {calc && <div className="pointer-events-none absolute right-3 top-3 rounded-lg bg-white/95 px-3 py-1.5 text-xs text-slate-600 shadow">{calc}</div>}
         </div>
       )}
