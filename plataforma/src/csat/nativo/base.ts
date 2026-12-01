@@ -122,7 +122,8 @@ export function calcularBase(base: EntradaBase[], quadros: { colab: Quadro; staf
     vistoUser.add(ukey)
     /* nota / tipo */
     const cs = g('C-SAT')
-    o['CSAT'] = cs === 'P' ? 'Promotor' : cs === 'D' ? 'Detrator' : cs === 'N' ? 'Neutro' : ''
+    const csl = typeof cs === 'string' ? cs.toLowerCase() : ''
+    o['CSAT'] = csl === 'p' ? 'Promotor' : csl === 'd' ? 'Detrator' : csl === 'n' ? 'Neutro' : ''
     o['QTD'] = 1
     const av = g('Avaliação CSAT')
     o['Avaliação'] = vazio(av) ? '' : 'Nota ' + txt(av)

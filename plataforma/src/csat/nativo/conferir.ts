@@ -8,8 +8,15 @@ type Ajustes = Dados['ajustes']
 const celulas = (aj: Ajustes, folha: string) => { const m = new Map<string, Esc>(); for (const a of aj) if (a.folha === folha) m.set(a.celula, a.valor); return m }
 
 /** Monta os cadastros a partir do que está gravado (mesmas posições da planilha: Regras, Cadastros e Hierarquia). */
-export function lerCadastros(aj: Ajustes): Cadastros {
-  const R = celulas(aj, 'Regras'), C = celulas(aj, 'Cadastros'), Hh = celulas(aj, 'Hierarquia')
+export function lerCadastros(aj: Ajustes, modelo?: Modelo): Cadastros {
+  /* o que não foi gravado no banco vale o que está no modelo da planilha (ex.: nomes das colunas da Hierarquia) */
+  const comModelo = (folha: string) => {
+    const m = celulas(aj, folha)
+    const cel = modelo?.sheets[folha]?.cells ?? {}
+    for (const [k, v] of Object.entries(cel)) if (!m.has(k) && v.length > 1 && v[1] !== null && v[1] !== undefined && (typeof v[1] === 'string' || typeof v[1] === 'number')) m.set(k, v[1] as Esc)
+    return m
+  }
+  const R = comModelo('Regras'), C = comModelo('Cadastros'), Hh = comModelo('Hierarquia')
   const v = (m: Map<string, Esc>, r: number, c: number) => m.get(r + ',' + c) ?? null
   const tab = <T,>(m: Map<string, Esc>, r1: number, r2: number, f: (r: number) => T, vazia: (x: T) => boolean) => { const o: T[] = []; for (let r = r1; r <= r2; r++) { const x = f(r); if (!vazia(x)) o.push(x) } return o }
   const campos: [keyof Cadastros['hier'], number][] = [['Matrícula', 8], ['Nome', 9], ['Site', 10], ['Supervisor', 11], ['Coordenador', 12], ['Gerente', 13], ['Superintendente', 14], ['Diretoria', 15]]
@@ -31,7 +38,7 @@ const norm = (v: Esc): string => (v === null ? '' : typeof v === 'number' ? Stri
 
 export function conferir(modelo: Modelo, pasta: Pasta, dados: Dados): Conferencia {
   const t = modelo.tables['tbAvaliacoes']
-  const cad = lerCadastros(dados.ajustes)
+  const cad = lerCadastros(dados.ajustes, modelo)
   const calc = calcularBase(dados.base.map((b) => ({ id: b.id, linha: b.linha, cat_manual: b.cat_manual })),
     { colab: dados.quadros['Quadro Colaboradores'] ?? [], staff: dados.quadros['Quadro STAFF'] ?? [] }, cad)
   const div: Record<string, number> = {}; const am: Divergencia[] = []
