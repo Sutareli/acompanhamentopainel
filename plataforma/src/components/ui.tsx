@@ -8,8 +8,8 @@ export const btnG = btn + 'border border-slate-300 bg-white text-slate-700 hover
 export const btnD = btn + 'bg-red-600 text-white hover:opacity-90'
 export const btnSm = '!px-3 !py-1.5 !text-xs'
 
-export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <div className={'rounded-lg border border-linha bg-white p-5 ' + className}>{children}</div>
+export function Card({ children, className = '', id }: { children: ReactNode; className?: string; id?: string }) {
+  return <div id={id} className={'rounded-lg border border-linha bg-white p-5 ' + className}>{children}</div>
 }
 export function Chip({ children, color }: { children: ReactNode; color: string }) {
   return <span style={{ background: color }} className="inline-block whitespace-nowrap rounded px-2 py-0.5 text-xs font-medium text-white">{children}</span>

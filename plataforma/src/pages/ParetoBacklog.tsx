@@ -62,7 +62,7 @@ export default function ParetoBacklog({ onNavigate }: { onNavigate: (p: string) 
   async function load() {
     const all: Chamado[] = []
     for (let from = 0; ; from += 1000) {   // o Supabase devolve no máximo 1000 linhas por consulta
-      const r = await supabase.from('backlog_chamados').select('*').order('data_ref', { ascending: true }).order('id', { ascending: true }).range(from, from + 999)
+      const r = await supabase.from('backlog_chamados').select('*').eq('expurgado', false).order('data_ref', { ascending: true }).order('id', { ascending: true }).range(from, from + 999)
       if (r.error) { setErr('Não foi possível carregar os chamados: ' + r.error.message); setLoading(false); return }
       all.push(...((r.data || []) as Chamado[]))
       if (!r.data || r.data.length < 1000) break

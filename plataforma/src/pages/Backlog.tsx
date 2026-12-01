@@ -7,7 +7,9 @@ import { Bar, btnG, btnP, btnSm, Card, Chip, Empty, Field, HBars, inp, Msg } fro
 import PainelStatus from '../components/PainelStatus'
 import BacklogDetalhe from '../components/BacklogDetalhe'
 import { MelhoriaForm } from '../components/BacklogForms'
-import { Chamado, contar, mesKey, mesLabel, noPrazo } from '../lib/chamados'
+import { Chamado, contar, mesKey, mesLabel, noPrazo, normNome, opcoesUnicas } from '../lib/chamados'
+import ChamadosLista from '../components/ChamadosLista'
+import ChamadoFormModal, { ChamadoForm } from '../components/ChamadoForm'
 import { Etapa, Hist, ItemStat, Melhoria, melhoriaVencida, planejadoEtapa, planejadoPct, STATUS, STATUS_COLOR, Status } from '../lib/backlog'
 
 /** Módulo "Correção/manutenção" (antigo Backlog de Melhorias; as melhorias agora têm o módulo próprio "Melhorias") — visível a todos os usuários ativos. As permissões de escrita são garantidas pelo RLS do banco. */
@@ -20,7 +22,10 @@ export default function Backlog({ onNavigate }: { onNavigate: (p: string) => voi
   const [rows, setRows] = useState<Melhoria[]>([])
   const [etapas, setEtapas] = useState<Etapa[]>([])
   const [mudancas, setMudancas] = useState<Hist[]>([])
-  const [chamados, setChamados] = useState<Pick<Chamado, 'data_ref' | 'subcategoria' | 'prazo' | 'status'>[]>([])
+  const [chamados, setChamados] = useState<Chamado[]>([])
+  const [usuarios, setUsuarios] = useState<{ nome: string }[]>([])
+  const [chEdit, setChEdit] = useState<ChamadoForm | null>(null)
+  const [fResp, setFResp] = useState('')
   const [nomes, setNomes] = useState<Record<string, string>>({})
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState('')
@@ -56,7 +61,7 @@ export default function Backlog({ onNavigate }: { onNavigate: (p: string) => voi
       carregarMelhorias(),
       supabase.from('backlog_etapas').select('*').order('ordem', { ascending: true }),
       supabase.from('backlog_historico').select('*').eq('campo', 'status').order('data_hora', { ascending: false }).order('id', { ascending: false }).limit(40),
-      supabase.from('profiles').select('id,nome'),
+      supabase.from('profiles').select('id,nome,perfil,ativo'),
     ])
     if (a.error) setErr('Não foi possível carregar o backlog: ' + a.error.message)
     else if (b.error || c.error) setErr('Backlog carregado, mas etapas/histórico indisponíveis (a migração 004 foi executada?): ' + (b.error || c.error)!.message)
@@ -66,12 +71,14 @@ export default function Backlog({ onNavigate }: { onNavigate: (p: string) => voi
     setMudancas((c.data || []) as Hist[])
     const ch: typeof chamados = []   // base de chamados compartilhada com o Pareto (o Supabase devolve no máx. 1000 linhas por consulta)
     for (let from = 0; ; from += 1000) {
-      const r = await supabase.from('backlog_chamados').select('data_ref,subcategoria,prazo,status').order('data_ref', { ascending: true }).order('id', { ascending: true }).range(from, from + 999)
+      const r = await supabase.from('backlog_chamados').select('*').eq('expurgado', false).order('data_ref', { ascending: true }).order('id', { ascending: true }).range(from, from + 999)
       if (r.error) break
-      ch.push(...((r.data || []) as typeof chamados)); if (!r.data || r.data.length < 1000) break
+      ch.push(...((r.data || []) as Chamado[])); if (!r.data || r.data.length < 1000) break
     }
     setChamados(ch)
-    setNomes(Object.fromEntries(((d.data || []) as { id: string; nome: string }[]).map((p) => [p.id, p.nome])))
+    const pf = (d.data || []) as { id: string; nome: string; perfil: string; ativo: boolean }[]
+    setNomes(Object.fromEntries(pf.map((p) => [p.id, p.nome])))
+    setUsuarios(pf.filter((p) => p.ativo && (p.perfil === 'analista' || p.perfil === 'guardiao')).map((p) => ({ nome: p.nome })))
     setLoading(false)
   }
   useEffect(() => { load() }, [])
@@ -89,15 +96,17 @@ export default function Backlog({ onNavigate }: { onNavigate: (p: string) => voi
     (!iDe || (!!r.data_inicio && r.data_inicio >= iDe)) && (!iAte || (!!r.data_inicio && r.data_inicio <= iAte)) &&
     (!cDe || (r.status === 'Concluído' && !!r.data_conclusao && r.data_conclusao >= cDe)) && (!cAte || (r.status === 'Concluído' && !!r.data_conclusao && r.data_conclusao <= cAte))),
   [rows, iDe, iAte, cDe, cAte])
+  const responsaveis = useMemo(() => opcoesUnicas(rows.map((r) => r.responsavel)), [rows])
+  const meuResp = useMemo(() => responsaveis.find((r) => normNome(r) === normNome(profile!.nome)) || '', [responsaveis, profile])
   const filtered = useMemo(() => {
     const t = q.trim().toLowerCase()
-    return porData.filter((r) => (!fMod || r.modulo === fMod) && (!fSt || r.status === fSt) && (!fOrig || (r.origem || 'manual') === fOrig) && (!soVencidas || melhoriaVencida(r, hoje)) &&
+    return porData.filter((r) => (!fMod || r.modulo === fMod) && (!fResp || (fResp === '__sem' ? !(r.responsavel || '').trim() : normNome(r.responsavel) === normNome(fResp))) && (!fSt || r.status === fSt) && (!fOrig || (r.origem || 'manual') === fOrig) && (!soVencidas || melhoriaVencida(r, hoje)) &&
       (!t || [r.melhoria, r.descricao, r.objetivo, r.responsavel, r.modulo].join(' ').toLowerCase().includes(t)))
-  }, [porData, fMod, fSt, fOrig, q, soVencidas, hoje])
+  }, [porData, fMod, fResp, fSt, fOrig, q, soVencidas, hoje])
   // em aberto primeiro, concluídas por último (mantém prioridade e prazo dentro de cada grupo)
   const ordenadas = useMemo(() => [...filtered].sort((a, b) => (a.status === 'Concluído' ? 1 : 0) - (b.status === 'Concluído' ? 1 : 0)), [filtered])
   const visiveis = ordenadas.slice(0, limite)
-  useEffect(() => { setLimite(150) }, [fMod, fSt, fOrig, q, soVencidas, iDe, iAte, cDe, cAte])
+  useEffect(() => { setLimite(150) }, [fMod, fResp, fSt, fOrig, q, soVencidas, iDe, iAte, cDe, cAte])
 
   // Painel superior: uma linha por ATIVIDADE (status e % já refletem as etapas). Os filtros de data valem também aqui; os demais afetam só a tabela.
   const items: ItemStat[] = porData.map((r) => {
@@ -169,7 +178,8 @@ export default function Backlog({ onNavigate }: { onNavigate: (p: string) => voi
         </div>
         <div className="flex gap-2">
           <button className={btnG} onClick={exportCsv} disabled={!filtered.length}>Exportar (CSV)</button>
-          <button className={btnP} onClick={() => setEdit({ status: 'A Iniciar', prioridade: 3, percentual_concluido: 0 })}>+ Nova atividade</button>
+          <button className={btnG} onClick={() => setEdit({ status: 'A Iniciar', prioridade: 3, percentual_concluido: 0 })}>+ Nova atividade</button>
+          <button className={btnP} onClick={() => setChEdit({ status: '1 - A iniciar', data_identificacao: hoje, expurgado: false })}>+ Novo chamado</button>
         </div>
       </div>
       {err && <Msg kind="erro">{err}</Msg>}
@@ -233,15 +243,19 @@ export default function Backlog({ onNavigate }: { onNavigate: (p: string) => voi
         )}
       </Card>
 
+      <ChamadosLista rows={chamados} meuNome={profile!.nome} onNovo={() => setChEdit({ status: '1 - A iniciar', data_identificacao: hoje, expurgado: false })} onAbrir={(c) => setChEdit(c)} />
+
       {/* ===== Filtros e tabela ===== */}
       <Card className="!p-4">
         <div className="flex flex-wrap items-end gap-3">
           <Field label="Módulo" className="min-w-[160px]"><select className={inp} value={fMod} onChange={(e) => setFMod(e.target.value)}><option value="">Todos</option>{modulos.map((m) => <option key={m}>{m}</option>)}</select></Field>
+          <Field label="Responsável" className="min-w-[180px]"><select className={inp} value={fResp} onChange={(e) => setFResp(e.target.value)}><option value="">Todos</option><option value="__sem">Sem responsável</option>{responsaveis.map((r) => <option key={r}>{r}</option>)}</select></Field>
+          {meuResp && <button className={(fResp === meuResp ? btnP : btnG) + ' ' + btnSm + ' mb-1'} onClick={() => setFResp(fResp === meuResp ? '' : meuResp)}>Meus</button>}
           <Field label="Status" className="min-w-[160px]"><select className={inp} value={fSt} onChange={(e) => setFSt(e.target.value)}><option value="">Todos</option>{STATUS.map((s) => <option key={s}>{s}</option>)}</select></Field>
           <Field label="Buscar" className="min-w-[200px] flex-1"><input className={inp} placeholder="Melhoria, descrição, objetivo, responsável…" value={q} onChange={(e) => setQ(e.target.value)} /></Field>
           <Field label="Origem" className="min-w-[170px]"><select className={inp} value={fOrig} onChange={(e) => setFOrig(e.target.value as '' | 'chamado' | 'manual')}><option value="">Todas</option><option value="chamado">Chamados da base</option><option value="manual">Cadastradas aqui</option></select></Field>
           <label className="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" checked={soVencidas} onChange={(e) => setSoVencidas(e.target.checked)} />Somente prazo vencido</label>
-          {(fMod || fSt || fOrig || q || soVencidas) && <button className={btnG + ' ' + btnSm} onClick={() => { setFMod(''); setFSt(''); setFOrig(''); setQ(''); setSoVencidas(false) }}>Limpar filtros</button>}
+          {(fMod || fResp || fSt || fOrig || q || soVencidas) && <button className={btnG + ' ' + btnSm} onClick={() => { setFMod(''); setFResp(''); setFSt(''); setFOrig(''); setQ(''); setSoVencidas(false) }}>Limpar filtros</button>}
         </div>
         <p className="mt-2 text-xs text-slate-500">{filtered.length} de {total} atividade(s) · em aberto primeiro, por prioridade e prazo. Os chamados da base entram como atividades (marcadas “Chamado”). <b>Clique em uma atividade para abrir a visão detalhada</b> (etapas, status e histórico).</p>
       </Card>
@@ -293,6 +307,9 @@ export default function Backlog({ onNavigate }: { onNavigate: (p: string) => voi
         {ordenadas.length > limite && <div className="text-center"><button className={btnG} onClick={() => setLimite(limite + 300)}>Mostrar mais ({ordenadas.length - limite} restantes)</button></div>}
       </>)}
 
+      {chEdit && <ChamadoFormModal key={chEdit.id || 'novo'} init={chEdit} base={chamados} usuarios={usuarios}
+        podeEditar={!chEdit.id || chEdit.criado_por === uid || canViewAll(profile!.perfil) || normNome(chEdit.responsavel_rocco) === normNome(profile!.nome)}
+        onClose={() => setChEdit(null)} onSaved={load} />}
       {edit && <MelhoriaForm init={edit} modulos={modulos} temEtapas={false} onClose={() => setEdit(null)} onSave={save} />}
     </div>
   )

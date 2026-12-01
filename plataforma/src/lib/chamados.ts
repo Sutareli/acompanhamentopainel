@@ -4,6 +4,21 @@ export interface Chamado {
   categoria: string | null; subcategoria: string | null; tipo: string | null; item_sintoma: string | null
   sistema_ofensor: string | null; cliente: string | null; site: string | null; status: string | null; prazo: string | null; reincidente?: boolean | null
   responsavel: string | null; empresa_responsavel: string | null; responsavel_rocco: string | null; fase: string | null
+  // Campos do cadastro pela plataforma (migração 046); ficam vazios nos chamados importados da planilha
+  origem?: 'importado' | 'app'; responsavel_criacao?: string | null; descricao_sinalizacao?: string | null; visao_impacto?: string | null; impacto_uso?: string | null
+  tratativa?: string | null; ticket?: string | null; observacao?: string | null; data_inicio?: string | null; sla_gerado?: string | null; data_fim?: string | null
+  dias_tratativa?: number | null; chamado_anterior?: string | null; expurgado?: boolean; justificativa_expurgo?: string | null; criado_por?: string | null
+}
+export const STATUS_CHAMADO = ['1 - A iniciar', '2 - Em andamento', '3 - Concluído', '4 - Suspenso', '5 - Cancelado', '6 - Improcedente']
+/** Chamado ainda em aberto (não concluído, suspenso, cancelado nem improcedente). */
+export const chamadoAberto = (c: { status: string | null }) => !!c.status && (/^\s*[12]\s*-/.test(c.status) || /(a iniciar|andamento)/i.test(c.status))
+/** Nome sem acento e em minúsculas, para casar "Laís Carvalho" com "Lais Carvalho". */
+export const normNome = (t: string | null | undefined) => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase()
+/** Valores únicos (sem diferenciar maiúsculas/acentos), mantendo a grafia mais frequente; em ordem alfabética. */
+export function opcoesUnicas(vals: (string | null | undefined)[]): string[] {
+  const m = new Map<string, Map<string, number>>()
+  for (const v of vals) { const t = (v || '').trim(); if (!t) continue; const k = normNome(t); const g = m.get(k) || new Map<string, number>(); g.set(t, (g.get(t) || 0) + 1); m.set(k, g) }
+  return [...m.values()].map((g) => [...g.entries()].sort((a, b) => b[1] - a[1])[0][0]).sort((a, b) => a.localeCompare(b, 'pt-BR'))
 }
 export type ChamadoImport = Omit<Chamado, 'id'>
 
