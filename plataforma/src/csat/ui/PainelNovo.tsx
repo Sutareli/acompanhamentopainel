@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { ReactNode, useMemo, useState } from 'react'
 import type { Esc } from '../motor/valores'
 import type { Calculada } from '../nativo/base'
 import { BarrasMesMes, ColunasMesMes, Evolucao, LinhasMeses, Motivos, Notas, Pareto } from './GraficosNovos'
