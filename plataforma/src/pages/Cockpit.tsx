@@ -58,7 +58,8 @@ const cor = (v: number | null, bom: number, ruim: number, pior = true) => {
   return ok ? '#16a34a' : mal ? '#dc2626' : '#d97706'
 }
 
-export default function Cockpit() {
+/** `proprio`: o analista vê somente o próprio cockpit (o banco também só devolve os dados dele). */
+export default function Cockpit({ proprio = false }: { proprio?: boolean }) {
   const { profile } = useAuth()
   const hoje = todayStr()
   const [aba, setAba] = useState<Aba>('geral')
@@ -87,7 +88,7 @@ export default function Cockpit() {
     else { const p = addDias(hoje.slice(0, 8) + '01', -1); setIni(p.slice(0, 8) + '01'); setFim(p) }
   }
 
-  const abas: [Aba, string][] = [['geral', 'Visão geral'], ['csat', 'C-SAT por carteira'], ['uso', 'Comportamento de uso'], ['tempo', 'Linha do tempo'], ['carteiras', 'Carteiras']]
+  const abas: [Aba, string][] = ([['geral', 'Visão geral'], ['csat', proprio ? 'C-SAT da minha carteira' : 'C-SAT por carteira'], ['uso', 'Comportamento de uso'], ['tempo', 'Linha do tempo'], ['carteiras', 'Carteiras']] as [Aba, string][]).filter(([k]) => !proprio || k !== 'carteiras')
 
   const presetAtivo = (() => {
     if (fim !== hoje && ini !== addDias(hoje.slice(0, 8) + '01', -1).slice(0, 8) + '01') return ''
@@ -103,8 +104,8 @@ export default function Cockpit() {
     <div className="-m-1 rounded-2xl p-4 sm:p-5" style={{ background: C.fundo }}>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold" style={{ color: C.navy }}>Cockpit</h1>
-          <p className="text-sm text-slate-500">Acompanhamento dos analistas: prazo, uso da ferramenta, C-SAT da carteira e jornada do dia.</p>
+          <h1 className="text-xl font-bold" style={{ color: C.navy }}>{proprio ? 'Meu cockpit' : 'Cockpit'}</h1>
+          <p className="text-sm text-slate-500">{proprio ? 'Seu acompanhamento: prazo das atividades, uso da ferramenta, C-SAT da sua carteira e jornada do dia.' : 'Acompanhamento dos analistas: prazo, uso da ferramenta, C-SAT da carteira e jornada do dia.'}</p>
         </div>
         <div className="flex flex-wrap items-end gap-2">
           <Field label="De"><input type="date" className={inp} value={ini} max={fim} onChange={(e) => setIni(e.target.value)} /></Field>
