@@ -9,6 +9,7 @@ import Folha from '../csat/ui/Folha'
 import { conferir, Conferencia, lerCadastros } from '../csat/nativo/conferir'
 import { calcularBase } from '../csat/nativo/base'
 import { FILTROS_VAZIOS, Filtros, PARAMETROS_PADRAO } from '../csat/nativo/painel'
+import EvolucaoNova from '../csat/ui/EvolucaoNova'
 import AnaliseNova from '../csat/ui/AnaliseNova'
 import PainelNovo from '../csat/ui/PainelNovo'
 import { carregarDados, Dados, gravarAjuste, gravarRevisao, montarPasta, podeEditar } from '../csat/dados'
@@ -42,7 +43,7 @@ export default function CsatRocco({ onNavigate }: { onNavigate: (p: string) => v
       const calc = calcularBase(dados.base.map((b) => ({ id: b.id, linha: b.linha, cat_manual: b.cat_manual })), { colab: dados.quadros['Quadro Colaboradores'] ?? [], staff: dados.quadros['Quadro STAFF'] ?? [] }, lerCadastros(dados.ajustes, modelo))
       const R = (r: number) => { const a = dados.ajustes.find((x) => x.folha === 'Regras' && x.celula === r + ',3'); return typeof a?.valor === 'number' ? a.valor : null }
       const cad = lerCadastros(dados.ajustes, modelo), categorias = cad.categorias, termos = cad.regras.map((x) => x.palavra)
-      return { calc, categorias, termos, params: { meta: R(25) ?? PARAMETROS_PADRAO.meta, minSemana: R(27) ?? PARAMETROS_PADRAO.minSemana, z: R(30) ?? PARAMETROS_PADRAO.z, minAmostra: R(26) ?? PARAMETROS_PADRAO.minAmostra } }
+      return { calc, categorias, termos, params: { meta: R(25) ?? PARAMETROS_PADRAO.meta, minSemana: R(27) ?? PARAMETROS_PADRAO.minSemana, z: R(30) ?? PARAMETROS_PADRAO.z, minAmostra: R(26) ?? PARAMETROS_PADRAO.minAmostra, minSemTend: R(28) ?? PARAMETROS_PADRAO.minSemTend, limTend: R(29) ?? PARAMETROS_PADRAO.limTend } }
     } catch (e) { console.warn('Painel novo', e); return null }
   }, [pronto, dados, modelo])
   const [barra, setBarra] = useState(true)
@@ -141,6 +142,7 @@ export default function CsatRocco({ onNavigate }: { onNavigate: (p: string) => v
         <div className="mb-3 flex gap-1 overflow-x-auto rounded-xl bg-violet-50/70 p-1" role="tablist">
           <button role="tab" aria-selected={aba === 'Painel novo'} onClick={() => setAba('Painel novo')} className={'whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ' + (aba === 'Painel novo' ? 'bg-white text-[#3A1C71] shadow-sm ring-1 ring-violet-200' : 'text-slate-500 hover:bg-white/70 hover:text-[#3A1C71]')}>Painel (novo)</button>
           <button role="tab" aria-selected={aba === 'Análise nova'} onClick={() => setAba('Análise nova')} className={'whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ' + (aba === 'Análise nova' ? 'bg-white text-[#3A1C71] shadow-sm ring-1 ring-violet-200' : 'text-slate-500 hover:bg-white/70 hover:text-[#3A1C71]')}>Análise (nova)</button>
+          <button role="tab" aria-selected={aba === 'Evolução nova'} onClick={() => setAba('Evolução nova')} className={'whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ' + (aba === 'Evolução nova' ? 'bg-white text-[#3A1C71] shadow-sm ring-1 ring-violet-200' : 'text-slate-500 hover:bg-white/70 hover:text-[#3A1C71]')}>Evolução (nova)</button>
           {ABAS.map((a) => (
             <button key={a} role="tab" aria-selected={aba === a} onClick={() => setAba(a)} className={'whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ' + (aba === a ? 'bg-white text-[#3A1C71] shadow-sm ring-1 ring-violet-200' : 'text-slate-500 hover:bg-white/70 hover:text-[#3A1C71]')}>{ROTULO[a] ?? a}</button>
           ))}
@@ -149,10 +151,11 @@ export default function CsatRocco({ onNavigate }: { onNavigate: (p: string) => v
       {conf && (
         <div className="mb-3 rounded-xl border border-violet-200 bg-white p-3 text-xs text-slate-700">
           <div className="flex items-center justify-between gap-2">
-            <b className={conf.total === 0 ? 'text-emerald-700' : 'text-amber-700'}>{conf.total === 0 ? `Base: idêntica ao atual (${conf.linhas} linhas × ${conf.colunas} colunas).` : `Base: ${conf.total} diferença(s) em ${Object.keys(conf.divergentes).length} coluna(s).`}{conf.painel ? (conf.painel.total === 0 ? ` Painel (cartões, gráficos, Pareto e comparativo): idêntico em ${conf.painel.celulas} valores.` : ` Painel: ${conf.painel.total} diferença(s) em ${conf.painel.celulas} valores.`) : ''}{conf.analise ? (conf.analise.total === 0 ? ` Análise detalhada: idêntica em ${conf.analise.celulas} valores.` : ` Análise detalhada: ${conf.analise.total} diferença(s) em ${conf.analise.celulas} valores.`) : ''}</b>
+            <b className={conf.total === 0 ? 'text-emerald-700' : 'text-amber-700'}>{conf.total === 0 ? `Base: idêntica ao atual (${conf.linhas} linhas × ${conf.colunas} colunas).` : `Base: ${conf.total} diferença(s) em ${Object.keys(conf.divergentes).length} coluna(s).`}{conf.painel ? (conf.painel.total === 0 ? ` Painel (cartões, gráficos, Pareto e comparativo): idêntico em ${conf.painel.celulas} valores.` : ` Painel: ${conf.painel.total} diferença(s) em ${conf.painel.celulas} valores.`) : ''}{conf.evolucao ? (conf.evolucao.total === 0 ? ` Evolução: idêntica em ${conf.evolucao.celulas} valores.` : ` Evolução: ${conf.evolucao.total} diferença(s) em ${conf.evolucao.celulas} valores.`) : ''}{conf.analise ? (conf.analise.total === 0 ? ` Análise detalhada: idêntica em ${conf.analise.celulas} valores.` : ` Análise detalhada: ${conf.analise.total} diferença(s) em ${conf.analise.celulas} valores.`) : ''}</b>
             <button className="underline" onClick={() => setConf(null)}>fechar</button>
           </div>
           {conf.painel && conf.painel.total > 0 && <ul className="mt-1 max-h-40 overflow-auto font-mono text-[11px]">{conf.painel.amostras.map((a, i) => <li key={i}>{a}</li>)}</ul>}
+          {conf.evolucao && conf.evolucao.total > 0 && <ul className="mt-1 max-h-40 overflow-auto font-mono text-[11px]">{conf.evolucao.amostras.map((a, i) => <li key={i}>{a}</li>)}</ul>}
           {conf.analise && conf.analise.total > 0 && <ul className="mt-1 max-h-40 overflow-auto font-mono text-[11px]">{conf.analise.amostras.map((a, i) => <li key={i}>{a}</li>)}</ul>}
           {conf.total > 0 && (
             <>
@@ -168,7 +171,7 @@ export default function CsatRocco({ onNavigate }: { onNavigate: (p: string) => v
       {!err && pronto && dados && !dados.base.length && <Msg kind="aviso">A base ainda está vazia. {admin ? 'Em Importar bases → C-SAT Rocco, carregue a planilha Rocco_CSAT_Dashboard.xlsx (primeira carga) ou uma exportação do Rocco.' : 'O Analista Sr carrega a base em Importar bases.'}</Msg>}
       {!err && pronto && !apres && (
         <div className="relative min-h-0 flex-1 overflow-hidden rounded-xl border border-violet-100 bg-white shadow-sm">
-          {aba === 'Painel novo' ? (nativo && dados ? <PainelNovo base={dados.base} calc={nativo.calc} params={nativo.params} categorias={nativo.categorias} filtros={filtrosNovos} onFiltros={setFiltrosNovos} onVoltar={() => setAba('Dashboard')} /> : <p className="p-4 text-sm text-slate-500">Não foi possível montar o painel novo.</p>) : aba === 'Análise nova' ? (nativo && dados ? <AnaliseNova base={dados.base} calc={nativo.calc} params={nativo.params} categorias={nativo.categorias} termos={nativo.termos} filtros={filtrosNovos} onVoltar={() => setAba('Análise Detalhada')} /> : <p className="p-4 text-sm text-slate-500">Não foi possível montar a análise nova.</p>) : folha(false)}
+          {aba === 'Painel novo' ? (nativo && dados ? <PainelNovo base={dados.base} calc={nativo.calc} params={nativo.params} categorias={nativo.categorias} filtros={filtrosNovos} onFiltros={setFiltrosNovos} onVoltar={() => setAba('Dashboard')} /> : <p className="p-4 text-sm text-slate-500">Não foi possível montar o painel novo.</p>) : aba === 'Evolução nova' ? (nativo && dados ? <EvolucaoNova base={dados.base} calc={nativo.calc} params={nativo.params} categorias={nativo.categorias} filtros={filtrosNovos} onVoltar={() => setAba('Evolução')} /> : <p className="p-4 text-sm text-slate-500">Não foi possível montar a evolução nova.</p>) : aba === 'Análise nova' ? (nativo && dados ? <AnaliseNova base={dados.base} calc={nativo.calc} params={nativo.params} categorias={nativo.categorias} termos={nativo.termos} filtros={filtrosNovos} onVoltar={() => setAba('Análise Detalhada')} /> : <p className="p-4 text-sm text-slate-500">Não foi possível montar a análise nova.</p>) : folha(false)}
           {calc && <div className="pointer-events-none absolute right-3 top-3 rounded-lg bg-white/95 px-3 py-1.5 text-xs text-slate-600 shadow">{calc}</div>}
         </div>
       )}

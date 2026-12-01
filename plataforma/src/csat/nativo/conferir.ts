@@ -6,6 +6,7 @@ import { Cadastros, calcularBase, COLUNAS_CALCULADAS, trim } from './base'
 import { aplicarFiltros, Filtros, FILTROS_VAZIOS, painelA, painelB, painelC, Parametros, PARAMETROS_PADRAO, TODOS } from './painel'
 import { dataDe } from '../motor/valores'
 import { analiseDetalhada } from './analise'
+import { evolucao } from './evolucao'
 
 type Ajustes = Dados['ajustes']
 const celulas = (aj: Ajustes, folha: string) => { const m = new Map<string, Esc>(); for (const a of aj) if (a.folha === folha) m.set(a.celula, a.valor); return m }
@@ -35,7 +36,7 @@ export function lerCadastros(aj: Ajustes, modelo?: Modelo): Cadastros {
 }
 
 export interface Divergencia { coluna: string; linha: number; nativo: Esc; planilha: Esc }
-export interface Conferencia { linhas: number; colunas: number; divergentes: Record<string, number>; amostras: Divergencia[]; total: number; painel?: { celulas: number; total: number; amostras: string[] }; analise?: { celulas: number; total: number; amostras: string[] } }
+export interface Conferencia { linhas: number; colunas: number; divergentes: Record<string, number>; amostras: Divergencia[]; total: number; painel?: { celulas: number; total: number; amostras: string[] }; analise?: { celulas: number; total: number; amostras: string[] }; evolucao?: { celulas: number; total: number; amostras: string[] } }
 
 const norm = (v: Esc): string => (v === null ? '' : typeof v === 'number' ? String(Math.round(v * 1e6) / 1e6) : String(v))
 
@@ -60,7 +61,7 @@ export function conferir(modelo: Modelo, pasta: Pasta, dados: Dados): Conferenci
   const F: Filtros = { ...FILTROS_VAZIOS, dataIni: typeof f(4) === 'number' ? (f(4) as number) : null, dataFim: typeof f(6) === 'number' ? (f(6) as number) : null,
     mes: txtF(8), perfil: txtF(10), site: txtF(13), cliente: txtF(15), emp: txtF(18), nota: txtF(19), superv: txtF(20), motivo: txtF(24), categoria: txtF(26), sentimento: txtF(29) }
   const R = (c: number) => { const v = pasta.valor('Regras', 25 + c, 3); return typeof v === 'number' ? v : null }
-  const P: Parametros = { meta: R(0) ?? PARAMETROS_PADRAO.meta, minSemana: R(2) ?? PARAMETROS_PADRAO.minSemana, z: R(5) ?? PARAMETROS_PADRAO.z, minAmostra: R(1) ?? PARAMETROS_PADRAO.minAmostra }
+  const P: Parametros = { meta: R(0) ?? PARAMETROS_PADRAO.meta, minSemana: R(2) ?? PARAMETROS_PADRAO.minSemana, z: R(5) ?? PARAMETROS_PADRAO.z, minAmostra: R(1) ?? PARAMETROS_PADRAO.minAmostra, minSemTend: R(3) ?? PARAMETROS_PADRAO.minSemTend, limTend: R(4) ?? PARAMETROS_PADRAO.limTend }
   const L = aplicarFiltros(dados.base, calc, F)
   const A = painelA(L, P)
   const feitos: Record<number, Esc> = { ...A.performance, ...A.executiva, ...A.geral }
@@ -110,5 +111,16 @@ export function conferir(modelo: Modelo, pasta: Pasta, dados: Dados): Conferenci
     const b = pasta.valor('Análise Detalhada', r, c), bb = b !== null && typeof b === 'object' ? '#N/A' : b
     if (norm(v) !== norm(bb as Esc)) { at++; if (aam.length < 30) aam.push(`Análise ${String.fromCharCode(64 + c)}${r}: novo = «${String(v)}» · atual = «${String(bb)}»`) }
   }
-  return { linhas: calc.length, colunas: COLUNAS_CALCULADAS.length, divergentes: div, amostras: am, total, painel: { celulas: pc, total: pt, amostras: pam }, analise: { celulas: ac, total: at, amostras: aam } }
+  /* Evolução (ignora período e mês; usa os demais filtros) */
+  const EV = evolucao(L, cad.categorias, P)
+  let ec = 0, et = 0; const eam: string[] = []
+  const letra = (c: number) => (c > 26 ? String.fromCharCode(64 + Math.floor((c - 1) / 26)) : '') + String.fromCharCode(65 + ((c - 1) % 26))
+  for (const [folha, mapa] of [['Evolução', EV.celulas], ['Calc', EV.calc]] as [string, Record<string, Esc>][]) {
+    for (const [k, v] of Object.entries(mapa)) {
+      const [r, c] = k.split(',').map(Number); ec++
+      const b = pasta.valor(folha, r, c), bb = b !== null && typeof b === 'object' ? '#N/A' : b
+      if (norm(v) !== norm(bb as Esc)) { et++; if (eam.length < 30) eam.push(`${folha === 'Calc' ? 'Calc ' : 'Evolução '}${letra(c)}${r}: novo = «${String(v)}» · atual = «${String(bb)}»`) }
+    }
+  }
+  return { linhas: calc.length, colunas: COLUNAS_CALCULADAS.length, divergentes: div, amostras: am, total, painel: { celulas: pc, total: pt, amostras: pam }, analise: { celulas: ac, total: at, amostras: aam }, evolucao: { celulas: ec, total: et, amostras: eam } }
 }

@@ -12,8 +12,8 @@ export interface Filtros {
   mes: string; perfil: string; site: string; cliente: string; emp: string; superv: string; motivo: string; categoria: string; sentimento: string; nota: string
 }
 export const FILTROS_VAZIOS: Filtros = { dataIni: null, dataFim: null, mes: TODOS, perfil: TODOS, site: TODOS, cliente: TODOS, emp: TODOS, superv: TODOS, motivo: TODOS, categoria: TODOS, sentimento: TODOS, nota: TODOS }
-export interface Parametros { meta: number; minSemana: number; z: number; minAmostra?: number }
-export const PARAMETROS_PADRAO: Parametros = { meta: 0.8, minSemana: 10, z: 1.96, minAmostra: 5 }
+export interface Parametros { meta: number; minSemana: number; z: number; minAmostra?: number; minSemTend?: number; limTend?: number }
+export const PARAMETROS_PADRAO: Parametros = { meta: 0.8, minSemana: 10, z: 1.96, minAmostra: 5, minSemTend: 4, limTend: 1 }
 
 export const PERFIL_PERFORMANCE = 'Performance (operadores)', PERFIL_EXECUTIVA = 'Executiva (gestores)'
 
@@ -21,7 +21,7 @@ export const PERFIL_PERFORMANCE = 'Performance (operadores)', PERFIL_EXECUTIVA =
 export function fixed(n: number, d: number): string {
   const f = 10 ** d, s = n < 0 ? -1 : 1
   const r = (s * Math.round(Math.abs(n) * f + 1e-9)) / f
-  return r.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d })
+  return (r === 0 ? 0 : r).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d })
 }
 
 export interface Linha { c: Calculada; usuario: string; comentario: string; analise: boolean; tendencia: boolean }
