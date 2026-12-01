@@ -6,6 +6,7 @@ import type { Modelo, Pasta } from '../csat/motor/pasta'
 import type { Esc } from '../csat/motor/valores'
 import type { ModeloUI } from '../csat/ui/Folha'
 import Folha from '../csat/ui/Folha'
+import { conferir, Conferencia } from '../csat/nativo/conferir'
 import { carregarDados, Dados, gravarAjuste, gravarRevisao, montarPasta, podeEditar } from '../csat/dados'
 
 /** C-SAT Rocco — a planilha Rocco_CSAT_Dashboard dentro do painel: mesmas abas, mesmo layout e as mesmas fórmulas (executadas aqui).
@@ -29,6 +30,7 @@ export default function CsatRocco({ onNavigate }: { onNavigate: (p: string) => v
   const [zoom, setZoom] = useState<'ajustar' | number>('ajustar')
   const [versao, setVersao] = useState(0)
   const [apres, setApres] = useState(false)
+  const [conf, setConf] = useState<Conferencia | null>(null)
   const [barra, setBarra] = useState(true)
   const palco = useRef<HTMLDivElement>(null)
   const timer = useRef<number>()
@@ -117,6 +119,7 @@ export default function CsatRocco({ onNavigate }: { onNavigate: (p: string) => v
           </div>
           <button className={btnClaro} onClick={carregar} title="Busca a base de novo">↻ Recarregar</button>
           {admin && <button className={btnClaro} onClick={() => onNavigate('importar')}>⇪ Atualizar base</button>}
+          {admin && <button className={btnClaro} disabled={!pronto} title="Compara o cálculo novo (sem planilha) com o atual, linha a linha" onClick={() => { try { setConf(conferir(modelo!, pasta.current!, dados!)) } catch (e) { setAviso('Conferência falhou: ' + (e as Error).message) } }}>✓ Conferir cálculo novo</button>}
           <button className={btnForte} disabled={!pronto} onClick={apresentar}>▶ Apresentar</button>
         </div>
       </div>
@@ -125,6 +128,20 @@ export default function CsatRocco({ onNavigate }: { onNavigate: (p: string) => v
           {ABAS.map((a) => (
             <button key={a} role="tab" aria-selected={aba === a} onClick={() => setAba(a)} className={'whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ' + (aba === a ? 'bg-white text-[#3A1C71] shadow-sm ring-1 ring-violet-200' : 'text-slate-500 hover:bg-white/70 hover:text-[#3A1C71]')}>{ROTULO[a] ?? a}</button>
           ))}
+        </div>
+      )}
+      {conf && (
+        <div className="mb-3 rounded-xl border border-violet-200 bg-white p-3 text-xs text-slate-700">
+          <div className="flex items-center justify-between gap-2">
+            <b className={conf.total === 0 ? 'text-emerald-700' : 'text-amber-700'}>{conf.total === 0 ? `Cálculo novo idêntico ao atual: ${conf.linhas} linhas × ${conf.colunas} colunas, nenhuma diferença.` : `${conf.total} diferença(s) em ${Object.keys(conf.divergentes).length} coluna(s) (${conf.linhas} linhas conferidas).`}</b>
+            <button className="underline" onClick={() => setConf(null)}>fechar</button>
+          </div>
+          {conf.total > 0 && (
+            <>
+              <p className="mt-1">{Object.entries(conf.divergentes).map(([k, n]) => `${k}: ${n}`).join(' · ')}</p>
+              <ul className="mt-1 max-h-40 overflow-auto font-mono text-[11px]">{conf.amostras.map((a, i) => <li key={i}>{a.coluna} · linha {a.linha}: novo = «{String(a.nativo ?? '')}» · atual = «{String(a.planilha ?? '')}»</li>)}</ul>
+            </>
+          )}
         </div>
       )}
       {err && <Msg kind="erro">{err}</Msg>}

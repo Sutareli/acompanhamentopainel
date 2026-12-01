@@ -1,0 +1,48 @@
+/** Conferência: compara o cálculo nativo com o do motor de planilha (os dois com os mesmos dados). */
+import type { Pasta, Modelo } from '../motor/pasta'
+import type { Esc } from '../motor/valores'
+import type { Dados } from '../dados'
+import { Cadastros, calcularBase, COLUNAS_CALCULADAS, trim } from './base'
+
+type Ajustes = Dados['ajustes']
+const celulas = (aj: Ajustes, folha: string) => { const m = new Map<string, Esc>(); for (const a of aj) if (a.folha === folha) m.set(a.celula, a.valor); return m }
+
+/** Monta os cadastros a partir do que está gravado (mesmas posições da planilha: Regras, Cadastros e Hierarquia). */
+export function lerCadastros(aj: Ajustes): Cadastros {
+  const R = celulas(aj, 'Regras'), C = celulas(aj, 'Cadastros'), Hh = celulas(aj, 'Hierarquia')
+  const v = (m: Map<string, Esc>, r: number, c: number) => m.get(r + ',' + c) ?? null
+  const tab = <T,>(m: Map<string, Esc>, r1: number, r2: number, f: (r: number) => T, vazia: (x: T) => boolean) => { const o: T[] = []; for (let r = r1; r <= r2; r++) { const x = f(r); if (!vazia(x)) o.push(x) } return o }
+  const campos: [keyof Cadastros['hier'], number][] = [['Matrícula', 8], ['Nome', 9], ['Site', 10], ['Supervisor', 11], ['Coordenador', 12], ['Gerente', 13], ['Superintendente', 14], ['Diretoria', 15]]
+  const hier = Object.fromEntries(campos.map(([k, r]) => [k, { colab: String(v(Hh, r, 3) ?? ''), staff: String(v(Hh, r, 4) ?? '') }])) as Cadastros['hier']
+  return {
+    hier,
+    regras: tab(R, 6, 131, (r) => ({ palavra: v(R, r, 10), categoria: v(R, r, 11) }), (x) => x.palavra === null && x.categoria === null),
+    categorias: tab(R, 6, 21, (r) => ({ categoria: v(R, r, 2), tipo: v(R, r, 3) }), (x) => x.categoria === null),
+    clientes: tab(C, 5, 58, (r) => ({ cliente: v(C, r, 1), empresa: v(C, r, 2), diretor: v(C, r, 3) }), (x) => x.cliente === null),
+    campanhas: tab(C, 5, 1089, (r) => ({ campanha: v(C, r, 5), empresa: v(C, r, 7), diretor: v(C, r, 8) }), (x) => x.campanha === null),
+    sites: tab(C, 5, 24, (r) => ({ sigla: v(C, r, 10), site: v(C, r, 11) }), (x) => x.sigla === null),
+  }
+}
+
+export interface Divergencia { coluna: string; linha: number; nativo: Esc; planilha: Esc }
+export interface Conferencia { linhas: number; colunas: number; divergentes: Record<string, number>; amostras: Divergencia[]; total: number }
+
+const norm = (v: Esc): string => (v === null ? '' : typeof v === 'number' ? String(Math.round(v * 1e6) / 1e6) : String(v))
+
+export function conferir(modelo: Modelo, pasta: Pasta, dados: Dados): Conferencia {
+  const t = modelo.tables['tbAvaliacoes']
+  const cad = lerCadastros(dados.ajustes)
+  const calc = calcularBase(dados.base.map((b) => ({ id: b.id, linha: b.linha, cat_manual: b.cat_manual })),
+    { colab: dados.quadros['Quadro Colaboradores'] ?? [], staff: dados.quadros['Quadro STAFF'] ?? [] }, cad)
+  const div: Record<string, number> = {}; const am: Divergencia[] = []
+  let total = 0
+  COLUNAS_CALCULADAS.forEach((nome) => {
+    const c = t.c0 + t.cols.indexOf(nome); if (c < t.c0) return
+    calc.forEach((o, i) => {
+      const a = o[nome] ?? null, b = pasta.valor(t.sheet, t.r0 + 1 + i, c)
+      if (norm(a) !== norm(b)) { total++; div[nome] = (div[nome] ?? 0) + 1; if (am.length < 40) am.push({ coluna: nome, linha: i + 1, nativo: a, planilha: b }) }
+    })
+  })
+  void trim
+  return { linhas: calc.length, colunas: COLUNAS_CALCULADAS.length, divergentes: div, amostras: am, total }
+}

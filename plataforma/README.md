@@ -548,3 +548,6 @@ Rode `supabase/046_chamados_cadastro.sql` (já aplicada no banco do projeto).
 ### Cockpit · Visão geral (reformulação visual)
 Painel executivo: 4 cartões (uso, perda de prazo, tarefas, C-SAT), tabela "Desempenho individual" ordenável com detalhe por analista e "Pontos de atenção" gerados dos dados reais.
 Sem mudança de banco nem de cálculo. Os critérios verde/âmbar/vermelho ficam em `src/lib/cockpitUi.ts` (`LIMITES`) e aparecem na tela; indicador sem dados aparece como "Sem dados"/"Sem respostas", nunca como zero. `Gauge.tsx` foi removido.
+
+### C-SAT Rocco · reescrita nativa (em andamento)
+Etapa 1: `src/csat/nativo/base.ts` calcula em código as ~50 colunas calculadas da base (hierarquia, empresa, categoria por palavra-chave, duplicados, semanas/meses, sentimento), sem o motor de planilha. A tela atual **não mudou**. Em C-SAT Rocco, o botão **✓ Conferir cálculo novo** (Analista Sr, Gerente, Diretor) compara, com os dados reais, o cálculo novo com o da planilha, coluna a coluna. Próximas etapas: Painel, Análise detalhada, Evolução e Comentários nativos, só depois de a conferência dar zero diferenças.
