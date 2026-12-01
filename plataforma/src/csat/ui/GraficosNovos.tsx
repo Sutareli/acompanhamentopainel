@@ -101,11 +101,11 @@ export function Pareto({ itens }: { itens: { categoria: string; qtd: number; acu
 }
 
 /** Barras horizontais de duas séries (mês anterior × mês de referência) */
-export function BarrasMesMes({ nomes, ant, ref, rotAnt, rotRef, max = 1.2 }: { nomes: string[]; ant: number[]; ref: number[]; rotAnt: string; rotRef: string; max?: number }) {
+export function BarrasMesMes({ nomes, ant, atual, rotAnt, rotRef, max = 1.2 }: { nomes: string[]; ant: number[]; atual: number[]; rotAnt: string; rotRef: string; max?: number }) {
   const W = 460, lab = 130, area = W - lab - 40
   if (!nomes.length) return <p className="py-10 text-center text-xs text-slate-400">Sem dados no recorte.</p>
   const lh = 40, H = nomes.length * lh + 22
-  const m = max === 0 ? Math.max(0.0001, ...ant, ...ref) * 1.15 : max
+  const m = max === 0 ? Math.max(0.0001, ...ant, ...atual) * 1.15 : max
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img">
       {nomes.map((n, i) => {
@@ -113,7 +113,7 @@ export function BarrasMesMes({ nomes, ant, ref, rotAnt, rotRef, max = 1.2 }: { n
         return (
           <g key={i}>
             <text x={lab - 6} y={y + 17} textAnchor="end" fontSize="10" fill={TXT}>{n.length > 22 ? n.slice(0, 21) + '…' : n}<title>{n}</title></text>
-            {([[ant[i], '#C4B5FD', 0], [ref[i], '#6A2FC9', 1]] as [number, string, number][]).map(([v, c, k]) => (
+            {([[ant[i], '#C4B5FD', 0], [atual[i], '#6A2FC9', 1]] as [number, string, number][]).map(([v, c, k]) => (
               <g key={k}><rect x={lab} y={y + k * 15} width={(Math.min(v, m) / m) * area} height="13" rx="2" fill={c} /><text x={lab + (Math.min(v, m) / m) * area + 4} y={y + k * 15 + 10} fontSize="9" fontWeight="700" fill={ROT}>{pc(v)}</text></g>
             ))}
           </g>
@@ -125,7 +125,7 @@ export function BarrasMesMes({ nomes, ant, ref, rotAnt, rotRef, max = 1.2 }: { n
 }
 
 /** Colunas de duas séries por motivo (mês anterior × mês de referência) */
-export function ColunasMesMes({ nomes, ant, ref, rotAnt, rotRef }: { nomes: string[]; ant: number[]; ref: number[]; rotAnt: string; rotRef: string }) {
+export function ColunasMesMes({ nomes, ant, atual, rotAnt, rotRef }: { nomes: string[]; ant: number[]; atual: number[]; rotAnt: string; rotRef: string }) {
   const W = 460, H = 200, base = 150, topo = 18, alt = base - topo, n = nomes.length
   if (!n) return <p className="py-10 text-center text-xs text-slate-400">Sem motivos na base.</p>
   const gw = W / n
@@ -134,7 +134,7 @@ export function ColunasMesMes({ nomes, ant, ref, rotAnt, rotRef }: { nomes: stri
       <line x1="0" x2={W} y1={base} y2={base} stroke={LINHA} />
       {nomes.map((nm, i) => (
         <g key={i}>
-          {([[ant[i], '#C4B5FD', 0], [ref[i], '#6A2FC9', 1]] as [number, string, number][]).map(([v, c, k]) => {
+          {([[ant[i], '#C4B5FD', 0], [atual[i], '#6A2FC9', 1]] as [number, string, number][]).map(([v, c, k]) => {
             const bw = gw * 0.28, x = i * gw + gw * 0.5 - bw + k * bw, h = (Math.min(v, 1.2) / 1.2) * alt
             return <g key={k}><rect x={x} y={base - h} width={bw - 2} height={h} rx="2" fill={c} /><text x={x + bw / 2 - 1} y={base - h - 4} textAnchor="middle" fontSize="9" fontWeight="700" fill={ROT}>{pc(v)}</text></g>
           })}

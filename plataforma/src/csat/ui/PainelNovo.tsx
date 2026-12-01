@@ -141,11 +141,11 @@ export default function PainelNovo({ base, calc, params, categorias, onVoltar }:
         <p className="mb-3 text-[11px] text-slate-500">Mês de referência (último mês com dados no recorte) comparado ao mês anterior · {C.textoComparacao}</p>
         <div className="grid gap-3 lg:grid-cols-3">
           <Quadro titulo="Evolução mensal" sub={C.textoEvolucao}><LinhasMeses rotulos={C.seis.rotulos} csat={C.seis.csat} neg={C.seis.neg} /></Quadro>
-          <Quadro titulo="Comparativo de satisfação por motivo" sub="C-SAT por aspecto avaliado · mês anterior × mês de referência"><ColunasMesMes nomes={C.motivos.nomes} ant={C.motivos.ant} ref={C.motivos.ref} rotAnt={C.rotAnt} rotRef={C.rotRef} /></Quadro>
-          <Quadro titulo="Principais pontos de melhoria" sub="% das negativas com motivo identificado · mês × mês"><BarrasMesMes nomes={C.melhorias.nomes} ant={C.melhorias.ant} ref={C.melhorias.ref} rotAnt={C.rotAnt} rotRef={C.rotRef} max={0} /></Quadro>
-          <Quadro titulo="C-SAT por site" sub="Os 6 sites com mais respostas · mês × mês"><BarrasMesMes nomes={C.sites.nomes} ant={C.sites.csatAnt} ref={C.sites.csatRef} rotAnt={C.rotAnt} rotRef={C.rotRef} /></Quadro>
-          <Quadro titulo="% de negativas por site" sub="Participação das notas 1–2 · mês × mês"><BarrasMesMes nomes={C.sites.nomes} ant={C.sites.negAnt} ref={C.sites.negRef} rotAnt={C.rotAnt} rotRef={C.rotRef} max={0} /></Quadro>
-          <Quadro titulo="Temas mais mencionados" sub="% das respostas com cada tema · mês × mês"><BarrasMesMes nomes={C.temas.nomes} ant={C.temas.ant} ref={C.temas.ref} rotAnt={C.rotAnt} rotRef={C.rotRef} max={0} /></Quadro>
+          <Quadro titulo="Comparativo de satisfação por motivo" sub="C-SAT por aspecto avaliado · mês anterior × mês de referência"><ColunasMesMes nomes={C.motivos.nomes} ant={C.motivos.ant} atual={C.motivos.ref} rotAnt={C.rotAnt} rotRef={C.rotRef} /></Quadro>
+          <Quadro titulo="Principais pontos de melhoria" sub="% das negativas com motivo identificado · mês × mês"><BarrasMesMes nomes={C.melhorias.nomes} ant={C.melhorias.ant} atual={C.melhorias.ref} rotAnt={C.rotAnt} rotRef={C.rotRef} max={0} /></Quadro>
+          <Quadro titulo="C-SAT por site" sub="Os 6 sites com mais respostas · mês × mês"><BarrasMesMes nomes={C.sites.nomes} ant={C.sites.csatAnt} atual={C.sites.csatRef} rotAnt={C.rotAnt} rotRef={C.rotRef} /></Quadro>
+          <Quadro titulo="% de negativas por site" sub="Participação das notas 1–2 · mês × mês"><BarrasMesMes nomes={C.sites.nomes} ant={C.sites.negAnt} atual={C.sites.negRef} rotAnt={C.rotAnt} rotRef={C.rotRef} max={0} /></Quadro>
+          <Quadro titulo="Temas mais mencionados" sub="% das respostas com cada tema · mês × mês"><BarrasMesMes nomes={C.temas.nomes} ant={C.temas.ant} atual={C.temas.ref} rotAnt={C.rotAnt} rotRef={C.rotRef} max={0} /></Quadro>
         </div>
         <div className="mt-3 rounded-xl border bg-white p-3" style={{ borderColor: COR.borda }}>
           <h3 className="text-[13px] font-bold" style={{ color: COR.texto }}>Comentários que pedem ação</h3>
