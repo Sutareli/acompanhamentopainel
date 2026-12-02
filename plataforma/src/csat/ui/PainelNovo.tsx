@@ -71,7 +71,7 @@ function Perfil({ titulo, icone, cor, fundo, R, r0, B, tipo }: { titulo: string;
   )
 }
 
-export default function PainelNovo({ base, calc, params, categorias, onVoltar, filtros, onFiltros }: { filtros?: Filtros; onFiltros?: (f: Filtros) => void; base: { linha: Record<string, Esc> }[]; calc: Calculada[]; params: Parametros; categorias: { categoria: Esc; tipo: Esc }[]; onVoltar?: () => void }) {
+export default function PainelNovo({ base, calc, params, categorias, onVoltar, filtros, onFiltros, carteiras = [] }: { carteiras?: { analista: string; clientes: string[] }[]; filtros?: Filtros; onFiltros?: (f: Filtros) => void; base: { linha: Record<string, Esc> }[]; calc: Calculada[]; params: Parametros; categorias: { categoria: Esc; tipo: Esc }[]; onVoltar?: () => void }) {
   const [F0, setF0] = useState<Filtros>(FILTROS_VAZIOS)
   const F = filtros ?? F0, setF = onFiltros ?? setF0
   const L = useMemo(() => aplicarFiltros(base, calc, F), [base, calc, F])
@@ -111,7 +111,12 @@ export default function PainelNovo({ base, calc, params, categorias, onVoltar, f
       <div className="mb-4 flex flex-wrap items-end gap-3 rounded-xl border bg-white p-3" style={{ borderColor: COR.borda }}>
         {dt('DATA INICIAL', 'dataIni')}{dt('DATA FINAL', 'dataFim')}
         {sel('MÊS', 'mes', lista.meses)}{sel('PERFIL', 'perfil', lista.perfil)}{sel('SITE', 'site', lista.site)}{sel('OPERAÇÃO', 'cliente', lista.cliente)}{sel('EMPRESA', 'emp', lista.emp)}
-        {sel('NOTA', 'nota', ['1', '2', '3', '4', '5'])}{sel('SUPERVISOR', 'superv', lista.superv)}{sel('MOTIVO', 'motivo', lista.motivo)}{sel('CATEGORIA DO COMENTÁRIO', 'categoria', lista.categoria)}{sel('SENTIMENTO', 'sentimento', ['Positiva', 'Neutra', 'Negativa'])}
+        {sel('NOTA', 'nota', ['1', '2', '3', '4', '5'])}<label className="flex flex-col gap-0.5 text-[10px] font-bold text-slate-500">ANALISTA
+          <select className="rounded-md border border-violet-200 bg-white px-2 py-1 text-xs font-normal text-slate-800" value={F.analista} title="Mostra o C-SAT dos clientes cadastrados como responsabilidade do analista (Cockpit → Carteiras)"
+            onChange={(e) => { const a = carteiras.find((x) => x.analista === e.target.value); setF({ ...F, analista: e.target.value, clientes: a ? a.clientes.map((c) => c.trim().toLowerCase()) : null }) }}>
+            <option>{TODOS}</option>{carteiras.map((c) => <option key={c.analista}>{c.analista}</option>)}
+          </select>
+        </label>{sel('MOTIVO', 'motivo', lista.motivo)}{sel('CATEGORIA DO COMENTÁRIO', 'categoria', lista.categoria)}{sel('SENTIMENTO', 'sentimento', ['Positiva', 'Neutra', 'Negativa'])}
         {filtrado && <button className="rounded-md border border-violet-200 px-2 py-1 text-xs text-violet-800 hover:bg-violet-50" onClick={() => setF(FILTROS_VAZIOS)}>Limpar filtros</button>}
       </div>
       <div className="grid gap-4 2xl:grid-cols-2">

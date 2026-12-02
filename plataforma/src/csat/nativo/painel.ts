@@ -9,9 +9,9 @@ import type { Calculada } from './base'
 export const TODOS = '(Todos)'
 export interface Filtros {
   dataIni: number | null; dataFim: number | null
-  mes: string; perfil: string; site: string; cliente: string; emp: string; superv: string; motivo: string; categoria: string; sentimento: string; nota: string
+  mes: string; perfil: string; site: string; cliente: string; emp: string; superv: string; analista: string; clientes: string[] | null; motivo: string; categoria: string; sentimento: string; nota: string
 }
-export const FILTROS_VAZIOS: Filtros = { dataIni: null, dataFim: null, mes: TODOS, perfil: TODOS, site: TODOS, cliente: TODOS, emp: TODOS, superv: TODOS, motivo: TODOS, categoria: TODOS, sentimento: TODOS, nota: TODOS }
+export const FILTROS_VAZIOS: Filtros = { dataIni: null, dataFim: null, mes: TODOS, perfil: TODOS, site: TODOS, cliente: TODOS, emp: TODOS, superv: TODOS, analista: TODOS, clientes: null, motivo: TODOS, categoria: TODOS, sentimento: TODOS, nota: TODOS }
 export interface Parametros { meta: number; minSemana: number; z: number; minAmostra?: number; minSemTend?: number; limTend?: number }
 export const PARAMETROS_PADRAO: Parametros = { meta: 0.8, minSemana: 10, z: 1.96, minAmostra: 5, minSemTend: 4, limTend: 1 }
 
@@ -35,7 +35,7 @@ export function aplicarFiltros(base: { linha: Record<string, Esc> }[], calc: Cal
     const c: Calculada = { ...base[i].linha, ...calculada }
     const dim =
       (F.perfil === TODOS || eq(c['Perfil'], F.perfil)) && (F.site === TODOS || eq(c['NomeSite'], F.site)) && (F.cliente === TODOS || eq(c['Cliente'], F.cliente)) &&
-      (F.emp === TODOS || eq(c['EMP'], F.emp)) && (F.superv === TODOS || eq(c['Supervisor'], F.superv)) && (F.motivo === TODOS || eq(txt(c['Motivo'] ?? ''), F.motivo)) &&
+      (F.emp === TODOS || eq(c['EMP'], F.emp)) && (F.superv === TODOS || eq(c['Supervisor'], F.superv)) && (F.clientes === null || F.clientes.includes(txt(c['Cliente']).trim().toLowerCase())) && (F.motivo === TODOS || eq(txt(c['Motivo'] ?? ''), F.motivo)) &&
       (F.categoria === TODOS || eq(c['Categoria'], F.categoria)) && (F.sentimento === TODOS || eq(c['Sentimento'], F.sentimento)) && (F.nota === TODOS || txt(c['Nota_Num']) === F.nota)
     const dt = c['Data']
     const per = (F.dataIni === null || (typeof dt === 'number' ? dt >= F.dataIni : true)) && (F.dataFim === null || (typeof dt === 'number' ? dt <= F.dataFim : false)) && (F.mes === TODOS || eq(c['Mes_Label'], F.mes))

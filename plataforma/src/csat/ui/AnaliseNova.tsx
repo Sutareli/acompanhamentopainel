@@ -51,7 +51,7 @@ export default function AnaliseNova({ base, calc, params, categorias, termos, fi
 }) {
   const L = useMemo(() => aplicarFiltros(base, calc, filtros), [base, calc, filtros])
   const R = useMemo(() => analiseDetalhada(L, categorias, termos, params), [L, categorias, termos, params])
-  const filtrado = Object.entries(filtros).some(([k, v]) => (k === 'dataIni' || k === 'dataFim' ? v !== null : v !== TODOS))
+  const filtrado = Object.entries(filtros).some(([k, v]) => (k === 'dataIni' || k === 'dataFim' || k === 'clientes' ? v !== null : v !== TODOS))
   return (
     <div className="space-y-4 p-4" style={{ color: COR.texto }}>
       <header>

@@ -1,3 +1,4 @@
+import { supabase } from '../lib/supabase'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { canAdmin, fmtDateTime } from '../lib/rules'
@@ -41,6 +42,18 @@ export default function CsatRocco({ onNavigate }: { onNavigate: (p: string) => v
   const [apres, setApres] = useState(false)
   const [conf, setConf] = useState<Conferencia | null>(null)
   const [filtrosNovos, setFiltrosNovos] = useState<Filtros>(FILTROS_VAZIOS)
+  /** Carteiras cadastradas no Cockpit (analista → clientes), para o filtro "Analista" do painel */
+  const [carteiras, setCarteiras] = useState<{ analista: string; clientes: string[] }[]>([])
+  useEffect(() => {
+    ;(async () => {
+      const [c, p] = await Promise.all([supabase.from('analista_clientes').select('cliente,analista_id'), supabase.from('profiles').select('id,nome')])
+      if (c.error || p.error) return
+      const nomes = new Map<string, string>(((p.data || []) as { id: string; nome: string }[]).map((x) => [x.id, x.nome] as [string, string]))
+      const por = new Map<string, string[]>()
+      for (const r of (c.data || []) as { cliente: string; analista_id: string }[]) { const n = nomes.get(r.analista_id); if (n) por.set(n, [...(por.get(n) || []), r.cliente]) }
+      setCarteiras([...por].map(([analista, clientes]) => ({ analista, clientes })).sort((a, b) => a.analista.localeCompare(b.analista, 'pt-BR')))
+    })()
+  }, [])
   const nativo = useMemo(() => {
     if (!pronto || !dados || !modelo) return null
     try {
@@ -110,7 +123,7 @@ export default function CsatRocco({ onNavigate }: { onNavigate: (p: string) => v
 
   const conteudo = (emApresentacao: boolean) => (
     <div className={ABAS.slice(0, 4).includes(aba) ? 'h-full overflow-auto' : 'h-full'}>
-      {aba === 'Painel novo' ? (nativo && dados ? <PainelNovo base={dados.base} calc={nativo.calc} params={nativo.params} categorias={nativo.categorias} filtros={filtrosNovos} onFiltros={setFiltrosNovos} /> : <p className="p-4 text-sm text-slate-500">Não foi possível montar o painel novo.</p>) : aba === 'Comentários novo' ? (nativo && dados ? <ComentariosNova base={dados.base} calc={nativo.calc} categorias={nativo.categorias} filtros={filtrosNovos} /> : <p className="p-4 text-sm text-slate-500">Não foi possível montar os comentários novos.</p>) : aba === 'Evolução nova' ? (nativo && dados ? <EvolucaoNova base={dados.base} calc={nativo.calc} params={nativo.params} categorias={nativo.categorias} filtros={filtrosNovos} /> : <p className="p-4 text-sm text-slate-500">Não foi possível montar a evolução nova.</p>) : aba === 'Análise nova' ? (nativo && dados ? <AnaliseNova base={dados.base} calc={nativo.calc} params={nativo.params} categorias={nativo.categorias} termos={nativo.termos} filtros={filtrosNovos} /> : <p className="p-4 text-sm text-slate-500">Não foi possível montar a análise nova.</p>) : folha(emApresentacao)}
+      {aba === 'Painel novo' ? (nativo && dados ? <PainelNovo base={dados.base} calc={nativo.calc} params={nativo.params} categorias={nativo.categorias} filtros={filtrosNovos} onFiltros={setFiltrosNovos} carteiras={carteiras} /> : <p className="p-4 text-sm text-slate-500">Não foi possível montar o painel novo.</p>) : aba === 'Comentários novo' ? (nativo && dados ? <ComentariosNova base={dados.base} calc={nativo.calc} categorias={nativo.categorias} filtros={filtrosNovos} /> : <p className="p-4 text-sm text-slate-500">Não foi possível montar os comentários novos.</p>) : aba === 'Evolução nova' ? (nativo && dados ? <EvolucaoNova base={dados.base} calc={nativo.calc} params={nativo.params} categorias={nativo.categorias} filtros={filtrosNovos} /> : <p className="p-4 text-sm text-slate-500">Não foi possível montar a evolução nova.</p>) : aba === 'Análise nova' ? (nativo && dados ? <AnaliseNova base={dados.base} calc={nativo.calc} params={nativo.params} categorias={nativo.categorias} termos={nativo.termos} filtros={filtrosNovos} /> : <p className="p-4 text-sm text-slate-500">Não foi possível montar a análise nova.</p>) : folha(emApresentacao)}
     </div>
   )
   const folha = (emApresentacao: boolean) => modelo && pasta.current && (
