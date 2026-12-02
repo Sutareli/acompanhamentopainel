@@ -28,6 +28,7 @@ import Cockpit from './pages/Cockpit'
 import { useRegistrarAcesso } from './lib/registrarAcesso'
 import { AvisoCapacidade } from './components/AvisoCapacidade'
 import PostIt from './components/PostIt'
+import Novidades, { abrirNovidades } from './components/Novidades'
 import { useContagemIdeias } from './lib/caixaIdeias'
 import { canAdmin, canSeeAdmin, canViewAll, PERFIL_LABEL } from './lib/rules'
 
@@ -150,6 +151,7 @@ export default function App() {
         <div className="border-t border-linha px-2 pt-3 text-xs text-slate-500">
           <div className="truncate font-semibold text-ink">{profile.nome}</div>
           <div className="mb-2">{PERFIL_LABEL[profile.perfil]}</div>
+          <button onClick={abrirNovidades} className="mb-1 block font-semibold text-turq hover:underline">✨ Novidades</button>
           <button onClick={signOut} className="underline hover:text-ink">Sair</button>
           <div className="mt-2 text-[10px] opacity-70" title="Identificador da versão publicada (confira se é o último commit do GitHub)">versão {typeof __APP_VERSAO__ === 'string' ? __APP_VERSAO__ : 'dev'}</div>
         </div>
@@ -157,7 +159,7 @@ export default function App() {
 
       <header className="app-menu flex items-center justify-between border-b border-linha bg-white px-4 py-2 md:hidden">
         <span className="flex items-center gap-2 text-sm font-semibold text-ink"><LogoIcone size={26} />Gestão de atividades</span>
-        <span className="flex items-center gap-3 text-xs">{canSeeAdmin(profile.perfil) && !diretor && <button onClick={() => setPage('seguranca')} className="underline">Segurança</button>}<button onClick={signOut} className="underline">Sair ({profile.nome.split(' ')[0]})</button></span>
+        <span className="flex items-center gap-3 text-xs"><button onClick={abrirNovidades} className="underline">Novidades</button>{canSeeAdmin(profile.perfil) && !diretor && <button onClick={() => setPage('seguranca')} className="underline">Segurança</button>}<button onClick={signOut} className="underline">Sair ({profile.nome.split(' ')[0]})</button></span>
       </header>
 
       <main className="app-main px-3 pb-24 pt-4 md:ml-56 md:px-8 md:pb-10 md:pt-6">
@@ -184,6 +186,7 @@ export default function App() {
       </main>
 
       <PostIt uid={profile.id} pendentes={ideias} onAbrirCaixa={() => setPage('painel')} />
+      <Novidades uid={profile.id} perfil={profile.perfil} admin={canAdmin(profile.perfil)} />
 
       <nav className="app-menu fixed inset-x-0 bottom-0 z-40 flex overflow-x-auto border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] md:hidden">
         {items.map(([k, , l]) => (
