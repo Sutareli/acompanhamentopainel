@@ -81,16 +81,19 @@ export function Evolucao({ semanas, valores, cor }: { semanas: Semana[]; valores
 export function Pareto({ itens }: { itens: { categoria: string; qtd: number; acum: number }[] }) {
   const W = 760, H = 260, l = 34, r = 40, t = 20, b = 56, aw = W - l - r, ah = H - t - b
   if (!itens.length) return <p className="py-12 text-center text-xs text-slate-400">Sem problemas relatados no recorte.</p>
-  const max = Math.max(...itens.map((i) => i.qtd)) * 1.15, n = itens.length, bw = (aw / n) * 0.65
-  const cx = (i: number) => l + (i + 0.5) * (aw / n), yq = (v: number) => t + ah - (v / max) * ah, yp = (v: number) => t + ah - v * ah
+  /* barras em % do total de ocorrências (o total vem do acumulado do último item, pois a lista pode estar limitada às maiores categorias) */
+  const ultimo = itens[itens.length - 1], total = ultimo.acum > 0 ? itens.reduce((a, i) => a + i.qtd, 0) / ultimo.acum : itens.reduce((a, i) => a + i.qtd, 0)
+  const pct = (q: number) => (total > 0 ? q / total : 0), n = itens.length, bw = (aw / n) * 0.65
+  const fp = (v: number) => (v >= 0.1 || v === 0 ? Math.round(v * 100) : (v * 100).toFixed(1).replace('.', ',')) + '%'
+  const cx = (i: number) => l + (i + 0.5) * (aw / n), yq = (v: number) => t + ah - v * ah, yp = (v: number) => t + ah - v * ah
   const d = itens.map((i, k) => (k ? 'L' : 'M') + cx(k).toFixed(1) + ' ' + yp(i.acum).toFixed(1)).join('')
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Pareto dos problemas relatados">
-      {[0, 0.25, 0.5, 0.75, 1].map((g) => <g key={g}><line x1={l} x2={W - r} y1={yp(g)} y2={yp(g)} stroke={GRADE} /><text x={W - r + 5} y={yp(g) + 3} fontSize="9" fill={TXT}>{Math.round(g * 100)}%</text></g>)}
+      {[0, 0.25, 0.5, 0.75, 1].map((g) => <g key={g}><line x1={l} x2={W - r} y1={yp(g)} y2={yp(g)} stroke={GRADE} /><text x={l - 5} y={yp(g) + 3} textAnchor="end" fontSize="9" fill={TXT}>{Math.round(g * 100)}%</text></g>)}
       {itens.map((i, k) => (
         <g key={k}>
-          <rect x={cx(k) - bw / 2} y={yq(i.qtd)} width={bw} height={t + ah - yq(i.qtd)} rx="2" fill="#6A2FC9" />
-          <text x={cx(k)} y={yq(i.qtd) - 4} textAnchor="middle" fontSize="10" fontWeight="700" fill={ROT}>{i.qtd}</text>
+          <rect x={cx(k) - bw / 2} y={yq(pct(i.qtd))} width={bw} height={t + ah - yq(pct(i.qtd))} rx="2" fill="#6A2FC9"><title>{`${i.categoria}: ${fp(pct(i.qtd))} do total (${i.qtd})`}</title></rect>
+          <text x={cx(k)} y={yq(pct(i.qtd)) - 4} textAnchor="middle" fontSize="10" fontWeight="700" fill={ROT}>{fp(pct(i.qtd))}</text>
           <text x={cx(k)} y={t + ah + 14} textAnchor="middle" fontSize="9" fill={TXT}>{i.categoria.length > 16 ? i.categoria.slice(0, 15) + '…' : i.categoria}<title>{i.categoria}</title></text>
         </g>
       ))}

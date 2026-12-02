@@ -133,7 +133,7 @@ export default function PainelNovo({ base, calc, params, categorias, onVoltar, f
           <p className="pb-1 text-[11px] text-slate-500">{C.pareto.texto}</p>
         </div>
         <div className="grid gap-3 lg:grid-cols-[1.6fr_1fr]">
-          <Quadro titulo="Ocorrências por motivo e % acumulado" sub="Barras: avaliações por categoria · linha: % acumulado (classe A = até ~80% das ocorrências)"><Pareto itens={C.pareto.linhas.slice(0, 8)} /></Quadro>
+          <Quadro titulo="% das ocorrências por motivo e % acumulado" sub="Barras: % do total de ocorrências por categoria · linha: % acumulado (classe A = até ~80% das ocorrências)"><Pareto itens={C.pareto.linhas.slice(0, 8)} /></Quadro>
           <Quadro titulo="Ranking dos motivos" sub="Qtd (participação) · % acumulado · classe ABC">
             <ol className="mt-1 divide-y divide-violet-50 text-[12px]">
               {C.pareto.ranking.filter((r) => r.texto !== '').map((r, i) => <li key={i} className="flex items-center justify-between gap-2 py-1.5" style={{ background: i % 2 ? '#fff' : '#F6F2FD' }}><span className="px-1" style={{ color: COR.texto }}>{r.texto}</span><b className="mr-1 rounded px-1.5 text-[11px] text-white" style={{ background: r.classe === 'A' ? COR.verm : r.classe === 'B' ? '#F59E0B' : COR.suave }}>{r.classe}</b></li>)}
