@@ -4,7 +4,7 @@ import { loadSettings } from './settings'
 
 /**
  * Garante que existe o registro do dia (daily_records + 5 blocos + tarefas).
- * Se houver um dia anterior, copia nomes, durações e tarefas dele (sem marcações);
+ * Se houver um dia anterior, copia nomes, durações e tarefas "todo dia" dele (sem marcações; as "só hoje" e as de dias da semana ficam de fora);
  * caso contrário (primeiro acesso de um usuário novo) cria os 5 blocos SEM atividades: cada pessoa monta a própria lista.
  * Nunca sobrescreve um dia existente.
  */
@@ -21,12 +21,12 @@ export async function ensureDay(uid: string, date: string) {
   const prevs = await supabase.from('daily_records').select('id').eq('user_id', uid).lt('data', date).order('data', { ascending: false }).limit(10)
   for (const prev of prevs.data || []) {
     const pb = await supabase.from('daily_blocks')
-      .select('numero,nome,duracao_planejada_min,daily_tasks(descricao,grupo,ordem,idea_id,futura_id,fixa_id)')
+      .select('numero,nome,duracao_planejada_min,daily_tasks(descricao,grupo,ordem,idea_id,futura_id,fixa_id,pontual,recorrente_id)')
       .eq('daily_record_id', prev.id).order('numero')
     if (pb.data && pb.data.length === 5) {
       const cand = pb.data.map((b: any) => ({
         numero: b.numero, nome: b.nome, min: b.duracao_planejada_min,
-        tasks: [...b.daily_tasks].sort((x: any, y: any) => x.ordem - y.ordem).filter((t: any) => !t.idea_id && !t.futura_id && !t.fixa_id)
+        tasks: [...b.daily_tasks].sort((x: any, y: any) => x.ordem - y.ordem).filter((t: any) => !t.idea_id && !t.futura_id && !t.fixa_id && !t.pontual && !t.recorrente_id)   // "só hoje" e as de dias da semana não passam para o dia seguinte
           .map((t: any) => ({ descricao: t.descricao, grupo: t.grupo })),
       }))
       if (cand.some((b) => b.tasks.length > 0)) { tpl = cand; break }

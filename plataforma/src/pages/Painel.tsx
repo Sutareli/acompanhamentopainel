@@ -1,5 +1,5 @@
 import MencoesCard from '../components/MencoesCard'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { FormEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthContext'
 import { addDays, BLOCK_COLORS, BLOCK_ICONS, DEFAULT_BLOCKS, canViewAll, chk, fmtDate, fmtMin, hhmm, todayStr } from '../lib/rules'
@@ -10,7 +10,11 @@ import Resumo from '../components/Resumo'
 import EnviarProjetos from '../components/EnviarProjetos'
 import CaixaIdeias from '../components/CaixaIdeias'
 
-interface Task { id: string; block_id: string; descricao: string; grupo: string | null; ordem: number; concluida: boolean; concluida_em: string | null; idea_id: string | null; fixa_id?: string | null }
+interface Task { id: string; block_id: string; descricao: string; grupo: string | null; ordem: number; concluida: boolean; concluida_em: string | null; idea_id: string | null; fixa_id?: string | null; pontual?: boolean; recorrente_id?: string | null }
+export interface Recorrente { id: string; bloco_numero: number; descricao: string; dias: number[] }
+const DIAS_SEM = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom']   // 1 = segunda … 7 = domingo
+const diasTexto = (d: number[]) => (d.length === 7 ? 'todos os dias' : [...d].sort((a, b) => a - b).map((x) => DIAS_SEM[x - 1]).join(' · '))
+const diaSemanaHoje = () => { const w = new Date(todayStr() + 'T12:00:00Z').getUTCDay(); return w === 0 ? 7 : w }
 export interface Futura { id: string; bloco_numero: number; data_alvo: string; descricao: string }
 interface Block { id: string; numero: number; nome: string; duracao_planejada_min: number; observacoes: string | null; daily_tasks: Task[] }
 
@@ -29,6 +33,7 @@ export default function Painel({ onNavigate }: { onNavigate?: (p: string) => voi
   const [clearing, setClearing] = useState(false)
   const [enviando, setEnviando] = useState(false)
   const [futuras, setFuturas] = useState<Futura[]>([])
+  const [recorrentes, setRecorrentes] = useState<Recorrente[]>([])
 
   const load = useCallback(async () => {
     try {
@@ -38,15 +43,18 @@ export default function Painel({ onNavigate }: { onNavigate?: (p: string) => voi
         const inc = await supabase.rpc('futuras_incorporar', { p_data: date })
         if (inc.error) throw new Error(inc.error.message)
         await supabase.rpc('fixas_incorporar', { p_data: date })   // atividades fixas definidas pelo gestor (se a migração 030 faltar, o painel segue normal)
+        await supabase.rpc('recorrentes_incorporar', { p_data: date })   // tarefas de dias da semana (migração 049)
       }
       setRec(r); setPrep(r.preparacao_proximo_dia || '')
-      const [b, i, s, fu] = await Promise.all([
+      const [b, i, s, fu, rc] = await Promise.all([
         supabase.from('daily_blocks').select('*, daily_tasks(*)').eq('daily_record_id', r.id).order('numero'),
         supabase.from('imprevistos').select('estimativa_min').eq('user_id', uid).eq('data', date),
         loadSettings(uid),
         supabase.from('atividades_futuras').select('id,bloco_numero,data_alvo,descricao').eq('user_id', uid).is('incorporada_em', null).order('data_alvo'),
+        supabase.from('atividades_recorrentes').select('id,bloco_numero,descricao,dias').eq('user_id', uid).order('criado_em'),
       ])
       setFuturas(chk(fu) as Futura[])
+      setRecorrentes(rc.error ? [] : (rc.data as Recorrente[]))
       const bd = chk(b) as Block[]
       bd.forEach((x) => x.daily_tasks.sort((p, q) => p.ordem - q.ordem))
       setBlocks(bd)
@@ -134,7 +142,8 @@ export default function Painel({ onNavigate }: { onNavigate?: (p: string) => voi
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 min-[1700px]:grid-cols-5">
         {blocks.map((b) => (
           <BlockCard key={b.id + b.nome + b.duracao_planejada_min} b={b} act={act} toggle={toggle}
-            prep={prep} setPrep={setPrep} recId={rec?.id} uid={uid} futuras={futuras.filter((f) => f.bloco_numero === b.numero)} />
+            prep={prep} setPrep={setPrep} recId={rec?.id} uid={uid} futuras={futuras.filter((f) => f.bloco_numero === b.numero)}
+            recorrentes={recorrentes.filter((x) => x.bloco_numero === b.numero)} />
         ))}
       </div>
 
@@ -177,12 +186,11 @@ function TarefaTexto({ valor, riscado, onSalvar }: { valor: string; riscado: boo
   )
 }
 
-function BlockCard({ b, act, toggle, prep, setPrep, recId, uid, futuras }: {
+function BlockCard({ b, act, toggle, prep, setPrep, recId, uid, futuras, recorrentes }: {
   b: Block; act: (f: () => PromiseLike<any>) => void; toggle: (t: Task) => void
-  prep: string; setPrep: (s: string) => void; recId: string; uid: string; futuras: Futura[]
+  prep: string; setPrep: (s: string) => void; recId: string; uid: string; futuras: Futura[]; recorrentes: Recorrente[]
 }) {
   const color = BLOCK_COLORS[b.numero - 1]
-  const [nt, setNt] = useState('')
   const [edit, setEdit] = useState(false)
   const [nome, setNome] = useState(b.nome)
   const [min, setMin] = useState(b.duracao_planejada_min)
@@ -230,6 +238,8 @@ function BlockCard({ b, act, toggle, prep, setPrep, recId, uid, futuras }: {
                   ? <span className={'min-w-0 flex-1 break-words text-sm leading-snug ' + (t.concluida ? 'text-slate-400 line-through' : '')}>{t.descricao}</span>
                   : <TarefaTexto valor={t.descricao} riscado={t.concluida} onSalvar={(v) => act(() => supabase.from('daily_tasks').update({ descricao: v }).eq('id', t.id))} />}
                 {t.concluida && t.concluida_em && <small className="text-green-700">✔ {hhmm(t.concluida_em)}</small>}
+                {t.pontual && !t.fixa_id && <span className="mt-0.5 flex-none rounded border border-amber-300 bg-amber-50 px-1.5 text-[10px] text-amber-800" title="Só hoje: não passa para o dia seguinte">só hoje</span>}
+                {t.recorrente_id && !t.fixa_id && <span className="mt-0.5 flex-none rounded border border-violet-300 bg-violet-50 px-1.5 text-[10px] text-violet-800" title={'Repete: ' + diasTexto(recorrentes.find((x) => x.id === t.recorrente_id)?.dias ?? [])}>↻ {diasTexto(recorrentes.find((x) => x.id === t.recorrente_id)?.dias ?? []) || 'semana'}</span>}
                 {t.fixa_id
                   ? <span className="flex-none rounded border border-slate-300 px-1.5 text-[10px] text-slate-500" title="Definida pelo gestor: você só marca como feita">fixa</span>
                   : <button className="text-slate-400 hover:text-red-600" title="Excluir tarefa" onClick={() => act(() => supabase.from('daily_tasks').delete().eq('id', t.id))}>×</button>}
@@ -239,10 +249,7 @@ function BlockCard({ b, act, toggle, prep, setPrep, recId, uid, futuras }: {
         })}
         {tasks.length === 0 && <p className="text-sm text-slate-400">Sem tarefas.</p>}
       </div>
-      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); const v = nt.trim(); if (!v) return; setNt(''); act(() => supabase.from('daily_tasks').insert({ user_id: uid, block_id: b.id, descricao: v, grupo: tasks.length ? tasks[tasks.length - 1].grupo : null, ordem: tasks.length ? Math.max(...tasks.map((t) => t.ordem)) + 1 : 0 })) }}>
-        <input className={inp} placeholder="Nova tarefa" value={nt} onChange={(e) => setNt(e.target.value)} />
-        <button className={btnG + ' ' + btnSm}>+</button>
-      </form>
+      <NovaTarefa b={b} tasks={tasks} uid={uid} act={act} />
 
       {b.numero === 5 && (
         <label className="block text-sm">
@@ -251,6 +258,7 @@ function BlockCard({ b, act, toggle, prep, setPrep, recId, uid, futuras }: {
             onBlur={() => act(() => supabase.from('daily_records').update({ preparacao_proximo_dia: prep || null }).eq('id', recId))} />
         </label>
       )}
+      <Recorrentes recorrentes={recorrentes} act={act} color={color} />
       <Agendadas b={b} futuras={futuras} act={act} uid={uid} color={color} />
       <Adiar b={b} tasks={tasks} act={act} uid={uid} color={color} />
       {b.observacoes && <p className="rounded-lg bg-slate-50 p-2 text-xs text-slate-500"><b>Observação anterior:</b> {b.observacoes}</p>}
@@ -366,6 +374,75 @@ function Adiar({ b, tasks, act, uid, color }: { b: Block; tasks: Task[]; act: (f
         <button type="button" className={btnG + ' ' + btnSm} onClick={close}>Cancelar</button>
         <button type="button" className={btnS + ' ' + btnSm} disabled={!escolhidas.length} onClick={transferir}>Transferir {escolhidas.length ? `(${escolhidas.length})` : ''} para amanhã</button>
       </div>
+    </div>
+  )
+}
+
+type Freq = 'diaria' | 'pontual' | 'semana'
+/** Campo de nova tarefa com a frequência: todo dia (passa para o dia seguinte), só hoje, ou em dias da semana escolhidos. */
+function NovaTarefa({ b, tasks, uid, act }: { b: Block; tasks: Task[]; uid: string; act: (f: () => PromiseLike<any>) => void }) {
+  const [nt, setNt] = useState('')
+  const [freq, setFreq] = useState<Freq>('diaria')
+  const [dias, setDias] = useState<number[]>([])
+  const [aviso, setAviso] = useState('')
+  const proxOrdem = tasks.length ? Math.max(...tasks.map((t) => t.ordem)) + 1 : 0
+  function enviar(e: FormEvent) {
+    e.preventDefault(); const v = nt.trim(); if (!v) return
+    if (freq === 'semana') {
+      if (!dias.length) { setAviso('Escolha em quais dias da semana ela se repete.'); return }
+      const hoje = dias.includes(diaSemanaHoje())
+      setNt(''); setAviso(hoje ? '' : `Vai aparecer na lista de ${diasTexto(dias)}.`)
+      act(() => supabase.from('atividades_recorrentes').insert({ user_id: uid, bloco_numero: b.numero, descricao: v, dias: [...dias].sort((x, y) => x - y) }))
+      return
+    }
+    setNt(''); setAviso('')
+    act(() => supabase.from('daily_tasks').insert({ user_id: uid, block_id: b.id, descricao: v, pontual: freq === 'pontual', grupo: tasks.length ? tasks[tasks.length - 1].grupo : null, ordem: proxOrdem }))
+  }
+  const opc: [Freq, string, string][] = [['diaria', 'Todo dia', 'Fica na lista e passa para os próximos dias'], ['pontual', 'Só hoje', 'Fica só na lista de hoje'], ['semana', 'Dias da semana', 'Entra sozinha nos dias escolhidos']]
+  return (
+    <form className="space-y-1.5" onSubmit={enviar}>
+      <div className="flex gap-2">
+        <input className={inp} placeholder={freq === 'semana' ? 'Tarefa que se repete na semana' : freq === 'pontual' ? 'Tarefa só de hoje' : 'Nova tarefa'} value={nt} maxLength={500} onChange={(e) => setNt(e.target.value)} aria-label={`Nova tarefa do bloco ${b.numero}`} />
+        <button className={btnG + ' ' + btnSm} aria-label="Adicionar tarefa">+</button>
+      </div>
+      <div className="flex flex-wrap items-center gap-1" role="radiogroup" aria-label="Frequência da tarefa">
+        {opc.map(([k, l, d]) => (
+          <button key={k} type="button" role="radio" aria-checked={freq === k} title={d} onClick={() => { setFreq(k); setAviso('') }}
+            className={'rounded-full border px-2 py-0.5 text-[11px] transition ' + (freq === k ? 'border-[#26294f] bg-[#26294f] text-white' : 'border-slate-300 text-slate-600 hover:bg-slate-50')}>{l}</button>
+        ))}
+      </div>
+      {freq === 'semana' && (
+        <div className="flex flex-wrap gap-1" aria-label="Dias da semana">
+          {DIAS_SEM.map((d, i) => { const n = i + 1, on = dias.includes(n); return (
+            <button key={d} type="button" aria-pressed={on} onClick={() => setDias((x) => (on ? x.filter((y) => y !== n) : [...x, n]))}
+              className={'h-7 min-w-[2.4rem] rounded-md border text-[11px] font-semibold transition ' + (on ? 'border-violet-600 bg-violet-600 text-white' : 'border-slate-300 text-slate-600 hover:bg-violet-50')}>{d}</button>) })}
+        </div>
+      )}
+      {aviso && <p className="text-[11px] text-slate-500">{aviso}</p>}
+    </form>
+  )
+}
+
+/** Tarefas que se repetem em dias da semana (deste bloco): entram sozinhas na lista desses dias. */
+function Recorrentes({ recorrentes, act, color }: { recorrentes: Recorrente[]; act: (f: () => PromiseLike<any>) => void; color: string }) {
+  const [open, setOpen] = useState(false)
+  if (!recorrentes.length) return null
+  return (
+    <div className="rounded-xl border border-dashed p-3" style={{ borderColor: color, background: color + '0d' }}>
+      <button type="button" className="flex w-full items-center justify-between text-left text-xs font-bold" style={{ color }} onClick={() => setOpen(!open)}>
+        <span>Repetem na semana ({recorrentes.length})</span><span>{open ? '▾' : '▸'}</span>
+      </button>
+      {open && (
+        <ul className="mt-2 space-y-1">
+          {recorrentes.map((r) => (
+            <li key={r.id} className="flex items-start gap-2 rounded-lg bg-white px-2 py-1.5 text-sm">
+              <span className="mt-0.5 shrink-0 rounded-md bg-violet-600 px-1.5 py-0.5 text-[11px] font-bold text-white">↻ {diasTexto(r.dias)}</span>
+              <span className="min-w-0 flex-1 break-words">{r.descricao}</span>
+              <button className="text-slate-400 hover:text-red-600" title="Parar de repetir (a tarefa de hoje continua na lista)" onClick={() => act(() => supabase.from('atividades_recorrentes').delete().eq('id', r.id))}>×</button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }

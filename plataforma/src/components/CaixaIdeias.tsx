@@ -28,7 +28,7 @@ export default function CaixaIdeias({ uid, blocos, onMudou }: { uid: string; blo
   }
   async function paraBloco(i: Ideia, b: BlocoMin) {
     const t = b.daily_tasks
-    const r = await supabase.from('daily_tasks').insert({ user_id: uid, block_id: b.id, descricao: i.texto, grupo: t.length ? t[t.length - 1].grupo : null, ordem: t.length ? Math.max(...t.map((x) => x.ordem)) + 1 : 0 })
+    const r = await supabase.from('daily_tasks').insert({ user_id: uid, block_id: b.id, descricao: i.texto, pontual: true, grupo: t.length ? t[t.length - 1].grupo : null, ordem: t.length ? Math.max(...t.map((x) => x.ordem)) + 1 : 0 })
     await feito(i.id, r.error?.message)
   }
   async function paraData(i: Ideia) {
