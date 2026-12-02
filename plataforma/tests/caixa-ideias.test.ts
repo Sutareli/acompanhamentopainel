@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { linhasDeIdeia } from '../src/lib/caixaIdeias'
+import { linhasDeIdeia } from '../src/lib/ideiasTexto'
 
 test('Caixa de ideias: cada linha do post-it vira uma ideia', () => {
   assert.deepEqual(linhasDeIdeia('  revisar  SLA \n\n ligar pro cliente\r\n'), ['revisar SLA', 'ligar pro cliente'])

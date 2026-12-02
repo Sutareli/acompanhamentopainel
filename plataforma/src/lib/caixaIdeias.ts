@@ -1,15 +1,13 @@
 /** Caixa de ideias (post-it): anotações rápidas que a pessoa distribui depois no To do diário. */
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
+import { linhasDeIdeia } from './ideiasTexto'
+export { linhasDeIdeia }
 
 export interface Ideia { id: string; texto: string; criado_em: string }
 const EVENTO = 'caixa-ideias-mudou'
 export const avisarMudanca = () => window.dispatchEvent(new Event(EVENTO))
 
-/** Cada linha vira uma ideia (linhas vazias são ignoradas; até 500 caracteres cada). */
-export function linhasDeIdeia(texto: string): string[] {
-  return texto.split(/\r?\n/).map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean).map((l) => l.slice(0, 500))
-}
 export async function anotar(uid: string, texto: string): Promise<number> {
   const linhas = linhasDeIdeia(texto); if (!linhas.length) return 0
   const r = await supabase.from('caixa_ideias').insert(linhas.map((t) => ({ user_id: uid, texto: t })))
