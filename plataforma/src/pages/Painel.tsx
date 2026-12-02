@@ -8,6 +8,7 @@ import { DEFAULT_SETTINGS, loadSettings, Settings } from '../lib/settings'
 import { Bar, btnG, btnP, btnS, btnSm, Card, Chip, inp, Kpi, Msg } from '../components/ui'
 import Resumo from '../components/Resumo'
 import EnviarProjetos from '../components/EnviarProjetos'
+import CaixaIdeias from '../components/CaixaIdeias'
 
 interface Task { id: string; block_id: string; descricao: string; grupo: string | null; ordem: number; concluida: boolean; concluida_em: string | null; idea_id: string | null; fixa_id?: string | null }
 export interface Futura { id: string; bloco_numero: number; data_alvo: string; descricao: string }
@@ -119,6 +120,8 @@ export default function Painel({ onNavigate }: { onNavigate?: (p: string) => voi
         setClearing(false)
         await act(() => supabase.rpc('dia_limpar', { p_record: rec.id, p_modo: modo }))
       }} />}
+
+      {date === todayStr() && blocks.length > 0 && <CaixaIdeias uid={uid} blocos={blocks} onMudou={load} />}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 2xl:grid-cols-5">
         <Kpi icon="" label="Execução das tarefas" value={pct + '%'} pct={pct} color="#4f46b5" />

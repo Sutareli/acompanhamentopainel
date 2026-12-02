@@ -27,6 +27,8 @@ import CsatRocco from './pages/CsatRocco'
 import Cockpit from './pages/Cockpit'
 import { useRegistrarAcesso } from './lib/registrarAcesso'
 import { AvisoCapacidade } from './components/AvisoCapacidade'
+import PostIt from './components/PostIt'
+import { useContagemIdeias } from './lib/caixaIdeias'
 import { canAdmin, canSeeAdmin, canViewAll, PERFIL_LABEL } from './lib/rules'
 
 const ITEMS: [string, string, string][] = [
@@ -47,6 +49,7 @@ export default function App() {
   const [manual, setManual] = useState<Record<string, boolean>>({})   // submenus abertos/fechados à mão (senão abre o que contém a página atual)   // Diretor: pasta "Demais itens" do menu
   useRegistrarAcesso(!!profile)   // marca o dia como "acessou" (visão Acesso da equipe)
   useFeriados(!!profile)   // carrega os feriados do SLA e re-renderiza quando chegam
+  const ideias = useContagemIdeias(!!profile)   // Caixa de ideias (post-it): contador no menu To do diário
 
   if (!configured) {
     return (
@@ -89,7 +92,7 @@ export default function App() {
   const botaoMenu = ([k, , l]: [string, string, string], recuo: boolean) => (
     <button key={k} onClick={() => setPage(k)} aria-current={view === k ? 'page' : undefined}
       className={'mt-0.5 flex w-full items-center rounded-md border-l-[3px] py-2 pr-3 text-left text-sm ' + (recuo ? 'pl-5 ' : 'pl-3 ') + (view === k ? 'border-turq bg-slate-100 font-semibold text-ink' : 'border-transparent text-slate-600 hover:bg-slate-50 hover:text-ink')}>
-      {l}
+      {l}{k === 'painel' && ideias > 0 && <span className="ml-auto rounded-full bg-amber-200 px-1.5 text-[11px] font-semibold text-amber-900" title="Ideias esperando na Caixa de ideias">📝 {ideias}</span>}
     </button>
   )
   const submenus = ([
@@ -179,6 +182,8 @@ export default function App() {
         {view === 'csat' && viewer && <CsatRocco onNavigate={setPage} />}
         {view === 'semanal' && canSeeAdmin(profile.perfil) && <Semanal somenteLeitura={!canAdmin(profile.perfil)} />}
       </main>
+
+      <PostIt uid={profile.id} pendentes={ideias} onAbrirCaixa={() => setPage('painel')} />
 
       <nav className="app-menu fixed inset-x-0 bottom-0 z-40 flex overflow-x-auto border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] md:hidden">
         {items.map(([k, , l]) => (
