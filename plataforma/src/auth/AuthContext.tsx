@@ -1,6 +1,7 @@
 import { createContext, ReactNode, useContext, useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { supabase } from '../lib/supabase'
+import { definirSomenteLeitura, supabase } from '../lib/supabase'
+import { canAdmin } from '../lib/rules'
 import type { Prof } from '../lib/useMicros'
 import { lerLinkAuth, MSG_EXPIRADO } from '../lib/authLink'
 
@@ -10,7 +11,10 @@ const startsWithLink = link0.precisaSenha || (typeof window !== 'undefined' && /
 
 interface Ctx {
   session: Session | null
-  profile: Prof | null
+  profile: Prof | null                    // perfil em uso na tela (o da pessoa escolhida no modo "Ver como")
+  realProfile: Prof | null                // quem está logado de verdade
+  verComo: Prof | null
+  setVerComo: (p: Prof | null) => void
   loading: boolean
   authError: string
   needsPassword: boolean
@@ -29,6 +33,13 @@ export const useAuth = () => useContext(C)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [profile, setProfile] = useState<Prof | null>(null)
+  const [verComo, setVerComoSt] = useState<Prof | null>(() => { try { return JSON.parse(sessionStorage.getItem('ver-como') || 'null') } catch { return null } })
+  const permitido = !!profile && canAdmin(profile.perfil) && !!verComo && verComo.id !== profile.id
+  definirSomenteLeitura(permitido)   // antes de qualquer tela consultar o banco
+  function setVerComo(p: Prof | null) {
+    try { if (p) sessionStorage.setItem('ver-como', JSON.stringify(p)); else sessionStorage.removeItem('ver-como') } catch { /* sem storage */ }
+    setVerComoSt(p)
+  }
   const [loading, setLoading] = useState(true)
   const [authError, setAuthError] = useState('')
   const [needsPassword, setNeedsPassword] = useState(startsWithLink)
@@ -64,7 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value: Ctx = {
-    session, profile, loading, authError, needsPassword, linkError, pendingLink,
+    session, profile: permitido ? verComo : profile, realProfile: profile, verComo: permitido ? verComo : null, setVerComo, loading, authError, needsPassword, linkError, pendingLink,
     async confirmLink() {
       if (!pendingLink) return null
       const { error } = await supabase.auth.verifyOtp({ token_hash: pendingLink.token_hash, type: pendingLink.type === 'invite' ? 'invite' : 'recovery' })
@@ -75,7 +86,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
       return error ? (error.message === 'Invalid login credentials' ? 'E-mail ou senha incorretos.' : error.message) : null
     },
-    async signOut() { await supabase.auth.signOut(); setProfile(null) },
+    async signOut() { setVerComo(null); definirSomenteLeitura(false); await supabase.auth.signOut(); setProfile(null) },
     async resetPassword(email) {
       const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin })
       return error ? error.message : null
