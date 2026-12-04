@@ -112,12 +112,149 @@ export default function UmAUm() {
   const ideias = c.ideias || [], combinados = c.combinados || []
   const nome = pessoas.find((p) => p.id === analista)?.nome || ''
 
+  const corpo = reg && (
+    <>
+    <div role="tablist" className="grid gap-2 sm:grid-cols-3">
+      {BLOCOS.map((b) => (
+        <button key={b.k} role="tab" aria-selected={bloco === b.k} onClick={() => setBloco(b.k)}
+          className={'rounded-xl border p-3 text-left transition ' + (bloco === b.k ? 'border-[#6554A4] bg-[#6554A4] text-white' : 'border-[#E4E8F0] bg-white text-[#263653] hover:bg-[#F7F8FB]')}>
+          <span className="text-sm font-bold">{b.k}. {b.nome}</span><span className={'ml-2 text-xs ' + (bloco === b.k ? 'text-white/80' : 'text-slate-400')}>{b.min} min</span>
+          <span className={'block text-xs ' + (bloco === b.k ? 'text-white/80' : 'text-slate-500')}>{b.sub}</span>
+        </button>
+      ))}
+    </div>
+
+    {bloco === 1 && (
+      <div className="space-y-3">
+        <Card>
+          <h2 className="text-sm font-bold text-[#263653]">Abertura (5 min)</h2>
+          <p className="mt-1 text-sm text-slate-600">Antes de abrir qualquer número: como foi o período, o que deu orgulho e o que pesou. Formato combinado: os dados são seus; vamos usar para aprender, não para julgar.</p>
+          <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={!!c.abertura} onChange={(e) => mudar({}, { abertura: e.target.checked })} /> Abertura feita e formato combinado</label>
+        </Card>
+        <Card>
+          <h2 className="text-sm font-bold text-[#263653]">Os números fazem sentido? (10 min)</h2>
+          <p className="mt-1 text-sm text-slate-500">Leia em voz alta e diga se reflete a sua realidade. Marque o que confere e o que precisa de ajuste.</p>
+          {!d ? <p className="mt-3 text-sm text-slate-500">Carregando os números…</p> : (
+            <div className="mt-3 divide-y divide-[#E4E8F0]">
+              <Linha titulo="Prazo das atividades" num={`${fp(d.prazo)} no prazo · ${d.r.ativ_perdidas} perdidas · ${d.r.ativ_atrasadas_total} atrasadas no total`} perg="O que está atrasado de verdade e o que é só cadastro desatualizado?" v={val('prazo')} on={(x) => setVal('prazo', x)} />
+              <Linha titulo="Carteira de clientes" num={d.r.clientes.length ? d.r.clientes.join(', ') : 'Nenhum cliente atribuído'} perg="A lista está correta? Falta cliente ou sobra algum? Isso valida o C-SAT que sai dela." v={val('carteira')} on={(x) => setVal('carteira', x)} />
+              <Linha titulo="Jornada" num={`${d.r.dias_com_jornada} de ${d.r.dias_uteis} dias úteis com jornada · fixas feitas ${fp(d.fixas)} (${d.r.fixas_feitas}/${d.r.fixas})`} perg="Os blocos e as tarefas fixas refletem o dia real? Quais fixas não fazem mais sentido ou estão faltando?" v={val('jornada')} on={(x) => setVal('jornada', x)} />
+            </div>
+          )}
+        </Card>
+        <Notas label="Anotações da conversa — bloco 1" valor={c.n1} on={(t) => mudar({}, { n1: t })} />
+      </div>
+    )}
+
+    {bloco === 2 && (
+      <div className="space-y-3">
+        {d && (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Num t="C-SAT positivo da carteira" v={fp(d.csat)} s={`${d.n} avaliações`} />
+            <Num t="Chamados da carteira" v={String(d.r.chamados_carteira_abertos)} s={`abertos · ${d.r.chamados_carteira_periodo} no período · ${d.r.chamados_carteira_fora} fora do prazo`} />
+            <Num t="Melhorias" v={String(d.r.melhorias_abertas)} s={`abertas · ${d.r.melhorias_atrasadas} atrasadas`} />
+            <Num t="Atividades" v={fp(d.prazo)} s="no prazo no período" />
+          </div>
+        )}
+        <Card>
+          <h2 className="text-sm font-bold text-[#263653]">C-SAT da carteira</h2>
+          <p className="mt-1 text-sm text-slate-500">Clientes com menor % positivo (mín. 3 avaliações). O que você acha que explica? Vamos ler juntos os comentários no C-SAT Rocco → Comentários.</p>
+          {d?.piores.length ? <ul className="mt-2 text-sm">{d.piores.map((p) => <li key={p.cliente} className="flex justify-between border-b border-[#E4E8F0] py-1.5"><span>{p.cliente}</span><b className="tabular-nums">{p.p}% <span className="font-normal text-slate-400">({p.n})</span></b></li>)}</ul> : <p className="mt-2 text-sm text-slate-400">Sem clientes com avaliações suficientes no período.</p>}
+          {!!d?.semResp.length && <p className="mt-2 text-xs text-slate-500">Sem nenhuma resposta no período: {d.semResp.join(', ')}.</p>}
+        </Card>
+        <Card>
+          <h2 className="text-sm font-bold text-[#263653]">Perguntas guia</h2>
+          <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm text-slate-700">
+            <li><b>Chamados:</b> algum está travado e eu posso ajudar a destravar?</li>
+            <li><b>Melhorias:</b> o que está bloqueando as atrasadas?</li>
+            <li><b>Rotina de uso:</b> em que horários você rende mais? O que atrapalha seu dia? <span className="text-slate-400">(Meu cockpit → Linha do tempo mostra o seu ritmo)</span></li>
+          </ul>
+        </Card>
+        <Notas label="Anotações da conversa — bloco 2" valor={c.n2} on={(t) => mudar({}, { n2: t })} />
+      </div>
+    )}
+
+    {bloco === 3 && (
+      <div className="space-y-3">
+        <Card>
+          <h2 className="text-sm font-bold text-[#263653]">Brainstorm: novas coisas para a Rocco (15 min)</h2>
+          <p className="mt-1 text-sm text-slate-500">Parta dos problemas que apareceram no bloco 2.</p>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-700">
+            <li>Qual comentário de cliente se repete e ninguém resolve?</li>
+            <li>O que você faz à mão toda semana que a ferramenta poderia fazer?</li>
+            <li>Que informação você gostaria de ver no seu cockpit e hoje não vê?</li>
+            <li>Se pudesse mudar uma coisa na Rocco amanhã, o quê?</li>
+          </ul>
+          <Lista vazio="Nenhuma ideia registrada ainda." itens={ideias.map((i) => (
+            <li key={i.id} className="flex flex-wrap items-center gap-2 border-b border-[#E4E8F0] py-2 text-sm">
+              <input className={inp + ' min-w-[200px] flex-1'} value={i.texto} onChange={(e) => mudar({}, { ideias: ideias.map((x) => (x.id === i.id ? { ...x, texto: e.target.value } : x)) })} aria-label="Ideia" />
+              <Nivel rot="Impacto" v={i.impacto} on={(v) => mudar({}, { ideias: ideias.map((x) => (x.id === i.id ? { ...x, impacto: v } : x)) })} />
+              <Nivel rot="Esforço" v={i.esforco} on={(v) => mudar({}, { ideias: ideias.map((x) => (x.id === i.id ? { ...x, esforco: v } : x)) })} />
+              <button className="text-xs text-slate-400 hover:text-red-600" onClick={() => mudar({}, { ideias: ideias.filter((x) => x.id !== i.id) })} aria-label="Remover ideia">remover</button>
+            </li>))} />
+          <button className={btnG + ' ' + btnSm + ' mt-2'} onClick={() => mudar({}, { ideias: [...ideias, { id: uid(), texto: '', impacto: 2, esforco: 2 }] })}>+ Ideia</button>
+          <p className="mt-2 text-xs text-slate-400">Prioridade: alto impacto e baixo esforço primeiro.</p>
+        </Card>
+        <Card>
+          <h2 className="text-sm font-bold text-[#263653]">Combinados do próximo ciclo (5 min)</h2>
+          <p className="mt-1 text-sm text-slate-500">Uma melhoria da Rocco que você “adota” e um ajuste na sua jornada.</p>
+          <Lista vazio="Nenhum combinado ainda." itens={combinados.map((m) => (
+            <li key={m.id} className="flex flex-wrap items-center gap-2 border-b border-[#E4E8F0] py-2 text-sm">
+              <input type="checkbox" checked={m.feito} onChange={(e) => mudar({}, { combinados: combinados.map((x) => (x.id === m.id ? { ...x, feito: e.target.checked } : x)) })} aria-label="Feito" />
+              <input className={inp + ' min-w-[200px] flex-1'} value={m.texto} onChange={(e) => mudar({}, { combinados: combinados.map((x) => (x.id === m.id ? { ...x, texto: e.target.value } : x)) })} aria-label="Combinado" />
+              <select className={inp + ' !w-auto'} value={m.tipo} onChange={(e) => mudar({}, { combinados: combinados.map((x) => (x.id === m.id ? { ...x, tipo: e.target.value as Combinado['tipo'] } : x)) })} aria-label="Tipo"><option value="melhoria">Melhoria da Rocco</option><option value="jornada">Ajuste na jornada</option><option value="outro">Outro</option></select>
+              <input type="date" className={inp + ' !w-auto'} value={m.prazo} onChange={(e) => mudar({}, { combinados: combinados.map((x) => (x.id === m.id ? { ...x, prazo: e.target.value } : x)) })} aria-label="Prazo" />
+              <button className="text-xs text-slate-400 hover:text-red-600" onClick={() => mudar({}, { combinados: combinados.filter((x) => x.id !== m.id) })} aria-label="Remover combinado">remover</button>
+            </li>))} />
+          <button className={btnG + ' ' + btnSm + ' mt-2'} onClick={() => mudar({}, { combinados: [...combinados, { id: uid(), texto: '', tipo: combinados.some((x) => x.tipo === 'melhoria') ? 'jornada' : 'melhoria', prazo: '', feito: false }] })}>+ Combinado</button>
+        </Card>
+        <Card>
+          <h2 className="text-sm font-bold text-[#263653]">Fechamento (3 min)</h2>
+          <p className="mt-1 text-sm text-slate-500">Releitura dos combinados e data do próximo 1:1.</p>
+          <div className="mt-2 grid gap-3 sm:grid-cols-[200px_1fr]">
+            <Field label="Próximo 1:1"><input type="date" className={inp} value={reg.proxima_data || ''} onChange={(e) => mudar({ proxima_data: e.target.value || null })} /></Field>
+            <Field label="O que você precisa de mim?"><input className={inp} value={c.precisa || ''} onChange={(e) => mudar({}, { precisa: e.target.value })} /></Field>
+          </div>
+        </Card>
+        <Notas label="Anotações da conversa — bloco 3" valor={c.n3} on={(t) => mudar({}, { n3: t })} />
+      </div>
+    )}
+
+    <div className="flex justify-between">
+      <button className={btnG + ' ' + btnSm} disabled={bloco === 1} onClick={() => setBloco(bloco - 1)}>← Bloco anterior</button>
+      <button className={btnG + ' ' + btnSm} disabled={bloco === 3} onClick={() => setBloco(bloco + 1)}>Próximo bloco →</button>
+    </div>
+    </>
+  )
+
+  /* modo compartilhar tela: só a conversa deste analista, sem seletor, sem outras conversas e sem controles de gestão */
+  const [tela, setTela] = useState(false)
+  useEffect(() => {
+    if (!tela) return
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setTela(false) }
+    window.addEventListener('keydown', esc); return () => window.removeEventListener('keydown', esc)
+  }, [tela])
+  if (tela && reg) {
+    return (
+      <div className="fixed inset-0 z-50 overflow-auto bg-white p-5 sm:p-8">
+        <div className="mx-auto max-w-5xl space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <h1 className="text-xl font-bold text-[#263653]">1:1 · {nome} · {br(reg.data)}</h1>
+            <span className="flex items-center gap-3"><span className="text-xs text-slate-400" aria-live="polite">{salvo === 'salvando' ? 'Salvando…' : salvo === 'salvo' ? 'Salvo' : ''}</span><button className={btnG + ' ' + btnSm} onClick={() => setTela(false)}>Sair (Esc)</button></span>
+          </div>
+          {erro && <Msg kind="erro">{erro}</Msg>}
+          {corpo}
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-[#263653]">1:1 com analistas</h1>
-          <p className="text-sm text-slate-500">Três blocos: validar os números, acompanhar o que eles contam e criar juntos. Anotações visíveis só para gestores.</p>
+          <p className="text-sm text-slate-500">Três blocos: validar os números, acompanhar o que eles contam e criar juntos. Tudo o que está nesta tela foi escrito para ser visto pelo analista. Para compartilhar a tela, use “Compartilhar tela”: ela mostra só esta conversa, sem a lista de analistas.</p>
         </div>
         <div className="flex flex-wrap items-end gap-2">
           <Field label="Analista"><select className={inp} value={analista} onChange={(e) => setAnalista(e.target.value)}>{pessoas.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></Field>
@@ -136,122 +273,14 @@ export default function UmAUm() {
               <Field label="até"><input type="date" className={inp} value={fim} min={ini} max={hoje} onChange={(e) => mudar({ periodo_fim: e.target.value })} /></Field>
               <span className="pb-2 text-xs text-slate-400" aria-live="polite">{salvo === 'salvando' ? 'Salvando…' : salvo === 'salvo' ? 'Salvo' : ''}</span>
               <div className="ml-auto flex gap-2">
+                <button className={btnP + ' ' + btnSm} onClick={() => setTela(true)}>▶ Compartilhar tela</button>
                 <button className={btnG + ' ' + btnSm} onClick={() => mudar({ status: reg.status === 'concluido' ? 'rascunho' : 'concluido' })}>{reg.status === 'concluido' ? 'Reabrir' : 'Marcar como concluído'}</button>
                 <button className={btnG + ' ' + btnSm} onClick={remover}>Excluir</button>
               </div>
             </div>
           </Card>
 
-          <div role="tablist" className="grid gap-2 sm:grid-cols-3">
-            {BLOCOS.map((b) => (
-              <button key={b.k} role="tab" aria-selected={bloco === b.k} onClick={() => setBloco(b.k)}
-                className={'rounded-xl border p-3 text-left transition ' + (bloco === b.k ? 'border-[#6554A4] bg-[#6554A4] text-white' : 'border-[#E4E8F0] bg-white text-[#263653] hover:bg-[#F7F8FB]')}>
-                <span className="text-sm font-bold">{b.k}. {b.nome}</span><span className={'ml-2 text-xs ' + (bloco === b.k ? 'text-white/80' : 'text-slate-400')}>{b.min} min</span>
-                <span className={'block text-xs ' + (bloco === b.k ? 'text-white/80' : 'text-slate-500')}>{b.sub}</span>
-              </button>
-            ))}
-          </div>
-
-          {bloco === 1 && (
-            <div className="space-y-3">
-              <Card>
-                <h2 className="text-sm font-bold text-[#263653]">Abertura (5 min)</h2>
-                <p className="mt-1 text-sm text-slate-600">Antes de abrir qualquer número: como foi o período, o que deu orgulho e o que pesou. Combine o formato: “os dados são de vocês; vamos usar para aprender, não para julgar”.</p>
-                <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={!!c.abertura} onChange={(e) => mudar({}, { abertura: e.target.checked })} /> Fiz a abertura e combinei o formato</label>
-              </Card>
-              <Card>
-                <h2 className="text-sm font-bold text-[#263653]">Os números fazem sentido? (10 min)</h2>
-                <p className="mt-1 text-sm text-slate-500">{nome} lê em voz alta e diz se reflete a realidade. Marque o que confere e o que precisa de ajuste.</p>
-                {!d ? <p className="mt-3 text-sm text-slate-500">Carregando os números…</p> : (
-                  <div className="mt-3 divide-y divide-[#E4E8F0]">
-                    <Linha titulo="Prazo das atividades" num={`${fp(d.prazo)} no prazo · ${d.r.ativ_perdidas} perdidas · ${d.r.ativ_atrasadas_total} atrasadas no total`} perg="O que está atrasado de verdade e o que é só cadastro desatualizado?" v={val('prazo')} on={(x) => setVal('prazo', x)} />
-                    <Linha titulo="Carteira de clientes" num={d.r.clientes.length ? d.r.clientes.join(', ') : 'Nenhum cliente atribuído'} perg="A lista está correta? Falta cliente ou sobra algum? Isso valida o C-SAT que sai dela." v={val('carteira')} on={(x) => setVal('carteira', x)} />
-                    <Linha titulo="Jornada" num={`${d.r.dias_com_jornada} de ${d.r.dias_uteis} dias úteis com jornada · fixas feitas ${fp(d.fixas)} (${d.r.fixas_feitas}/${d.r.fixas})`} perg="Os blocos e as tarefas fixas refletem o dia real? Quais fixas não fazem mais sentido ou estão faltando?" v={val('jornada')} on={(x) => setVal('jornada', x)} />
-                  </div>
-                )}
-              </Card>
-              <Notas label="Anotações do bloco 1" valor={c.n1} on={(t) => mudar({}, { n1: t })} />
-            </div>
-          )}
-
-          {bloco === 2 && (
-            <div className="space-y-3">
-              {d && (
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  <Num t="C-SAT positivo da carteira" v={fp(d.csat)} s={`${d.n} avaliações`} />
-                  <Num t="Chamados da carteira" v={String(d.r.chamados_carteira_abertos)} s={`abertos · ${d.r.chamados_carteira_periodo} no período · ${d.r.chamados_carteira_fora} fora do prazo`} />
-                  <Num t="Melhorias" v={String(d.r.melhorias_abertas)} s={`abertas · ${d.r.melhorias_atrasadas} atrasadas`} />
-                  <Num t="Atividades" v={fp(d.prazo)} s="no prazo no período" />
-                </div>
-              )}
-              <Card>
-                <h2 className="text-sm font-bold text-[#263653]">C-SAT da carteira</h2>
-                <p className="mt-1 text-sm text-slate-500">Clientes com menor % positivo (mín. 3 avaliações). Pergunte o que ele acha que explica e leia juntos os comentários no C-SAT Rocco → Comentários.</p>
-                {d?.piores.length ? <ul className="mt-2 text-sm">{d.piores.map((p) => <li key={p.cliente} className="flex justify-between border-b border-[#E4E8F0] py-1.5"><span>{p.cliente}</span><b className="tabular-nums">{p.p}% <span className="font-normal text-slate-400">({p.n})</span></b></li>)}</ul> : <p className="mt-2 text-sm text-slate-400">Sem clientes com avaliações suficientes no período.</p>}
-                {!!d?.semResp.length && <p className="mt-2 text-xs text-slate-500">Sem nenhuma resposta no período: {d.semResp.join(', ')}.</p>}
-              </Card>
-              <Card>
-                <h2 className="text-sm font-bold text-[#263653]">Perguntas guia</h2>
-                <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm text-slate-700">
-                  <li><b>Chamados:</b> há algum travado em que eu possa ajudar a destravar?</li>
-                  <li><b>Melhorias:</b> o que está bloqueando as atrasadas?</li>
-                  <li><b>Rotina de uso:</b> em que horários você rende mais? O que atrapalha seu dia? <span className="text-slate-400">(use Linha do tempo e Comportamento de uso do cockpit só para ele perceber o próprio ritmo, não como vigilância)</span></li>
-                </ul>
-              </Card>
-              <Notas label="Anotações do bloco 2" valor={c.n2} on={(t) => mudar({}, { n2: t })} />
-            </div>
-          )}
-
-          {bloco === 3 && (
-            <div className="space-y-3">
-              <Card>
-                <h2 className="text-sm font-bold text-[#263653]">Brainstorm: novas coisas para a Rocco (15 min)</h2>
-                <p className="mt-1 text-sm text-slate-500">Parta dos problemas que apareceram no bloco 2.</p>
-                <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-700">
-                  <li>Qual comentário de cliente se repete e ninguém resolve?</li>
-                  <li>O que você faz à mão toda semana que a ferramenta poderia fazer?</li>
-                  <li>Que informação você gostaria de ver no seu cockpit e hoje não vê?</li>
-                  <li>Se pudesse mudar uma coisa na Rocco amanhã, o quê?</li>
-                </ul>
-                <Lista vazio="Nenhuma ideia registrada ainda." itens={ideias.map((i) => (
-                  <li key={i.id} className="flex flex-wrap items-center gap-2 border-b border-[#E4E8F0] py-2 text-sm">
-                    <input className={inp + ' min-w-[200px] flex-1'} value={i.texto} onChange={(e) => mudar({}, { ideias: ideias.map((x) => (x.id === i.id ? { ...x, texto: e.target.value } : x)) })} aria-label="Ideia" />
-                    <Nivel rot="Impacto" v={i.impacto} on={(v) => mudar({}, { ideias: ideias.map((x) => (x.id === i.id ? { ...x, impacto: v } : x)) })} />
-                    <Nivel rot="Esforço" v={i.esforco} on={(v) => mudar({}, { ideias: ideias.map((x) => (x.id === i.id ? { ...x, esforco: v } : x)) })} />
-                    <button className="text-xs text-slate-400 hover:text-red-600" onClick={() => mudar({}, { ideias: ideias.filter((x) => x.id !== i.id) })} aria-label="Remover ideia">remover</button>
-                  </li>))} />
-                <button className={btnG + ' ' + btnSm + ' mt-2'} onClick={() => mudar({}, { ideias: [...ideias, { id: uid(), texto: '', impacto: 2, esforco: 2 }] })}>+ Ideia</button>
-                <p className="mt-2 text-xs text-slate-400">Priorize junto: alto impacto e baixo esforço primeiro.</p>
-              </Card>
-              <Card>
-                <h2 className="text-sm font-bold text-[#263653]">Combinados do próximo ciclo (5 min)</h2>
-                <p className="mt-1 text-sm text-slate-500">Uma melhoria da Rocco que ele “adota” e um ajuste na própria jornada.</p>
-                <Lista vazio="Nenhum combinado ainda." itens={combinados.map((m) => (
-                  <li key={m.id} className="flex flex-wrap items-center gap-2 border-b border-[#E4E8F0] py-2 text-sm">
-                    <input type="checkbox" checked={m.feito} onChange={(e) => mudar({}, { combinados: combinados.map((x) => (x.id === m.id ? { ...x, feito: e.target.checked } : x)) })} aria-label="Feito" />
-                    <input className={inp + ' min-w-[200px] flex-1'} value={m.texto} onChange={(e) => mudar({}, { combinados: combinados.map((x) => (x.id === m.id ? { ...x, texto: e.target.value } : x)) })} aria-label="Combinado" />
-                    <select className={inp + ' !w-auto'} value={m.tipo} onChange={(e) => mudar({}, { combinados: combinados.map((x) => (x.id === m.id ? { ...x, tipo: e.target.value as Combinado['tipo'] } : x)) })} aria-label="Tipo"><option value="melhoria">Melhoria da Rocco</option><option value="jornada">Ajuste na jornada</option><option value="outro">Outro</option></select>
-                    <input type="date" className={inp + ' !w-auto'} value={m.prazo} onChange={(e) => mudar({}, { combinados: combinados.map((x) => (x.id === m.id ? { ...x, prazo: e.target.value } : x)) })} aria-label="Prazo" />
-                    <button className="text-xs text-slate-400 hover:text-red-600" onClick={() => mudar({}, { combinados: combinados.filter((x) => x.id !== m.id) })} aria-label="Remover combinado">remover</button>
-                  </li>))} />
-                <button className={btnG + ' ' + btnSm + ' mt-2'} onClick={() => mudar({}, { combinados: [...combinados, { id: uid(), texto: '', tipo: combinados.some((x) => x.tipo === 'melhoria') ? 'jornada' : 'melhoria', prazo: '', feito: false }] })}>+ Combinado</button>
-              </Card>
-              <Card>
-                <h2 className="text-sm font-bold text-[#263653]">Fechamento (3 min)</h2>
-                <p className="mt-1 text-sm text-slate-500">Releia os combinados, marque o próximo 1:1 e pergunte: “o que você precisa de mim?”</p>
-                <div className="mt-2 grid gap-3 sm:grid-cols-[200px_1fr]">
-                  <Field label="Próximo 1:1"><input type="date" className={inp} value={reg.proxima_data || ''} onChange={(e) => mudar({ proxima_data: e.target.value || null })} /></Field>
-                  <Field label="O que ele precisa de mim"><input className={inp} value={c.precisa || ''} onChange={(e) => mudar({}, { precisa: e.target.value })} /></Field>
-                </div>
-              </Card>
-              <Notas label="Anotações do bloco 3" valor={c.n3} on={(t) => mudar({}, { n3: t })} />
-            </div>
-          )}
-
-          <div className="flex justify-between">
-            <button className={btnG + ' ' + btnSm} disabled={bloco === 1} onClick={() => setBloco(bloco - 1)}>← Bloco anterior</button>
-            <button className={btnG + ' ' + btnSm} disabled={bloco === 3} onClick={() => setBloco(bloco + 1)}>Próximo bloco →</button>
-          </div>
+          {corpo}
         </>
       )}
     </div>
