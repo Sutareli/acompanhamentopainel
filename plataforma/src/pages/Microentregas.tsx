@@ -9,15 +9,18 @@ import {
   canAdmin, CRIT_COLOR, CRIT_LABEL, Crit, distribuicao, download, fmtDate, fmtDateTime, Micro, STATUS_COLOR, TIPO_COLOR, TIPO_LABEL, TipoProjeto, STATUS_LABEL, StatusGeral, statusGeral, toCSV, todayStr, validateMicro,
 } from '../lib/rules'
 import { btnG, btnP, btnS, btnSm, Card, Chip, Empty, Field, inp, Kpi, Modal, Msg, StackBar } from '../components/ui'
+import { etapaInfo } from '../lib/funilProjetos'
+import FunilProjeto from '../components/FunilProjeto'
 
-const EMPTY = { criticidade: 'media' as Crit, responsavel_id: '', demanda: '', resumo: '', data_target: '', quantidade: 1, a_iniciar: 1, em_andamento: 0, concluido: 0, cancelado: 0, observacoes: '', tipo_projeto: 'micro' as TipoProjeto, com_quem_id: '' }
-type Form = typeof EMPTY
+export const EMPTY = { criticidade: 'media' as Crit, responsavel_id: '', demanda: '', resumo: '', data_target: '', quantidade: 1, a_iniciar: 1, em_andamento: 0, concluido: 0, cancelado: 0, observacoes: '', tipo_projeto: 'micro' as TipoProjeto, com_quem_id: '' }
+export type Form = typeof EMPTY
 const FIELDS: [keyof Form, string][] = [['a_iniciar', 'A iniciar'], ['em_andamento', 'Em andamento'], ['concluido', 'Concluído'], ['cancelado', 'Cancelado']]
 
-export default function Microentregas({ presetResp, presetTipo }: { presetResp?: string; presetTipo?: TipoProjeto }) {
+/** somenteAtividades: tela "Atividades" do menu (os Projetos têm tela própria, com funil, em Chamados e melhorias). */
+export default function Microentregas({ presetResp, presetTipo, somenteAtividades }: { presetResp?: string; presetTipo?: TipoProjeto; somenteAtividades?: boolean }) {
   const { profile } = useAuth()
   const { rows, profiles, loading, error, reload } = useMicros()
-  const [fl, setFl] = useState({ tipo: (presetTipo || '') as '' | TipoProjeto, resp: presetResp || '', crit: '', status: '', mes: '', de: '', ate: '', atrasadas: false, q: '' })
+  const [fl, setFl] = useState({ tipo: (somenteAtividades ? 'micro' : presetTipo || '') as '' | TipoProjeto, resp: presetResp || '', crit: '', status: '', mes: '', de: '', ate: '', atrasadas: false, q: '' })
   const [form, setForm] = useState<{ id?: string; v: Form } | null>(null)
   const [detail, setDetail] = useState<Micro | null>(null)
   const [msg, setMsg] = useState('')
@@ -46,26 +49,26 @@ export default function Microentregas({ presetResp, presetTipo }: { presetResp?:
   useEffect(() => { if (detail) setDetail(upd(detail.id)) }, [rows]) // eslint-disable-line
 
   function exportCSV() {
-    download(`projetos-${todayStr()}.csv`, toCSV([
+    download(`${somenteAtividades ? 'atividades' : 'projetos'}-${todayStr()}.csv`, toCSV([
       ['Tipo', 'Criticidade', 'Responsável', 'Com quem está', 'Demanda', 'Resumo', 'Data Target', 'Mês de referência', 'Quantidade', 'A iniciar', 'Em andamento', 'Concluído', 'Cancelado', 'Status', 'Atrasada', 'Observações', 'Criado em', 'Atualizado em'],
       ...list.map((r) => [TIPO_LABEL[r.tipo_projeto], CRIT_LABEL[r.criticidade], r.responsavel_nome, r.com_quem_nome, r.demanda, r.resumo, fmtDate(r.data_target), r.mes_referencia.slice(0, 7), r.quantidade, r.a_iniciar, r.em_andamento, r.concluido, r.cancelado, STATUS_LABEL[r.status_geral], r.atrasada ? 'Sim' : 'Não', r.observacoes, fmtDateTime(r.criado_em), fmtDateTime(r.atualizado_em)]),
     ]))
   }
 
-  if (loading) return <p className="py-10 text-center text-slate-500">Carregando projetos e atividades…</p>
+  if (loading) return <p className="py-10 text-center text-slate-500">Carregando {somenteAtividades ? 'atividades' : 'projetos e atividades'}…</p>
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold text-ink">Projetos e atividades</h1>
+        <h1 className="text-xl font-semibold text-ink">{somenteAtividades ? 'Atividades' : 'Projetos e atividades'}</h1>
         <div className="flex gap-2">
           <button className={btnG} onClick={exportCSV} disabled={!list.length}>Exportar CSV ({list.length})</button>
-          <button className={btnS} onClick={() => setForm({ v: { ...EMPTY, tipo_projeto: fl.tipo || 'micro', responsavel_id: profile!.id } })}>+ Novo (projeto ou atividade)</button>
+          <button className={btnS} onClick={() => setForm({ v: { ...EMPTY, tipo_projeto: fl.tipo || 'micro', responsavel_id: profile!.id } })}>{somenteAtividades ? '+ Nova atividade' : '+ Novo (projeto ou atividade)'}</button>
         </div>
       </div>
       {errDel && <Msg kind="erro">{errDel}</Msg>}
       {error && <Msg kind="erro">{error} <button className="underline" onClick={reload}>Tentar novamente</button></Msg>}
       {msg && <Msg kind="ok">{msg}</Msg>}
-      <Seg value={fl.tipo} onChange={(t) => setFl({ ...fl, tipo: t })} contagem={{ '': rows.length, macro: rows.filter((r) => r.tipo_projeto === 'macro').length, micro: rows.filter((r) => r.tipo_projeto === 'micro').length }} />
+      {!somenteAtividades && <Seg value={fl.tipo} onChange={(t) => setFl({ ...fl, tipo: t })} contagem={{ '': rows.length, macro: rows.filter((r) => r.tipo_projeto === 'macro').length, micro: rows.filter((r) => r.tipo_projeto === 'micro').length }} />}
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4 2xl:grid-cols-7">
         <Kpi icon="" label="Total" value={base.length} />
@@ -125,13 +128,13 @@ export default function Microentregas({ presetResp, presetTipo }: { presetResp?:
         )}
       </Card>
 
-      {form && <FormModal init={form} ativos={ativos} uid={profile!.id} onClose={() => setForm(null)} onSaved={(t) => { setForm(null); setMsg(t); reload() }} />}
+      {form && <FormModal init={form} ativos={ativos} uid={profile!.id} tipoFixo={somenteAtividades ? 'micro' : undefined} onClose={() => setForm(null)} onSaved={(t) => { setForm(null); setMsg(t); reload() }} />}
       {detail && <Detail m={detail} ativos={ativos} onClose={() => setDetail(null)} onChanged={() => reload()} />}
     </div>
   )
 }
 
-function FormModal({ init, ativos, uid, onClose, onSaved }: { init: { id?: string; v: Form }; ativos: { id: string; nome: string }[]; uid: string; onClose: () => void; onSaved: (t: string) => void }) {
+export function FormModal({ init, ativos, uid, tipoFixo, onClose, onSaved }: { init: { id?: string; v: Form }; ativos: { id: string; nome: string }[]; uid: string; tipoFixo?: TipoProjeto; onClose: () => void; onSaved: (t: string) => void }) {
   const [v, setV] = useState<Form>(init.v)
   const [touched, setTouched] = useState(!!init.id)
   const [err, setErr] = useState('')
@@ -152,17 +155,17 @@ function FormModal({ init, ativos, uid, onClose, onSaved }: { init: { id?: strin
   }
 
   return (
-    <Modal title={init.id ? 'Editar registro' : 'Novo registro'} onClose={onClose} wide>
+    <Modal title={init.id ? (tipoFixo === 'macro' ? 'Editar projeto' : tipoFixo === 'micro' ? 'Editar atividade' : 'Editar registro') : (tipoFixo === 'macro' ? 'Novo projeto' : tipoFixo === 'micro' ? 'Nova atividade' : 'Novo registro')} onClose={onClose} wide>
       {err && <Msg kind="erro">{err}</Msg>}
       <form onSubmit={save} className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <div className="col-span-2 text-sm md:col-span-4"><span className="mb-1 block font-medium text-slate-600">Tipo *</span>
+        {!tipoFixo && <div className="col-span-2 text-sm md:col-span-4"><span className="mb-1 block font-medium text-slate-600">Tipo *</span>
           <div className="inline-flex overflow-hidden rounded-lg border border-slate-300" role="radiogroup" aria-label="Tipo de projeto">
             {(['macro', 'micro'] as TipoProjeto[]).map((t) => (
               <button key={t} type="button" role="radio" aria-checked={v.tipo_projeto === t} onClick={() => setV({ ...v, tipo_projeto: t })}
                 className={'px-4 py-2 text-sm font-semibold ' + (v.tipo_projeto === t ? 'text-white' : 'bg-white text-slate-600 hover:bg-slate-50')} style={v.tipo_projeto === t ? { background: TIPO_COLOR[t] } : undefined}>{TIPO_LABEL[t]}</button>
             ))}
           </div>
-        </div>
+        </div>}
         <Field label="Demanda *" className="col-span-2 md:col-span-4"><input className={inp} value={v.demanda} onChange={(e) => setV({ ...v, demanda: e.target.value })} /></Field>
         <Field label="Resumo" className="col-span-2 md:col-span-4"><textarea className={inp + ' min-h-[70px]'} value={v.resumo} onChange={(e) => setV({ ...v, resumo: e.target.value })} /></Field>
         <Field label="Criticidade" className="col-span-1"><select className={inp} value={v.criticidade} onChange={(e) => setV({ ...v, criticidade: e.target.value as Crit })}>{Object.entries(CRIT_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
@@ -189,7 +192,7 @@ function FormModal({ init, ativos, uid, onClose, onSaved }: { init: { id?: strin
   )
 }
 
-function Detail({ m, ativos, onClose, onChanged }: { m: Micro; ativos: any[]; onClose: () => void; onChanged: () => void }) {
+export function Detail({ m, ativos, onClose, onChanged }: { m: Micro; ativos: any[]; onClose: () => void; onChanged: () => void }) {
   const [hist, setHist] = useState<any[]>([])
   const [mv, setMv] = useState({ de: 'a_iniciar', para: 'em_andamento', qtd: 1, obs: '' })
   const [err, setErr] = useState('')
@@ -197,8 +200,8 @@ function Detail({ m, ativos, onClose, onChanged }: { m: Micro; ativos: any[]; on
   const loadH = () => supabase.from('microdelivery_history').select('*, usuario:profiles(nome)').eq('microdelivery_id', m.id).order('data_hora', { ascending: false }).then(({ data, error }) => error ? setErr(error.message) : setHist(data || []))
   useEffect(() => { loadH() }, [m.id, m.atualizado_em]) // eslint-disable-line
   const nome = (id: string) => ativos.find((p) => p.id === id)?.nome || id
-  const LABEL: Record<string, string> = { criacao: 'Criação', status_geral: 'Status geral', criticidade: 'Criticidade', responsavel_id: 'Responsável', demanda: 'Demanda', resumo: 'Resumo', data_target: 'Data Target', quantidade: 'Quantidade', a_iniciar: 'A iniciar', em_andamento: 'Em andamento', concluido: 'Concluído', cancelado: 'Cancelado', observacoes: 'Observações', tipo_projeto: 'Tipo de projeto', com_quem_id: 'Com quem está' }
-  const show = (campo: string, x: string | null) => x === null ? '—' : campo === 'status_geral' ? STATUS_LABEL[x as StatusGeral] || x : campo === 'responsavel_id' || campo === 'com_quem_id' ? nome(x) : campo === 'tipo_projeto' ? TIPO_LABEL[x as TipoProjeto] || x : campo === 'data_target' ? fmtDate(x) : campo === 'criticidade' ? CRIT_LABEL[x as Crit] || x : x
+  const LABEL: Record<string, string> = { criacao: 'Criação', status_geral: 'Status geral', criticidade: 'Criticidade', responsavel_id: 'Responsável', demanda: 'Demanda', resumo: 'Resumo', data_target: 'Data Target', quantidade: 'Quantidade', a_iniciar: 'A iniciar', em_andamento: 'Em andamento', concluido: 'Concluído', cancelado: 'Cancelado', observacoes: 'Observações', tipo_projeto: 'Tipo de projeto', com_quem_id: 'Com quem está', fase: 'Etapa do funil' }
+  const show = (campo: string, x: string | null) => x === null ? '—' : campo === 'status_geral' ? STATUS_LABEL[x as StatusGeral] || x : campo === 'responsavel_id' || campo === 'com_quem_id' ? nome(x) : campo === 'fase' ? etapaInfo(x).label : campo === 'tipo_projeto' ? TIPO_LABEL[x as TipoProjeto] || x : campo === 'data_target' ? fmtDate(x) : campo === 'criticidade' ? CRIT_LABEL[x as Crit] || x : x
 
   async function move(e: FormEvent) {
     e.preventDefault(); setErr(''); setOk('')
@@ -221,6 +224,7 @@ function Detail({ m, ativos, onClose, onChanged }: { m: Micro; ativos: any[]; on
         <div><dt className="text-slate-500">Última atualização</dt><dd>{fmtDateTime(m.atualizado_em)}</dd></div>
         <div><dt className="text-slate-500">Quantidade</dt><dd>{m.quantidade} · {distribuicao(m)}</dd></div>
       </dl>
+      {m.tipo_projeto === 'macro' && m.fase && <div className="mb-4 rounded-md border border-slate-200 p-3"><div className="mb-2 text-xs font-semibold text-slate-500">Etapa do funil: <span style={{ color: etapaInfo(m.fase).cor }}>{etapaInfo(m.fase).label}</span></div><FunilProjeto fase={m.fase} datas={m.fases_datas} /></div>}
       {m.resumo && <p className="mb-2 text-sm"><b>Resumo:</b> {m.resumo}</p>}
       {m.observacoes && <p className="mb-3 text-sm"><b>Observações:</b> {m.observacoes}</p>}
       <StackBar parts={[{ v: m.concluido, c: STATUS_COLOR.concluido }, { v: m.em_andamento, c: STATUS_COLOR.em_andamento }, { v: m.cancelado, c: STATUS_COLOR.cancelado }, { v: m.a_iniciar, c: '#cbd5e1' }]} />

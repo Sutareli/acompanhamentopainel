@@ -139,7 +139,8 @@ function MicroCard({ onNavigate }: { onNavigate: (p: string) => void }) {
         </div>
         <div className="flex gap-2">
           <button className={btnG + ' ' + btnSm} onClick={() => download('modelo-projetos.csv', modeloMicroCsv())}>Baixar modelo CSV</button>
-          <button className={btnG + ' ' + btnSm} onClick={() => onNavigate('micro')}>Abrir Projetos →</button>
+          <button className={btnG + ' ' + btnSm} onClick={() => onNavigate('projetos')}>Abrir Projetos →</button>
+          <button className={btnG + ' ' + btnSm} onClick={() => onNavigate('micro')}>Abrir Atividades →</button>
         </div>
       </div>
       <p className="mt-2 text-xs text-slate-500">Colunas: DEMANDA, RESPONSÁVEL (e-mail ou nome exato de um usuário ativo), CRITICIDADE (alta/média/baixa/recorrente), DATA TARGET (dd/mm/aaaa; “Recorrente” usa o último dia do mês da coluna MÊS_REF), QUANTIDADE, A INICIAR, EM ANDAMENTO, CONCLUÍDO, CANCELADO, RESUMO, OBSERVAÇÕES, TIPO (macro ou micro; vazio = micro) e COM QUEM ESTÁ (só vale para macro; nas atividades é ignorada). Sem distribuição informada, tudo entra como “a iniciar”. Planilha de Projetos (sem as colunas CRITICIDADE e QUANTIDADE): entra como Projeto, criticidade média, 1 unidade no status da coluna STATUS; RESPONSÁVEL pode ser nome completo, primeiro nome ou iniciais (se for único). A soma dos status deve igualar a quantidade.</p>

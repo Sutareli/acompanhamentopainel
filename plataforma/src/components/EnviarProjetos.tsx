@@ -58,7 +58,7 @@ export default function EnviarProjetos({ blocos, data, uid, onClose, onDone, onN
           {err && <Msg kind="aviso">{err}</Msg>}
           <div className="flex justify-end gap-2">
             <button className={btnG} onClick={onClose}>Fechar</button>
-            {onNavigate && <button className={btnP} onClick={() => { onClose(); onNavigate('micro') }}>Ver em Projetos</button>}
+            {onNavigate && <button className={btnP} onClick={() => { onClose(); onNavigate('micro') }}>Ver em Atividades</button>}
           </div>
         </>) : (<>
           <h3 className="mb-1 text-lg font-bold text-navy">Enviar tarefas para Projetos</h3>

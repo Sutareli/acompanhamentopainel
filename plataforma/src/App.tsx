@@ -11,6 +11,7 @@ import Melhorias from './pages/Melhorias'
 import Atas from './pages/Atas'
 import Imprevistos from './pages/Imprevistos'
 import Microentregas from './pages/Microentregas'
+import Projetos from './pages/Projetos'
 import Historico from './pages/Historico'
 import Configuracoes from './pages/Configuracoes'
 import Equipe from './pages/Equipe'
@@ -35,15 +36,15 @@ import { useContagemIdeias } from './lib/caixaIdeias'
 import { canAdmin, canSeeAdmin, canViewAll, PERFIL_LABEL } from './lib/rules'
 
 const ITEMS: [string, string, string][] = [
-  ['painel', '', 'To do diário'], ['micro', '', 'Projetos e atividades'], ['historico', '', 'Histórico'],
+  ['painel', '', 'To do diário'], ['micro', '', 'Atividades'], ['historico', '', 'Histórico'],
   ['atas', '', 'Atas importantes'], ['lixeira', '', 'Lixeira'], ['config', '', 'Configurações'],
 ]
 /** Ordem do menu: itens pessoais → equipe → backlog → Importar bases (só Analista Sr). O botão Segurança fica sozinho no rodapé. Imprevistos abre por um botão no Painel. */
 const IMPORT_ITEM: [string, string, string][] = [['importar', '', 'Importar bases']]   // só Analista Sr
-const BACKLOG_ITEMS: [string, string, string][] = [['melhorias', '', 'Melhorias'], ['backlog', '', 'Correção/manutenção'], ['pareto', '', 'Análise de chamados']]
+const BACKLOG_ITEMS: [string, string, string][] = [['projetos', '', 'Projetos'], ['melhorias', '', 'Melhorias'], ['backlog', '', 'Correção/manutenção'], ['pareto', '', 'Análise de chamados']]
 
 /** Agrupa o menu: uma folga entre grupos (rotina pessoal · equipe · chamados e melhorias · administração). */
-const grupoMenu = (k: string) => (['atencao'].includes(k) ? 0 : ['equipe', 'cockpit', 'umaum', 'acessos', 'semanal', 'metas', 'csat'].includes(k) ? 2 : ['melhorias', 'backlog', 'pareto'].includes(k) ? 3 : k === 'importar' ? 4 : 1)
+const grupoMenu = (k: string) => (['atencao'].includes(k) ? 0 : ['equipe', 'cockpit', 'umaum', 'acessos', 'semanal', 'metas', 'csat'].includes(k) ? 2 : ['projetos', 'melhorias', 'backlog', 'pareto'].includes(k) ? 3 : k === 'importar' ? 4 : 1)
 
 export default function App() {
   const { session, profile, realProfile, verComo, loading, authError, needsPassword, pendingLink, signOut } = useAuth()
@@ -86,11 +87,11 @@ export default function App() {
   const viewer = canViewAll(profile.perfil)
   const gestor1a1 = profile.perfil === 'analista_sr' || profile.perfil === 'gerente'   // 1:1: só quem é is_manager() no banco
   const diretor = profile.perfil === 'diretor'   // visão gerencial: só 4 itens à vista; o resto fica em "Demais itens"
-  const page = pg ?? (diretor ? 'micro' : viewer ? 'atencao' : 'painel')
+  const page = pg ?? (diretor ? 'projetos' : viewer ? 'atencao' : 'painel')
   const todos: [string, string, string][] = viewer
     ? [['atencao', '', 'Atenção'], ...ITEMS, ['equipe', '', canSeeAdmin(profile.perfil) ? 'Gestão da equipe' : 'Visão consolidada'], ['cockpit', '', 'Cockpit'], ...(gestor1a1 ? [['umaum', '', '1:1 com analistas'] as [string, string, string]] : []), ...(canSeeAdmin(profile.perfil) ? [['acessos', '', 'Acesso da equipe'] as [string, string, string]] : []), ...(canSeeAdmin(profile.perfil) ? [['semanal', '', 'Status Rocco'] as [string, string, string]] : []), ...(canViewAll(profile.perfil) ? [['metas', '', 'Validação de metas'] as [string, string, string]] : []), ['csat', '', 'C-SAT Rocco'], ...BACKLOG_ITEMS, ...(canSeeAdmin(profile.perfil) ? IMPORT_ITEM : [])]
     : [...ITEMS.filter(([k]) => k !== 'config'), ...(profile.perfil === 'analista' ? [['cockpit', '', profile.lidera_guardioes ? 'Cockpit e guardiões' : 'Meu cockpit'] as [string, string, string], ['csat', '', 'C-SAT Rocco'] as [string, string, string]] : []), ...BACKLOG_ITEMS]   // Analistas e Guardiões não veem Configurações
-  const PRINCIPAIS_DIRETOR = ['micro', 'melhorias', 'backlog', 'pareto', 'csat']
+  const PRINCIPAIS_DIRETOR = ['projetos', 'micro', 'melhorias', 'backlog', 'pareto', 'csat']
   const principais = diretor ? PRINCIPAIS_DIRETOR.map((k) => todos.find(([x]) => x === k)!).filter(Boolean) : todos
   const demais: [string, string, string][] = diretor ? [...todos.filter(([k]) => !PRINCIPAIS_DIRETOR.includes(k)), ['seguranca', '', 'Segurança']] : []
   const demaisAberto = diretor && (abreDemais || demais.some(([k]) => k === pg))
@@ -105,7 +106,7 @@ export default function App() {
   const submenus = ([
     { k: 'rotina', t: 'Minha rotina', keys: ['painel', 'micro', 'historico', 'atas', 'lixeira', 'config'] },
     { k: 'equipe', t: 'Equipe', keys: ['equipe', 'cockpit', 'umaum', 'acessos', 'semanal', 'metas', 'csat'] },
-    { k: 'chamados', t: 'Chamados e melhorias', keys: ['melhorias', 'backlog', 'pareto'] },
+    { k: 'chamados', t: 'Chamados e melhorias', keys: ['projetos', 'melhorias', 'backlog', 'pareto'] },
   ]).map((g) => ({ ...g, itens: g.keys.map((k) => todos.find(([x]) => x === k)!).filter(Boolean) })).filter((g) => g.itens.length)
   const pag = page === 'jornadas' ? 'equipe' : page   // 'Jornadas da equipe' agora é um gatilho de análise dentro de Equipe
   const view = ((pag === 'equipe' || (pag === 'cockpit' && profile.perfil !== 'analista') || pag === 'metas' || pag === 'umaum' || (pag === 'csat' && profile.perfil !== 'analista') || pag === 'config' || pag === 'imprevistos') && !viewer) || (pag === 'umaum' && !gestor1a1) || ((pag === 'importar' || pag === 'seguranca' || pag === 'semanal' || pag === 'acessos') && !canAdmin(profile.perfil)) ? 'painel' : pag
@@ -177,7 +178,8 @@ export default function App() {
         {view === 'painel' && <Painel onNavigate={setPage} />}
         {view === 'atas' && <Atas />}
         {view === 'imprevistos' && <Imprevistos />}
-        {view === 'micro' && <Microentregas />}
+        {view === 'micro' && <Microentregas somenteAtividades />}
+        {view === 'projetos' && <Projetos />}
         {view === 'melhorias' && <Melhorias />}
         {view === 'backlog' && <Backlog onNavigate={setPage} />}
         {view === 'pareto' && <ParetoBacklog onNavigate={setPage} />}

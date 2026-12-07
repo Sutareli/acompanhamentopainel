@@ -57,6 +57,7 @@ export interface Micro {
   observacoes: string | null; criado_em: string; atualizado_em: string; mes_referencia: string
   status_geral: StatusGeral; atrasada: boolean; pct_conclusao: number | null
   tipo_projeto: TipoProjeto; com_quem_id: string | null; com_quem_nome: string | null
+  fase?: string | null; fases_datas?: Record<string, string> | null   // funil dos Projetos (migração 053)
 }
 
 export interface MicroInput {
