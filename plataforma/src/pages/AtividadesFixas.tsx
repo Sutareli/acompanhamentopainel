@@ -13,7 +13,8 @@ const DIAS = [[1, 'Seg'], [2, 'Ter'], [3, 'Qua'], [4, 'Qui'], [5, 'Sex'], [6, 'S
 const JANELA = 14   // dias de histórico usados no acompanhamento
 
 /** Atividades fixas por pessoa: o Analista Sr define; no To do diário da pessoa elas aparecem travadas (só marcar como feita). */
-export default function AtividadesFixas({ somenteLeitura = false }: { somenteLeitura?: boolean }) {
+/** soGuardioes: visão da líder dos guardiões (só os guardiões aparecem; o banco também só libera esses). */
+export default function AtividadesFixas({ somenteLeitura = false, soGuardioes = false }: { somenteLeitura?: boolean; soGuardioes?: boolean }) {
   const { profile } = useAuth()
   const [pessoas, setPessoas] = useState<Pessoa[]>([])
   const [fixas, setFixas] = useState<Fixa[]>([])
@@ -35,10 +36,11 @@ export default function AtividadesFixas({ somenteLeitura = false }: { somenteLei
       supabase.from('daily_tasks').select('fixa_id,concluida,concluida_em,daily_blocks!inner(daily_records!inner(data))').not('fixa_id', 'is', null).gte('daily_blocks.daily_records.data', addDays(hoje, -JANELA)),
     ])
     if (p.error || f.error) { setErr('Não foi possível carregar: ' + (p.error || f.error)!.message + ' (a migração 030 foi executada?)'); return }
-    setPessoas((p.data || []) as Pessoa[]); setFixas((f.data || []) as Fixa[])
+    const ps = ((p.data || []) as Pessoa[]).filter((x) => !soGuardioes || x.perfil === 'guardiao')
+    setPessoas(ps); setFixas(((f.data || []) as Fixa[]).filter((x) => !soGuardioes || ps.some((y) => y.id === x.analista_id)))
     setRegs((r.data || []).map((x: any) => ({ fixa_id: x.fixa_id, concluida: x.concluida, concluida_em: x.concluida_em, data: x.daily_blocks?.daily_records?.data })).filter((x: Reg) => x.data))
     setErr('')
-  }, [hoje])
+  }, [hoje, soGuardioes])
   useEffect(() => { load() }, [load])
 
   async function adicionar() {
@@ -47,8 +49,8 @@ export default function AtividadesFixas({ somenteLeitura = false }: { somenteLei
     if (!quem) { setErr('Escolha para quem é a atividade.'); return }
     if (!dias.length) { setErr('Marque ao menos um dia da semana.'); return }
     if (fim && fim < ini) { setErr('A data final não pode ser anterior ao início.'); return }
-    const alvo = quem === 'todos' ? pessoas.filter((x) => x.perfil === 'analista' || x.perfil === 'guardiao').map((x) => x.id) : [quem]
-    if (!alvo.length) { setErr('Não há analistas ativos para receber a atividade.'); return }
+    const alvo = quem === 'todos' ? pessoas.filter((x) => (soGuardioes ? x.perfil === 'guardiao' : x.perfil === 'analista' || x.perfil === 'guardiao')).map((x) => x.id) : [quem]
+    if (!alvo.length) { setErr(soGuardioes ? 'Não há guardiões ativos para receber a atividade.' : 'Não há analistas ativos para receber a atividade.'); return }
     const r = await supabase.from('atividades_fixas').insert(alvo.map((id) => ({ analista_id: id, descricao: d, bloco_numero: bloco, dias, data_inicio: ini, data_fim: fim || null, criado_por: profile!.id })))
     if (r.error) { setErr('Não foi possível salvar: ' + r.error.message); return }
     setDesc(''); setOk(alvo.length > 1 ? `Atividade criada para ${alvo.length} pessoas. Ela aparece no To do diário de cada uma a partir do próximo acesso.` : 'Atividade criada. Ela aparece no To do diário da pessoa a partir do próximo acesso.'); setErr(''); load()
@@ -100,7 +102,7 @@ export default function AtividadesFixas({ somenteLeitura = false }: { somenteLei
           <Field label="Para quem" className="md:col-span-1">
             <select className={inp} value={quem} onChange={(e) => setQuem(e.target.value)}>
               <option value="">Escolha…</option>
-              <option value="todos">Todos os analistas e guardiões</option>
+              <option value="todos">{soGuardioes ? 'Todos os guardiões' : 'Todos os analistas e guardiões'}</option>
               {pessoas.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
             </select>
           </Field>
