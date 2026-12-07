@@ -179,7 +179,7 @@ export default function App() {
         <span className="flex shrink-0 items-center gap-3 whitespace-nowrap text-xs [&>button:hover]:text-white"><button onClick={abrirNovidades}>Novidades</button>{podeVerComo && <button onClick={abrirVerComo}>Ver como</button>}{canSeeAdmin(profile.perfil) && !diretor && <button onClick={() => setPage('seguranca')}>Segurança</button>}<button onClick={signOut}>Sair</button></span>
       </header>
 
-      <main className="app-main px-3 pb-24 pt-4 md:ml-56 md:px-10 md:pb-12 md:pt-8"><div className="mx-auto max-w-[1600px]">
+      <main className="app-main px-3 pb-24 pt-4 md:ml-56 md:px-8 md:pb-10 md:pt-6"><div>
         {canAdmin(profile.perfil) && <AvisoCapacidade />}
         {view === 'atencao' && viewer && <Atencao onNavigate={setPage} />}
         {view === 'painel' && <Painel onNavigate={setPage} />}
