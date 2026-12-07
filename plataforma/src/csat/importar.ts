@@ -4,6 +4,7 @@ import { lerXlsxTipado, CelX } from '../lib/xlsx'
 import { parseCsv } from '../lib/chamados'
 import { COLS_EXPORT, DA_PLANILHA, Linha } from './dados'
 import type { Modelo } from './motor/pasta'
+import { COLS_CLASSIFICACAO, completarClassificacao } from './classificacao'
 
 const norm = (s: unknown) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '')
 const vazio = (v: CelX | undefined) => v === null || v === undefined || v === ''
@@ -18,17 +19,21 @@ export function lerLinhasExportacao(t: CelX[][], extras = false): LeituraBase {
   if (hi < 0) throw new Error('Não encontrei o cabeçalho da exportação do Rocco (colunas "Código" … "Avaliação CSAT").')
   const h = (t[hi] || []).map(norm)
   const idx = alvo.map((a) => h.indexOf(a))
-  const faltam = COLS_EXPORT.filter((_, i) => idx[i] < 0)
+  const faltam = COLS_EXPORT.filter((c, i) => idx[i] < 0 && !(COLS_CLASSIFICACAO as readonly string[]).includes(c))   // C-SAT/Detrator/Promotor/Neutro são calculadas pela nota quando faltam
+  const calculadas = COLS_CLASSIFICACAO.filter((c) => idx[COLS_EXPORT.indexOf(c)] < 0)
   const iCat = h.indexOf('categoriamanual'), iObs = h.indexOf('obsrevisao')
   const linhas: LeituraBase['linhas'] = []
   for (const row of t.slice(hi + 1)) {
     if (!row || idx.every((j) => j < 0 || vazio(row[j]))) continue
-    const linha: Linha = {}
+    let linha: Linha = {}
     COLS_EXPORT.forEach((c, i) => { const v = idx[i] >= 0 ? row[idx[i]] : null; if (!vazio(v)) linha[c] = v as Linha[string] })
+    linha = completarClassificacao(linha)   // nota 1–2 = Detrator (D) · 3 = Neutro (N) · 4–5 = Promotor (P)
     const cod = linha['Código']
     linhas.push({ codigo: cod === undefined || cod === null || String(cod).trim() === '' ? null : String(cod).trim(), linha, cat_manual: extras && iCat >= 0 && !vazio(row[iCat]) ? String(row[iCat]) : null, obs_revisao: extras && iObs >= 0 && !vazio(row[iObs]) ? String(row[iObs]) : null })
   }
-  return { linhas, avisos: faltam.length ? ['Colunas não encontradas (ficarão vazias): ' + faltam.join(', ') + '.'] : [] }
+  const avisos = faltam.length ? ['Colunas não encontradas (ficarão vazias): ' + faltam.join(', ') + '.'] : []
+  if (calculadas.length) avisos.push('Colunas ' + calculadas.join(', ') + ' calculadas pela nota (Avaliação CSAT): 1 e 2 = Detrator, 3 = Neutro, 4 e 5 = Promotor.')
+  return { linhas, avisos }
 }
 
 async function tabelaDoArquivo(f: File, preferida?: (n: string) => boolean): Promise<{ abas: { nome: string; linhas: CelX[][] }[] }> {
