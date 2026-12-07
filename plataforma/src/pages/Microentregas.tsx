@@ -11,6 +11,7 @@ import {
 import { btnG, btnP, btnS, btnSm, Card, Chip, Empty, Field, inp, Kpi, Modal, Msg, StackBar } from '../components/ui'
 import { etapaInfo } from '../lib/funilProjetos'
 import FunilProjeto from '../components/FunilProjeto'
+import ProjetoForm from '../components/ProjetoForm'
 
 export const EMPTY = { criticidade: 'media' as Crit, responsavel_id: '', demanda: '', resumo: '', data_target: '', quantidade: 1, a_iniciar: 1, em_andamento: 0, concluido: 0, cancelado: 0, observacoes: '', tipo_projeto: 'micro' as TipoProjeto, com_quem_id: '' }
 export type Form = typeof EMPTY
@@ -22,6 +23,7 @@ export default function Microentregas({ presetResp, presetTipo, somenteAtividade
   const { rows, profiles, loading, error, reload } = useMicros()
   const [fl, setFl] = useState({ tipo: (somenteAtividades ? 'micro' : presetTipo || '') as '' | TipoProjeto, resp: presetResp || '', crit: '', status: '', mes: '', de: '', ate: '', atrasadas: false, q: '' })
   const [form, setForm] = useState<{ id?: string; v: Form } | null>(null)
+  const [projetoForm, setProjetoForm] = useState<Micro | null>(null)   // projeto: formulário guiado pelo funil
   const [detail, setDetail] = useState<Micro | null>(null)
   const [msg, setMsg] = useState('')
   const [errDel, setErrDel] = useState('')
@@ -117,7 +119,7 @@ export default function Microentregas({ presetResp, presetTipo, somenteAtividade
                     <td className="whitespace-nowrap px-3 py-2.5 text-xs text-slate-500">{fmtDateTime(r.atualizado_em)}</td>
                     <td className="whitespace-nowrap px-3 py-2.5">
                       <button className={btnG + ' ' + btnSm} onClick={() => setDetail(r)}>Ver</button>{' '}
-                      <button className={btnG + ' ' + btnSm} onClick={() => setForm({ id: r.id, v: { criticidade: r.criticidade, responsavel_id: r.responsavel_id, demanda: r.demanda, resumo: r.resumo || '', data_target: r.data_target, quantidade: r.quantidade, a_iniciar: r.a_iniciar, em_andamento: r.em_andamento, concluido: r.concluido, cancelado: r.cancelado, observacoes: r.observacoes || '', tipo_projeto: r.tipo_projeto, com_quem_id: r.com_quem_id || '' } })}>Editar</button>
+                      <button className={btnG + ' ' + btnSm} onClick={() => r.tipo_projeto === 'macro' ? setProjetoForm(r) : setForm({ id: r.id, v: { criticidade: r.criticidade, responsavel_id: r.responsavel_id, demanda: r.demanda, resumo: r.resumo || '', data_target: r.data_target, quantidade: r.quantidade, a_iniciar: r.a_iniciar, em_andamento: r.em_andamento, concluido: r.concluido, cancelado: r.cancelado, observacoes: r.observacoes || '', tipo_projeto: r.tipo_projeto, com_quem_id: r.com_quem_id || '' } })}>Editar</button>
                       {(r.criado_por === profile!.id || canAdmin(profile!.perfil)) && <>{' '}<button className={btnG + ' ' + btnSm + ' !border-red-200 !text-red-600 hover:!bg-red-50'} title="Excluir projeto" onClick={() => excluir(r)}>Excluir</button></>}
                     </td>
                   </tr>
@@ -129,7 +131,8 @@ export default function Microentregas({ presetResp, presetTipo, somenteAtividade
       </Card>
 
       {form && <FormModal init={form} ativos={ativos} uid={profile!.id} tipoFixo={somenteAtividades ? 'micro' : undefined} onClose={() => setForm(null)} onSaved={(t) => { setForm(null); setMsg(t); reload() }} />}
-      {detail && <Detail m={detail} ativos={ativos} onClose={() => setDetail(null)} onChanged={() => reload()} />}
+      {detail && <Detail m={detail} ativos={ativos} onClose={() => setDetail(null)} onChanged={() => reload()} onEditarProjeto={detail.tipo_projeto === 'macro' ? () => { setProjetoForm(detail); setDetail(null) } : undefined} />}
+      {projetoForm && <ProjetoForm projeto={projetoForm} ativos={ativos} uid={profile!.id} onClose={() => setProjetoForm(null)} onSaved={(t) => { setProjetoForm(null); setMsg(t); reload() }} />}
     </div>
   )
 }
@@ -140,6 +143,7 @@ export function FormModal({ init, ativos, uid, tipoFixo, onClose, onSaved }: { i
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const soma = v.a_iniciar + v.em_andamento + v.concluido + v.cancelado
+  if (!init.id && v.tipo_projeto === 'macro' && tipoFixo !== 'micro') return <ProjetoForm ativos={ativos} uid={uid} onClose={onClose} onSaved={onSaved} />
   const num = (x: string) => (x === '' ? 0 : Number(x))
 
   async function save(e: FormEvent) {
@@ -192,7 +196,8 @@ export function FormModal({ init, ativos, uid, tipoFixo, onClose, onSaved }: { i
   )
 }
 
-export function Detail({ m, ativos, onClose, onChanged }: { m: Micro; ativos: any[]; onClose: () => void; onChanged: () => void }) {
+export function Detail({ m, ativos, onClose, onChanged, onEditarProjeto }: { m: Micro; ativos: any[]; onClose: () => void; onChanged: () => void; onEditarProjeto?: () => void }) {
+  const projeto = m.tipo_projeto === 'macro'
   const [hist, setHist] = useState<any[]>([])
   const [mv, setMv] = useState({ de: 'a_iniciar', para: 'em_andamento', qtd: 1, obs: '' })
   const [err, setErr] = useState('')
@@ -222,14 +227,14 @@ export function Detail({ m, ativos, onClose, onChanged }: { m: Micro; ativos: an
         <div><dt className="text-slate-500">Mês de referência</dt><dd>{m.mes_referencia.slice(5, 7)}/{m.mes_referencia.slice(0, 4)}</dd></div>
         <div><dt className="text-slate-500">Criada em</dt><dd>{fmtDateTime(m.criado_em)}</dd></div>
         <div><dt className="text-slate-500">Última atualização</dt><dd>{fmtDateTime(m.atualizado_em)}</dd></div>
-        <div><dt className="text-slate-500">Quantidade</dt><dd>{m.quantidade} · {distribuicao(m)}</dd></div>
+        {!projeto && <div><dt className="text-slate-500">Quantidade</dt><dd>{m.quantidade} · {distribuicao(m)}</dd></div>}
       </dl>
-      {m.tipo_projeto === 'macro' && m.fase && <div className="mb-4 rounded-md border border-slate-200 p-3"><div className="mb-2 text-xs font-semibold text-slate-500">Etapa do funil: <span style={{ color: etapaInfo(m.fase).cor }}>{etapaInfo(m.fase).label}</span></div><FunilProjeto fase={m.fase} datas={m.fases_datas} /></div>}
+      {projeto && m.fase && <div className="mb-4 rounded-xl border border-slate-200 p-3"><div className="mb-3 flex items-center justify-between gap-2 text-xs font-semibold text-slate-500"><span>Etapa do funil: <span style={{ color: etapaInfo(m.fase).cor }}>{etapaInfo(m.fase).label}</span></span>{onEditarProjeto && <button type="button" className={btnG + ' ' + btnSm} onClick={onEditarProjeto}>Ajustar etapa e datas</button>}</div><FunilProjeto fase={m.fase} datas={m.fases_datas} /></div>}
       {m.resumo && <p className="mb-2 text-sm"><b>Resumo:</b> {m.resumo}</p>}
       {m.observacoes && <p className="mb-3 text-sm"><b>Observações:</b> {m.observacoes}</p>}
-      <StackBar parts={[{ v: m.concluido, c: STATUS_COLOR.concluido }, { v: m.em_andamento, c: STATUS_COLOR.em_andamento }, { v: m.cancelado, c: STATUS_COLOR.cancelado }, { v: m.a_iniciar, c: '#cbd5e1' }]} />
+      {!projeto && <StackBar parts={[{ v: m.concluido, c: STATUS_COLOR.concluido }, { v: m.em_andamento, c: STATUS_COLOR.em_andamento }, { v: m.cancelado, c: STATUS_COLOR.cancelado }, { v: m.a_iniciar, c: '#cbd5e1' }]} />}
 
-      <h4 className="mb-2 mt-4 font-bold text-navy">Mover unidades entre status</h4>
+      {!projeto && <><h4 className="mb-2 mt-4 font-bold text-navy">Mover unidades entre status</h4>
       {err && <Msg kind="erro">{err}</Msg>}{ok && <Msg kind="ok">{ok}</Msg>}
       <form onSubmit={move} className="mb-4 grid grid-cols-2 gap-2 md:grid-cols-5">
         <select className={inp} value={mv.de} onChange={(e) => setMv({ ...mv, de: e.target.value })}>{Object.entries(STATUS_LABEL).map(([k, l]) => <option key={k} value={k}>De: {l}</option>)}</select>
@@ -237,7 +242,7 @@ export function Detail({ m, ativos, onClose, onChanged }: { m: Micro; ativos: an
         <input type="number" min={1} className={inp} value={mv.qtd} onChange={(e) => setMv({ ...mv, qtd: Number(e.target.value) })} />
         <input className={inp + ' col-span-2 md:col-span-1'} placeholder="Observação (opcional)" value={mv.obs} onChange={(e) => setMv({ ...mv, obs: e.target.value })} />
         <button className={btnS}>Mover</button>
-      </form>
+      </form></>}
 
       <div className="mb-4"><AnexosProjeto id={m.id} /></div>
       <div className="mb-4"><Comentarios entidade="atividade" id={m.id} /></div>

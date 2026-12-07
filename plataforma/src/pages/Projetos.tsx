@@ -7,7 +7,8 @@ import { datasAoMover, Etapa, ETAPA_INFO, ETAPAS, etapaIdx, etapaInfo, pctEtapa,
 import { diasEntre } from '../lib/backlog'
 import { Bar, btnG, btnP, btnSm, Card, Chip, Empty, Field, inp, Kpi, Modal, Msg } from '../components/ui'
 import FunilProjeto from '../components/FunilProjeto'
-import { Detail, EMPTY, FormModal, Form } from './Microentregas'
+import { Detail } from './Microentregas'
+import ProjetoForm from '../components/ProjetoForm'
 
 const cancelado = (r: Micro) => r.status_geral === 'cancelado'
 
@@ -19,7 +20,7 @@ export default function Projetos() {
   const [q, setQ] = useState('')
   const [etapa, setEtapa] = useState<'' | Etapa>('')
   const [verCancelados, setVerCancelados] = useState(false)
-  const [form, setForm] = useState<{ id?: string; v: Form } | null>(null)
+  const [form, setForm] = useState<{ projeto: Micro | null } | null>(null)
   const [detail, setDetail] = useState<Micro | null>(null)
   const [mover, setMover] = useState<Micro | null>(null)
   const [msg, setMsg] = useState('')
@@ -36,7 +37,7 @@ export default function Projetos() {
   useEffect(() => { if (detail) setDetail(rows.find((r) => r.id === detail.id) || null) }, [rows]) // eslint-disable-line
 
   const colunas = etapa ? ETAPA_INFO.filter((f) => f.k === etapa) : ETAPA_INFO
-  const editar = (r: Micro) => setForm({ id: r.id, v: { criticidade: r.criticidade, responsavel_id: r.responsavel_id, demanda: r.demanda, resumo: r.resumo || '', data_target: r.data_target, quantidade: r.quantidade, a_iniciar: r.a_iniciar, em_andamento: r.em_andamento, concluido: r.concluido, cancelado: r.cancelado, observacoes: r.observacoes || '', tipo_projeto: 'macro', com_quem_id: r.com_quem_id || '' } })
+  const editar = (r: Micro) => setForm({ projeto: r })
 
   function exportCSV() {
     download(`projetos-funil-${hoje}.csv`, toCSV([
@@ -50,7 +51,7 @@ export default function Projetos() {
     const f = etapaInfo(r.fase); const i = etapaIdx(r.fase); const d = desde(r)
     const dias = d ? diasEntre(d, hoje) : null
     return (
-      <div key={r.id} className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm" style={{ borderLeft: `4px solid ${f.cor}` }}>
+      <div key={r.id} className="rounded-lg border border-slate-200/80 bg-white p-3 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
         <button className="block w-full text-left text-sm font-semibold text-ink hover:underline" onClick={() => setDetail(r)}>{r.demanda}</button>
         <div className="mt-0.5 text-xs text-slate-500">{r.responsavel_nome}{r.com_quem_nome ? ` · com ${r.com_quem_nome}` : ''}</div>
         <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
@@ -79,7 +80,7 @@ export default function Projetos() {
         </div>
         <div className="flex gap-2">
           <button className={btnG} onClick={exportCSV} disabled={!filtrados.length}>Exportar CSV ({filtrados.length})</button>
-          <button className={btnP} onClick={() => setForm({ v: { ...EMPTY, tipo_projeto: 'macro', responsavel_id: profile!.id } })}>+ Novo projeto</button>
+          <button className={btnP} onClick={() => setForm({ projeto: null })}>+ Novo projeto</button>
         </div>
       </div>
       {error && <Msg kind="erro">{error} <button className="underline" onClick={reload}>Tentar novamente</button></Msg>}
@@ -92,23 +93,7 @@ export default function Projetos() {
         <Kpi label="Atrasados" value={noFunil.filter(atrasado).length} color="#dc2626" />
       </div>
 
-      {/* Funil: quantos projetos em cada etapa (clique para ver só a etapa) */}
-      <Card>
-        <div className="mb-2 flex items-center justify-between text-xs text-slate-500"><span className="font-semibold uppercase tracking-wide">Funil</span>{etapa && <button className="underline" onClick={() => setEtapa('')}>Ver todas as etapas</button>}</div>
-        <div className="flex flex-col items-center gap-1">
-          {ETAPA_INFO.map((f, i) => {
-            const n = porEtapa(f.k).length
-            const larg = 100 - i * (55 / (ETAPA_INFO.length - 1))
-            return (
-              <button key={f.k} onClick={() => setEtapa(etapa === f.k ? '' : f.k)} aria-pressed={etapa === f.k}
-                className={'flex items-center justify-between rounded-md px-3 py-1.5 text-left text-xs text-white transition hover:opacity-90 ' + (etapa && etapa !== f.k ? 'opacity-40' : '')}
-                style={{ width: `${larg}%`, background: f.cor }} title={f.ajuda}>
-                <span className="truncate font-semibold">{i + 1}. {f.label}</span><span className="ml-2 rounded-full bg-white/25 px-2 font-bold">{n}</span>
-              </button>
-            )
-          })}
-        </div>
-      </Card>
+      <FunilResumo contagem={ETAPA_INFO.map((f) => porEtapa(f.k).length)} atrasados={ETAPA_INFO.map((f) => porEtapa(f.k).filter(atrasado).length)} etapa={etapa} onEtapa={setEtapa} />
 
       <Card>
         <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
@@ -124,9 +109,10 @@ export default function Projetos() {
             {etapa ? porEtapa(etapa).map(card) : colunas.map((f) => {
               const l = porEtapa(f.k)
               return (
-                <div key={f.k} className="min-w-0 rounded-lg bg-slate-50 p-2">
-                  <div className="mb-2 flex items-center justify-between rounded-md px-2 py-1.5 text-xs font-semibold text-white" style={{ background: f.cor }} title={f.ajuda}>
-                    <span className="truncate">{etapaIdx(f.k) + 1}. {f.label}</span><span className="rounded-full bg-white/25 px-2">{l.length}</span>
+                <div key={f.k} className="min-w-0 rounded-xl bg-slate-100/70 p-2">
+                  <div className="mb-2 flex items-center justify-between gap-2 px-1.5 py-1 text-xs" title={f.ajuda}>
+                    <span className="flex min-w-0 items-center gap-1.5 font-semibold text-ink"><span className="h-2 w-2 shrink-0 rounded-full" style={{ background: f.cor }} /><span className="truncate">{f.label}</span></span>
+                    <span className="rounded-full bg-white px-2 py-0.5 font-semibold tabular-nums text-slate-500 ring-1 ring-slate-200">{l.length}</span>
                   </div>
                   <div className="space-y-2">{l.length ? l.map(card) : <p className="px-2 py-4 text-center text-xs text-slate-400">Nenhum projeto</p>}</div>
                 </div>
@@ -144,8 +130,8 @@ export default function Projetos() {
         </Card>
       )}
 
-      {form && <FormModal init={form} ativos={ativos} uid={profile!.id} tipoFixo="macro" onClose={() => setForm(null)} onSaved={(t) => { setForm(null); setMsg(t.replace('Registro', 'Projeto')); reload() }} />}
-      {detail && <Detail m={detail} ativos={ativos} onClose={() => setDetail(null)} onChanged={() => reload()} />}
+      {form && <ProjetoForm projeto={form.projeto} ativos={ativos} uid={profile!.id} onClose={() => setForm(null)} onSaved={(t) => { setForm(null); setMsg(t); reload() }} />}
+      {detail && <Detail m={detail} ativos={ativos} onClose={() => setDetail(null)} onChanged={() => reload()} onEditarProjeto={() => { setForm({ projeto: detail }); setDetail(null) }} />}
       {mover && <MoverEtapa r={mover} onClose={() => setMover(null)} onSalvo={(t) => { setMover(null); setMsg(t); reload() }} />}
     </div>
   )
@@ -195,5 +181,45 @@ function MoverEtapa({ r, onClose, onSalvo }: { r: Micro; onClose: () => void; on
         </div>
       </form>
     </Modal>
+  )
+}
+
+/** Resumo do funil: uma coluna por etapa com a quantidade e uma barra proporcional; clicar filtra a etapa. */
+export function FunilResumo({ contagem, atrasados, etapa, onEtapa }: { contagem: number[]; atrasados: number[]; etapa: '' | Etapa; onEtapa: (e: '' | Etapa) => void }) {
+  const max = Math.max(1, ...contagem)
+  const ativos = contagem.slice(0, -1).reduce((a, b) => a + b, 0)
+  return (
+    <Card className="!p-0 overflow-hidden">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 px-5 pb-1 pt-4">
+        <div>
+          <h2 className="text-sm font-semibold text-ink">Funil de projetos</h2>
+          <p className="text-xs text-slate-500">{ativos} em andamento no funil · {contagem[contagem.length - 1]} em produção{etapa ? '' : ' · clique numa etapa para filtrar'}</p>
+        </div>
+        {etapa && <button className="text-xs font-medium text-turq hover:underline" onClick={() => onEtapa('')}>Mostrar todas as etapas</button>}
+      </div>
+      <div className="overflow-x-auto px-3 pb-3 pt-2">
+        <ol className="grid min-w-[780px] grid-cols-8 gap-x-2">
+          {ETAPA_INFO.map((f, i) => {
+            const n = contagem[i]; const sel = etapa === f.k; const apagada = !!etapa && !sel
+            return (
+              <li key={f.k} className="relative">
+                {i > 0 && <span aria-hidden className="pointer-events-none absolute -left-[9px] top-[30px] z-10 text-slate-300"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M3 1.5 6.5 5 3 8.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg></span>}
+                <button type="button" onClick={() => onEtapa(sel ? '' : f.k)} aria-pressed={sel} title={f.ajuda}
+                  className={'funil-etapa flex h-full w-full flex-col rounded-lg px-3 py-2.5 text-left ' + (apagada ? 'opacity-45' : '')}
+                  style={sel ? { background: f.cor + '10', boxShadow: `inset 0 0 0 1px ${f.cor}55` } : undefined}>
+                  <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400"><span className="h-1.5 w-1.5 rounded-full" style={{ background: f.cor }} />{String(i + 1).padStart(2, '0')}</span>
+                  <span className={'mt-1 text-2xl font-semibold leading-none tabular-nums ' + (n ? 'text-ink' : 'text-slate-300')}>{n}</span>
+                  <span className="mt-1 truncate text-xs text-slate-600">{f.label}</span>
+                  <span className="mt-2.5 block h-1 w-full overflow-hidden rounded-full bg-slate-100">
+                    <span className="funil-barra block h-full w-full rounded-full" style={{ background: f.cor, transform: `scaleX(${n / max})` }} />
+                  </span>
+                  <span className={'mt-1.5 h-3.5 text-[10px] font-medium ' + (atrasados[i] ? 'text-red-600' : 'text-transparent')}>{atrasados[i] ? `${atrasados[i]} atrasado${atrasados[i] > 1 ? 's' : ''}` : '·'}</span>
+                </button>
+              </li>
+            )
+          })}
+        </ol>
+      </div>
+    </Card>
   )
 }

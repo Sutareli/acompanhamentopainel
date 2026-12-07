@@ -35,3 +35,25 @@ export function datasAoMover(datas: Record<string, string> | null | undefined, p
   out[para] = data
   return out
 }
+
+/** Mantém só as datas das etapas até a atual (as posteriores não fazem sentido). */
+export function datasAte(fase: Etapa, datas: Record<string, string | undefined>): Record<string, string> {
+  const i = etapaIdx(fase); const out: Record<string, string> = {}
+  ETAPAS.forEach((k, j) => { const v = datas[k]; if (j <= i && v) out[k] = v })
+  return out
+}
+
+/** Valida as datas do cadastro: a da etapa atual é obrigatória, nenhuma no futuro e todas em ordem. */
+export function validarDatasEtapas(fase: Etapa, datas: Record<string, string | undefined>, hoje: string): string | null {
+  const i = etapaIdx(fase)
+  if (!datas[fase]) return `Informe a data em que o projeto entrou em ${etapaInfo(fase).label}.`
+  let ultima = ''; let ultimaNome = ''
+  for (let j = 0; j <= i; j++) {
+    const k = ETAPAS[j]; const v = datas[k]
+    if (!v) continue
+    if (v > hoje) return `A data de ${etapaInfo(k).label} não pode ser futura.`
+    if (ultima && v < ultima) return `A data de ${etapaInfo(k).label} não pode ser anterior à de ${ultimaNome}.`
+    ultima = v; ultimaNome = etapaInfo(k).label
+  }
+  return null
+}

@@ -27,3 +27,17 @@ table th:first-child, table td:first-child, table [data-esq] { text-align: left 
 /* Cabeçalho de cada módulo: título maior com filete de marca à esquerda (único ponto de destaque do visual) */
 .app-main h1 { border-left: 4px solid #4f46b5; padding-left: .75rem; font-size: 1.5rem; line-height: 1.2; font-weight: 650; }
 .app-main h1 + p { padding-left: calc(.75rem + 4px); }
+
+/* Funil de Projetos: resposta ao toque discreta e transições curtas (só transform/opacity/cores). */
+:root { --ease-out: cubic-bezier(0.23, 1, 0.32, 1); }
+.funil-etapa, .etapa-chip { transition: transform 160ms var(--ease-out), opacity 200ms ease, background-color 150ms ease, box-shadow 150ms ease; -webkit-tap-highlight-color: transparent; }
+.funil-etapa:active, .etapa-chip:active { transform: scale(0.97); }
+.funil-barra { transform-origin: left center; transition: transform 320ms var(--ease-out); }
+@media (hover: hover) and (pointer: fine) {
+  .funil-etapa:hover { background-color: #f8f9fc; }
+  .etapa-chip:hover { background-color: #f8f9fc; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .funil-etapa, .etapa-chip, .funil-barra { transition: opacity 150ms ease, background-color 150ms ease; }
+  .funil-etapa:active, .etapa-chip:active { transform: none; }
+}

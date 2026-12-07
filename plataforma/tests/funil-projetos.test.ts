@@ -19,3 +19,13 @@ test('status das unidades segue a etapa', () => {
   assert.deepEqual(unidadesDaEtapa('homologacao'), { a_iniciar: 0, em_andamento: 1, concluido: 0 })
   assert.deepEqual(unidadesDaEtapa('producao'), { a_iniciar: 0, em_andamento: 0, concluido: 1 })
 })
+
+import { datasAte, validarDatasEtapas } from '../src/lib/funilProjetos'
+test('cadastro: datas das etapas', () => {
+  const H = '2026-12-07'
+  assert.equal(validarDatasEtapas('especificacao', { ideia: '2026-12-01', especificacao: '2026-12-03' }, H), null)
+  assert.match(validarDatasEtapas('especificacao', { ideia: '2026-12-01' }, H)!, /Informe a data/)
+  assert.match(validarDatasEtapas('priorizacao', { ideia: '2026-12-05', priorizacao: '2026-12-02' }, H)!, /anterior/)
+  assert.match(validarDatasEtapas('ideia', { ideia: '2026-12-09' }, H)!, /futura/)
+  assert.deepEqual(datasAte('priorizacao', { ideia: 'a', priorizacao: 'b', producao: 'c' }), { ideia: 'a', priorizacao: 'b' })
+})
