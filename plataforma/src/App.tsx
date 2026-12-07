@@ -101,8 +101,8 @@ export default function App() {
   /** Botão de item do menu lateral (recuado quando está dentro de um submenu). */
   const botaoMenu = ([k, , l]: [string, string, string], recuo: boolean) => (
     <button key={k} onClick={() => setPage(k)} aria-current={view === k ? 'page' : undefined}
-      className={'mt-0.5 flex w-full items-center rounded-md border-l-[3px] py-2 pr-3 text-left text-sm ' + (recuo ? 'pl-5 ' : 'pl-3 ') + (view === k ? 'border-turq bg-slate-100 font-semibold text-ink' : 'border-transparent text-slate-600 hover:bg-slate-50 hover:text-ink')}>
-      {l}{k === 'painel' && ideias > 0 && <span className="ml-auto rounded-full bg-amber-200 px-1.5 text-[11px] font-semibold text-amber-900" title="Ideias esperando na Caixa de ideias">📝 {ideias}</span>}
+      className={'menu-item relative mt-px flex w-full items-center rounded-lg py-[7px] pr-3 text-left text-[13.5px] ' + (recuo ? 'pl-5 ' : 'pl-3 ') + (view === k ? 'menu-ativo bg-white/[0.08] font-medium text-white' : 'border-transparent text-[#a9aec4] hover:bg-white/[0.05] hover:text-white')}>
+      {l}{k === 'painel' && ideias > 0 && <span className="ml-auto rounded-full bg-amber-300/90 px-1.5 text-[11px] font-semibold text-amber-950" title="Ideias esperando na Caixa de ideias">📝 {ideias}</span>}
     </button>
   )
   const submenus = ([
@@ -118,12 +118,12 @@ export default function App() {
       <ConfirmHost />
       <FaixaVerComo />
       {escolhendo && <EscolherVerComo onClose={() => setEscolhendo(false)} onEscolhido={() => { setEscolhendo(false); setPage(null); setManual({}); setAbreDemais(false) }} />}
-      <aside className="app-menu fixed inset-y-0 left-0 hidden w-56 flex-col border-r border-linha bg-white p-3 md:flex">
-        <div className="px-2 py-4"><LogoHorizontal /></div>
-        <nav className="flex-1 overflow-y-auto" aria-label="Menu principal">
+      <aside className="app-menu menu-lateral fixed inset-y-0 left-0 hidden w-56 flex-col bg-[#171a30] p-3 text-[#a9aec4] md:flex">
+        <div className="px-2 pb-5 pt-3"><LogoHorizontal escuro /></div>
+        <nav className="menu-rolagem -mr-1 flex-1 overflow-y-auto pb-3 pr-1" aria-label="Menu principal">
           {diretor ? principais.map(([k, , l], n, arr) => (
             <button key={k} onClick={() => setPage(k)} aria-current={view === k ? 'page' : undefined}
-              className={'flex w-full items-center rounded-md border-l-[3px] px-3 py-2 text-left text-sm ' + (n > 0 && grupoMenu(arr[n - 1][0]) !== grupoMenu(k) ? 'mt-3 ' : 'mt-0.5 ') + (view === k ? 'border-turq bg-slate-100 font-semibold text-ink' : 'border-transparent text-slate-600 hover:bg-slate-50 hover:text-ink')}>
+              className={'menu-item relative flex w-full items-center rounded-lg px-3 py-[7px] text-left text-[13.5px] ' + (n > 0 && grupoMenu(arr[n - 1][0]) !== grupoMenu(k) ? 'mt-3 ' : 'mt-0.5 ') + (view === k ? 'menu-ativo bg-white/[0.08] font-medium text-white' : 'border-transparent text-[#a9aec4] hover:bg-white/[0.05] hover:text-white')}>
               {l}
             </button>
           )) : (<>
@@ -131,25 +131,25 @@ export default function App() {
             {submenus.map((g) => {
               const aberto = g.k in manual ? manual[g.k] : g.itens.some(([k]) => k === view)
               return (
-                <div key={g.k} className="mt-3">
+                <div key={g.k} className="mt-4 first:mt-0">
                   <button onClick={() => setManual((m) => ({ ...m, [g.k]: !aberto }))} aria-expanded={aberto}
-                    className="flex w-full items-center justify-between rounded-md px-3 py-1.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 hover:bg-slate-50 hover:text-ink">
-                    <span>{g.t}</span><span aria-hidden className="text-[10px]">{aberto ? '▾' : '▸'}</span>
+                    className="menu-item flex w-full items-center justify-between rounded-md px-3 py-1 text-left text-[10.5px] font-semibold uppercase tracking-[0.09em] text-[#6f7591] hover:text-[#c9cde0]">
+                    <span>{g.t}</span><svg aria-hidden width="10" height="10" viewBox="0 0 10 10" className="transition-transform duration-150" style={{ transform: aberto ? 'rotate(90deg)' : undefined }}><path d="M3.5 2 6.5 5 3.5 8" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
                   </button>
                   {aberto && g.itens.map((it) => botaoMenu(it, true))}
                 </div>
               )
             })}
-            {todos.some(([k]) => k === 'importar') && <div className="mt-3">{botaoMenu(['importar', '', 'Importar bases'], false)}</div>}
+            {todos.some(([k]) => k === 'importar') && <div className="mt-4">{botaoMenu(['importar', '', 'Importar bases'], false)}</div>}
           </>)}
           {diretor && (
-            <div className="mt-4 border-t border-linha pt-2">
-              <button onClick={() => setAbreDemais((v) => !v)} aria-expanded={demaisAberto} className="flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm font-semibold text-slate-600 hover:bg-slate-50 hover:text-ink">
+            <div className="mt-4 border-t border-white/[0.07] pt-2">
+              <button onClick={() => setAbreDemais((v) => !v)} aria-expanded={demaisAberto} className="menu-item flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-[13.5px] font-medium text-[#a9aec4] hover:bg-white/[0.05] hover:text-white">
                 <span>Demais itens</span><span aria-hidden className="text-xs">{demaisAberto ? '▾' : '▸'}</span>
               </button>
               {demaisAberto && demais.map(([k, , l]) => (
                 <button key={k} onClick={() => setPage(k)} aria-current={view === k ? 'page' : undefined}
-                  className={'mt-0.5 flex w-full items-center rounded-md border-l-[3px] py-2 pl-5 pr-3 text-left text-sm ' + (view === k ? 'border-turq bg-slate-100 font-semibold text-ink' : 'border-transparent text-slate-600 hover:bg-slate-50 hover:text-ink')}>
+                  className={'menu-item relative mt-px flex w-full items-center rounded-lg py-[7px] pl-5 pr-3 text-left text-[13.5px] ' + (view === k ? 'menu-ativo bg-white/[0.08] font-medium text-white' : 'border-transparent text-[#a9aec4] hover:bg-white/[0.05] hover:text-white')}>
                   {l}
                 </button>
               ))}
@@ -157,24 +157,29 @@ export default function App() {
           )}
         </nav>
         {canSeeAdmin(profile.perfil) && !diretor && (
-          <button onClick={() => setPage('seguranca')} className={'mb-3 mt-4 w-full rounded-md border px-3 py-2 text-left text-sm ' + (view === 'seguranca' ? 'border-turq bg-slate-100 font-semibold text-ink' : 'border-slate-300 text-slate-600 hover:bg-slate-50')}>Segurança</button>
+          <button onClick={() => setPage('seguranca')} className={'menu-item mb-2 mt-3 flex w-full items-center gap-2 rounded-lg px-3 py-[7px] text-left text-[13.5px] ' + (view === 'seguranca' ? 'bg-white/[0.08] font-medium text-white' : 'text-[#a9aec4] hover:bg-white/[0.05] hover:text-white')}><svg aria-hidden width="14" height="14" viewBox="0 0 16 16"><path d="M8 1.5 2.5 3.8v3.8c0 3.2 2.3 6 5.5 6.9 3.2-.9 5.5-3.7 5.5-6.9V3.8L8 1.5Z" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" /></svg>Segurança</button>
         )}
-        <div className="border-t border-linha px-2 pt-3 text-xs text-slate-500">
-          <div className="truncate font-semibold text-ink">{profile.nome}</div>
-          <div className="mb-2">{PERFIL_LABEL[profile.perfil]}</div>
-          <button onClick={abrirNovidades} className="mb-1 block font-semibold text-turq hover:underline">✨ Novidades</button>
-          {podeVerComo && <button onClick={abrirVerComo} className="mb-1 block font-semibold text-turq hover:underline" title="Veja a plataforma exatamente como outra pessoa vê (somente visualização)">👁 {verComo ? 'Ver como outra pessoa' : 'Ver como…'}</button>}
-          <button onClick={signOut} className="underline hover:text-ink">Sair</button>
-          <div className="mt-2 text-[10px] opacity-70" title="Identificador da versão publicada (confira se é o último commit do GitHub)">versão {typeof __APP_VERSAO__ === 'string' ? __APP_VERSAO__ : 'dev'}</div>
+        <div className="border-t border-white/[0.07] px-1 pt-3 text-xs">
+          <div className="flex items-center gap-2.5 px-1">
+            <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#5b54c4] to-[#38337f] text-[11px] font-semibold text-white ring-1 ring-white/10">{profile.nome.split(' ').filter(Boolean).slice(0, 2).map((x) => x[0]).join('').toUpperCase()}</span>
+            <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-medium text-white">{profile.nome}</span><span className="block truncate text-[11px] text-[#7d839e]" title="Identificador da versão publicada (confira se é o último commit do GitHub)">{PERFIL_LABEL[profile.perfil]} · v{typeof __APP_VERSAO__ === 'string' ? __APP_VERSAO__ : 'dev'}</span></span>
+            <button onClick={signOut} title="Sair" aria-label="Sair" className="botao flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#8d93ad] hover:bg-white/[0.06] hover:text-white">
+              <svg aria-hidden width="15" height="15" viewBox="0 0 16 16"><path d="M6 2.5H3.5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1H6M10.5 11 13.5 8l-3-3M13.5 8H6" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            </button>
+          </div>
+          <div className={'mt-2.5 grid gap-1 ' + (podeVerComo ? 'grid-cols-2' : 'grid-cols-1')}>
+            <button onClick={abrirNovidades} className="botao whitespace-nowrap rounded-md bg-white/[0.04] px-2 py-1.5 text-[12px] text-[#c9cde0] ring-1 ring-white/[0.06] hover:bg-white/[0.08] hover:text-white">✨ Novidades</button>
+            {podeVerComo && <button onClick={abrirVerComo} className="botao truncate whitespace-nowrap rounded-md bg-white/[0.04] px-2 py-1.5 text-[12px] text-[#c9cde0] ring-1 ring-white/[0.06] hover:bg-white/[0.08] hover:text-white" title="Veja a plataforma exatamente como outra pessoa vê (somente visualização)">👁 {verComo ? 'Trocar' : 'Ver como'}</button>}
+          </div>
         </div>
       </aside>
 
-      <header className="app-menu flex items-center justify-between border-b border-linha bg-white px-4 py-2 md:hidden">
-        <span className="flex items-center gap-2 text-sm font-semibold text-ink"><LogoIcone size={26} />Gestão de atividades</span>
-        <span className="flex items-center gap-3 text-xs"><button onClick={abrirNovidades} className="underline">Novidades</button>{podeVerComo && <button onClick={abrirVerComo} className="underline">Ver como</button>}{canSeeAdmin(profile.perfil) && !diretor && <button onClick={() => setPage('seguranca')} className="underline">Segurança</button>}<button onClick={signOut} className="underline">Sair ({profile.nome.split(' ')[0]})</button></span>
+      <header className="app-menu flex items-center justify-between bg-[#171a30] px-4 py-2.5 text-[#c9cde0] md:hidden">
+        <span className="flex min-w-0 items-center gap-2 text-sm font-semibold text-white"><LogoIcone size={26} className="shrink-0" /><span className="truncate">Atividades</span></span>
+        <span className="flex shrink-0 items-center gap-3 whitespace-nowrap text-xs [&>button:hover]:text-white"><button onClick={abrirNovidades}>Novidades</button>{podeVerComo && <button onClick={abrirVerComo}>Ver como</button>}{canSeeAdmin(profile.perfil) && !diretor && <button onClick={() => setPage('seguranca')}>Segurança</button>}<button onClick={signOut}>Sair</button></span>
       </header>
 
-      <main className="app-main px-3 pb-24 pt-4 md:ml-56 md:px-8 md:pb-10 md:pt-6">
+      <main className="app-main px-3 pb-24 pt-4 md:ml-56 md:px-10 md:pb-12 md:pt-8"><div className="mx-auto max-w-[1600px]">
         {canAdmin(profile.perfil) && <AvisoCapacidade />}
         {view === 'atencao' && viewer && <Atencao onNavigate={setPage} />}
         {view === 'painel' && <Painel onNavigate={setPage} />}
@@ -203,12 +208,12 @@ export default function App() {
         {view === 'cockpit' && (viewer || profile.perfil === 'analista') && <Cockpit proprio={!viewer} />}
         {view === 'csat' && (viewer || profile.perfil === 'analista') && <CsatRocco onNavigate={setPage} />}
         {view === 'semanal' && canSeeAdmin(profile.perfil) && <Semanal somenteLeitura={!canAdmin(profile.perfil)} />}
-      </main>
+      </div></main>
 
       <PostIt uid={profile.id} pendentes={ideias} onAbrirCaixa={() => setPage('painel')} />
       {!verComo && <Novidades uid={profile.id} perfil={profile.perfil} admin={canAdmin(profile.perfil)} />}
 
-      <nav className="app-menu fixed inset-x-0 bottom-0 z-40 flex overflow-x-auto border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] md:hidden">
+      <nav className="app-menu fixed inset-x-0 bottom-0 z-40 flex overflow-x-auto border-t border-[#e4e7ee] bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
         {items.map(([k, , l]) => (
           <button key={k} onClick={() => setPage(k)} className={'flex min-w-[76px] flex-1 flex-col items-center justify-center border-t-2 py-3 text-[11px] ' + (view === k ? 'border-turq font-semibold text-ink' : 'border-transparent text-slate-500')}>
             {l.replace('Acesso da equipe', 'Acessos').replace('Gestão da equipe', 'Equipe').replace('Visão consolidada', 'Equipe').replace('Correção/manutenção', 'Correção').replace('Análise de chamados', 'Análise').replace('Importar bases', 'Importar').replace('Status Rocco', 'Semanal').replace('C-SAT Rocco', 'C-SAT').replace('Atividades dos guardiões', 'Guardiões')}

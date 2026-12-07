@@ -15,11 +15,11 @@ export function LogoIcone({ size = 40, className = '' }: { size?: number; classN
 }
 
 /** Logo horizontal para fundo escuro (menu lateral). */
-export function LogoHorizontal({ size = 36 }: { size?: number }) {
+export function LogoHorizontal({ size = 36, escuro = false }: { size?: number; escuro?: boolean }) {
   return (
     <div className="flex items-center gap-2.5">
-      <LogoIcone size={size} />
-      <div className="font-semibold leading-tight text-ink">Gestão<br /><span className="font-normal text-slate-500">de atividades</span></div>
+      <LogoIcone size={size} className={escuro ? 'rounded-[10px] ring-1 ring-white/10' : ''} />
+      <div className={'text-[14px] font-semibold leading-tight tracking-tight ' + (escuro ? 'text-white' : 'text-ink')}>Gestão<br /><span className={'font-normal ' + (escuro ? 'text-[#8d93ad]' : 'text-slate-500')}>de atividades</span></div>
     </div>
   )
 }
