@@ -41,7 +41,7 @@ export default function PostIt({ uid, pendentes, onAbrirCaixa }: { uid: string; 
   return (
     <>
       {pip && createPortal(<Nota uid={uid} pendentes={pendentes} fixo onAbrirCaixa={() => { window.focus(); onAbrirCaixa() }} onFechar={() => pip.close()} />, pip.document.body)}
-      <div className="app-menu fixed bottom-20 right-4 z-50 md:bottom-6 md:right-6">
+      <div className="app-menu postit-flutuante fixed bottom-20 right-4 z-50 md:bottom-6 md:right-6">
         {aberto && !pip && (
           <div className="mb-3 w-72 origin-bottom-right rotate-[-0.6deg] rounded-sm shadow-[0_10px_25px_-5px_rgba(60,40,0,0.35)] ring-1 ring-amber-300/60">
             <Nota uid={uid} pendentes={pendentes} onAbrirCaixa={() => { setAberto(false); onAbrirCaixa() }} onFechar={() => setAberto(false)} onFixar={podeFixar ? fixar : undefined} fecharAoSalvar />

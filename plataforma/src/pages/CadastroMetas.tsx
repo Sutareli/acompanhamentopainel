@@ -42,6 +42,23 @@ export default function CadastroMetas() {
   const [ocupado, setOcupado] = useState('')
   const [replicarAoSubir, setReplicarAoSubir] = useState(true)
   const arq = useRef<HTMLInputElement>(null)
+  // ---------- modo apresentação (tela cheia, sem menu lateral) ----------
+  const palco = useRef<HTMLDivElement>(null)
+  const [apres, setApres] = useState(false); const [barra, setBarra] = useState(true); const timer = useRef<number>()
+  const ABAS_ORDEM: Aba[] = ['resumo', 'base', 'isentos', 'historico']
+  const irPara = (d: number) => setAba((a) => ABAS_ORDEM[(ABAS_ORDEM.indexOf(a) + d + ABAS_ORDEM.length) % ABAS_ORDEM.length])
+  function apresentar() { setApres(true); setTimeout(() => { /* página inteira: as janelas de confirmação continuam visíveis */ document.documentElement.requestFullscreen?.().catch(() => { /* sem tela cheia: segue em sobreposição */ }) }, 30) }
+  function sair() { setApres(false); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}) }
+  useEffect(() => {
+    if (!apres) return
+    document.body.classList.add('em-apresentacao')
+    const digitando = () => { const t = document.activeElement?.tagName; return t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA' }
+    const fs = () => { if (!document.fullscreenElement) setApres(false) }
+    const tecla = (e: KeyboardEvent) => { if (digitando()) return; if (e.key === 'ArrowRight' || e.key === 'PageDown') irPara(1); else if (e.key === 'ArrowLeft' || e.key === 'PageUp') irPara(-1); else if (e.key === 'Escape') sair() }
+    const mexeu = () => { setBarra(true); window.clearTimeout(timer.current); timer.current = window.setTimeout(() => setBarra(false), 2500) }
+    document.addEventListener('fullscreenchange', fs); window.addEventListener('keydown', tecla); window.addEventListener('mousemove', mexeu); mexeu()
+    return () => { document.body.classList.remove('em-apresentacao'); document.removeEventListener('fullscreenchange', fs); window.removeEventListener('keydown', tecla); window.removeEventListener('mousemove', mexeu); window.clearTimeout(timer.current) }
+  }, [apres])   // eslint-disable-line react-hooks/exhaustive-deps
 
   const recarregar = useCallback(async () => {
     try {
@@ -135,6 +152,20 @@ export default function CadastroMetas() {
   const abrirCliente = (c: LinhaResumo) => { setFl({ pilar: c.pilar, cliente: c.cliente, kpi: '', q: '', semMeta: c.informadas < c.indicadores }); setPagina(0); setAba('base') }
 
   if (!linhas) return <p className="py-10 text-center text-slate-500">Carregando o cadastro de metas…</p>
+  /** Abas + conteúdo (o mesmo na página e na apresentação). */
+  const corpo = () => (<>
+        <div className="inline-flex rounded-lg border border-[#e4e7ee] bg-white p-1 shadow-[0_1px_2px_rgba(16,24,40,0.04)]" role="tablist" aria-label="Seções do cadastro de metas">
+          {([['resumo', 'Resumo'], ['base', 'Base de metas'], ['isentos', `Sem meta nativa${isentos.length ? ` (${isentos.length})` : ''}`], ['historico', 'Histórico']] as [Aba, string][]).map(([k, t]) => (
+            <button key={k} role="tab" aria-selected={aba === k} onClick={() => setAba(k)}
+              className={'botao rounded-md px-4 py-1.5 text-sm ' + (aba === k ? 'bg-navy font-medium text-white shadow-sm' : 'text-slate-600 hover:text-ink')}>{t}</button>
+          ))}
+        </div>
+
+        {aba === 'resumo' && <ResumoView resumo={resumo} onCliente={abrirCliente} />}
+        {aba === 'base' && <BaseView linhas={linhas} isentos={isentos} fl={fl} setFl={(f) => { setFl(f); setPagina(0) }} pagina={pagina} setPagina={setPagina} pode={pode} definir={definir} excluir={excluir} />}
+        {aba === 'isentos' && <IsentosView linhas={linhas} isentos={isentos} pode={pode} uid={profile?.id || ''} onMudou={recarregar} />}
+        {aba === 'historico' && <HistoricoView nomes={nomes} />}
+  </>)
   const vazio = !linhas.length
 
   return (
@@ -148,6 +179,10 @@ export default function CadastroMetas() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <button className={btnG} onClick={apresentar} disabled={vazio} title="Tela cheia, sem o menu lateral (Esc para sair)">
+            <svg aria-hidden width="15" height="15" viewBox="0 0 16 16"><path d="M5.5 4.2v7.6L12 8 5.5 4.2Z" fill="currentColor" /></svg>
+            Apresentar
+          </button>
           <button className={btnG} onClick={baixar} disabled={vazio}>
             <svg aria-hidden width="15" height="15" viewBox="0 0 16 16"><path d="M8 2v8m0 0L5 7m3 3 3-3M3 12.5h10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
             Baixar base (.xlsx)
@@ -170,19 +205,26 @@ export default function CadastroMetas() {
 
       {vazio ? (
         <Card><Empty>{pode ? 'Nenhuma base de metas ainda. Use “Subir nova base” e escolha a planilha (.xlsx) com a aba “base”.' : 'Nenhuma base de metas foi enviada ainda.'}</Empty></Card>
-      ) : (<>
-        <div className="inline-flex rounded-lg border border-[#e4e7ee] bg-white p-1 shadow-[0_1px_2px_rgba(16,24,40,0.04)]" role="tablist" aria-label="Seções do cadastro de metas">
-          {([['resumo', 'Resumo'], ['base', 'Base de metas'], ['isentos', `Sem meta nativa${isentos.length ? ` (${isentos.length})` : ''}`], ['historico', 'Histórico']] as [Aba, string][]).map(([k, t]) => (
-            <button key={k} role="tab" aria-selected={aba === k} onClick={() => setAba(k)}
-              className={'botao rounded-md px-4 py-1.5 text-sm ' + (aba === k ? 'bg-navy font-medium text-white shadow-sm' : 'text-slate-600 hover:text-ink')}>{t}</button>
-          ))}
-        </div>
+      ) : !apres && corpo()}
 
-        {aba === 'resumo' && <ResumoView resumo={resumo} onCliente={abrirCliente} />}
-        {aba === 'base' && <BaseView linhas={linhas} isentos={isentos} fl={fl} setFl={(f) => { setFl(f); setPagina(0) }} pagina={pagina} setPagina={setPagina} pode={pode} definir={definir} excluir={excluir} />}
-        {aba === 'isentos' && <IsentosView linhas={linhas} isentos={isentos} pode={pode} uid={profile?.id || ''} onMudou={recarregar} />}
-        {aba === 'historico' && <HistoricoView nomes={nomes} />}
-      </>)}
+      {apres && (
+        <div ref={palco} className="fixed inset-0 z-[45] overflow-auto bg-[#f5f6f9] px-10 py-8" style={{ cursor: barra ? 'default' : 'none' }}>
+          <div className="mx-auto max-w-[1800px] space-y-5 pb-20">
+            <div className="flex items-end justify-between gap-4">
+              <div><h1 className="text-[1.75rem] font-semibold tracking-tight text-ink">Cadastro de metas</h1>
+                <p className="text-sm text-slate-500">{imp?.arquivo || 'Base de metas'} · {linhas.length.toLocaleString('pt-BR')} linhas · {fmtPct1(resumo.total.pct)} das metas informadas</p></div>
+            </div>
+            {corpo()}
+          </div>
+          <div className={'fixed bottom-5 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-2xl bg-[#171a30]/92 p-1.5 text-white shadow-xl backdrop-blur transition-opacity duration-300 ' + (barra ? 'opacity-100' : 'pointer-events-none opacity-0')}>
+            <button className="botao rounded-xl px-3 py-2 text-sm hover:bg-white/15" onClick={() => irPara(-1)} aria-label="Aba anterior">◀</button>
+            <span className="min-w-[170px] px-2 text-center text-sm font-semibold">{{ resumo: 'Resumo', base: 'Base de metas', isentos: 'Sem meta nativa', historico: 'Histórico' }[aba]}<span className="ml-2 text-xs font-normal text-white/60">{ABAS_ORDEM.indexOf(aba) + 1}/{ABAS_ORDEM.length}</span></span>
+            <button className="botao rounded-xl px-3 py-2 text-sm hover:bg-white/15" onClick={() => irPara(1)} aria-label="Próxima aba">▶</button>
+            <span className="mx-1 h-6 w-px bg-white/20" />
+            <button className="botao rounded-xl px-3 py-2 text-xs font-semibold hover:bg-white/15" onClick={sair}>Sair (Esc)</button>
+          </div>
+        </div>
+      )}
 
       {envio && (
         <Modal title="Subir nova base de metas" onClose={() => !ocupado && setEnvio(null)} wide>
@@ -224,7 +266,7 @@ function ResumoView({ resumo, onCliente }: { resumo: Resumo; onCliente: (c: Linh
   // cards clicáveis: filtram a tabela de clientes (clicar de novo no card ativo volta para todos)
   const cartao = (k: FiltroResumo, filho: ReactNode, dica: string) => (
     <button type="button" onClick={() => setFiltro(filtro === k && k !== 'todos' ? 'todos' : k)} aria-pressed={filtro === k} title={dica}
-      className={'botao block rounded-xl text-left ' + (filtro === k ? 'ring-2 ring-turq ring-offset-2 ring-offset-[#f5f6f9]' : '')}>{filho}</button>
+      className={'botao block rounded-xl text-left ' + (filtro === k && k !== 'todos' ? 'ring-2 ring-turq ring-offset-2 ring-offset-[#f5f6f9]' : '')}>{filho}</button>
   )
   const rotulo = filtro === 'completos' ? `Com todas as metas informadas (${completos.length})` : filtro === 'pendentes' ? `Com metas faltando (${pendentes.length})` : ''
   return (
