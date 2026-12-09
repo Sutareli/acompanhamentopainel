@@ -249,12 +249,19 @@ export default function Equipe() {
         </form>}
         <div className="overflow-x-auto">
           <table className="w-full min-w-[560px] text-left text-sm">
-            <thead className="text-xs text-slate-500"><tr><th className="py-2">Nome</th><th>E-mail</th><th>Perfil</th><th>Situação</th><th></th></tr></thead>
+            <thead className="text-xs text-slate-500"><tr><th className="py-2">Nome</th><th>E-mail</th><th>Perfil</th><th title="Pode alterar metas e subir nova base no Cadastro de metas">Cadastro de metas</th><th>Situação</th><th></th></tr></thead>
             <tbody>
               {profiles.map((p) => (
                 <tr key={p.id} className="border-t border-slate-100">
                   <td className="py-2">{p.nome}</td><td>{p.email}</td>
                   <td><select className={inp + ' !w-auto !py-1'} value={p.perfil} disabled={!isGestor || p.id === profile!.id} onChange={(e) => patch(p.id, { perfil: e.target.value })}>{PERFIS.map((k) => <option key={k} value={k}>{PERFIL_LABEL[k as Perfil]}</option>)}</select></td>
+                  <td className="whitespace-nowrap text-xs">
+                    <select className={inp + ' !w-auto !py-1 !text-xs'} disabled={!isGestor || p.id === profile!.id || canAdmin(p.perfil)} title={canAdmin(p.perfil) ? 'Gestores já editam metas' : 'Edita: altera metas e sobe base · Só este módulo: entra direto no Cadastro de metas e não vê o resto da plataforma'}
+                      value={canAdmin(p.perfil) ? 'gestor' : p.so_metas ? 'so' : p.edita_metas ? 'edita' : 'nao'}
+                      onChange={(e) => patch(p.id, { edita_metas: e.target.value === 'edita' || e.target.value === 'so', so_metas: e.target.value === 'so' })}>
+                      {canAdmin(p.perfil) ? <option value="gestor">Edita (gestor)</option> : <><option value="nao">Não edita</option><option value="edita">Edita</option><option value="so">Edita · só este módulo</option></>}
+                    </select>
+                  </td>
                   <td>{p.id === profile!.id ? <Chip color="#16a34a">Você</Chip> : !isGestor ? <span className="text-xs text-slate-500">{p.ativo ? 'Ativo' : 'Inativo'}</span> : <button className={btnG + ' !px-3 !py-1 !text-xs'} onClick={() => patch(p.id, { ativo: !p.ativo })}>{p.ativo ? 'Ativo · desativar' : 'Inativo · reativar'}</button>}</td>
                   <td className="space-x-1 whitespace-nowrap text-right">{isGestor && p.id !== profile!.id && p.ativo && <button className={btnG + ' !px-3 !py-1 !text-xs'} onClick={() => senhaTemporaria(p)}>Senha temporária</button>}{isGestor && p.id !== profile!.id && <button className={btnG + ' !px-3 !py-1 !text-xs !border-red-200 !text-red-600 hover:!bg-red-50'} onClick={() => excluirUsuario(p)}>Excluir</button>}</td>
                 </tr>

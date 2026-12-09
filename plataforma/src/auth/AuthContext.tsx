@@ -47,7 +47,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [pendingLink, setPendingLink] = useState(link0.token)
 
   async function loadProfile(uid: string) {
-    const { data, error } = await supabase.from('profiles').select('id,nome,email,perfil,ativo,lidera_guardioes').eq('id', uid).maybeSingle()
+    const { data, error } = await supabase.from('profiles').select('id,nome,email,perfil,ativo,lidera_guardioes,edita_metas,so_metas').eq('id', uid).maybeSingle()
     if (error || !data) { setAuthError('Não foi possível carregar seu perfil. Verifique a conexão e tente novamente.'); return }
     if (!data.ativo) { setAuthError('Sua conta está desativada. Procure um Analista Sr da equipe.'); await supabase.auth.signOut(); return }
     setAuthError('')

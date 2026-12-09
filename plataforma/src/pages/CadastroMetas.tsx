@@ -1,0 +1,407 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { supabase } from '../lib/supabase'
+import { useAuth } from '../auth/AuthContext'
+import { canAdmin, fmtDateTime } from '../lib/rules'
+import { lerXlsxComFormato } from '../lib/xlsx'
+import { clienteDe, fmtMes, fmtMeta, fmtPct1, gerarXlsx, LinhaMeta, LinhaResumo, linhasDaPlanilha, metaVazia, parseMeta, pilarDe, Resumo, resumir, ValorMeta } from '../lib/cadmetas'
+import { confirmar } from '../components/Confirm'
+import { btnG, btnP, btnSm, Card, Empty, inp, Kpi, Modal, Msg } from '../components/ui'
+
+type Aba = 'resumo' | 'base' | 'historico'
+interface Imp { arquivo: string | null; linhas: number; criado_por: string | null; criado_em: string }
+interface Hist { id: number; campanha: string | null; kpi: string | null; produto: string | null; de: ValorMeta; para: ValorMeta; usuario: string | null; em: string }
+const POR_PAGINA = 100
+const VERDE = '#059669'
+
+/** Carrega a base inteira em blocos de 1.000 (limite por consulta do banco). */
+async function carregarBase(): Promise<LinhaMeta[]> {
+  const out: LinhaMeta[] = []
+  for (let de = 0; ; de += 1000) {
+    const r = await supabase.from('cadmetas_base').select('id,linha,campanha,kpi,meta_num,meta_txt,meta_fmt,mes,periodo,produto,tipo,atualizado_em,atualizado_por').order('linha').order('id').range(de, de + 999)
+    if (r.error) throw new Error(r.error.message)
+    out.push(...((r.data || []) as LinhaMeta[]))
+    if (!r.data || r.data.length < 1000) break
+  }
+  return out
+}
+
+/** Cadastro de metas: base campanha × KPI, resumo automático por pilar e cliente, edição por filtro, nova base e download. */
+export default function CadastroMetas() {
+  const { profile } = useAuth()
+  const pode = !!profile && (canAdmin(profile.perfil) || !!profile.edita_metas || !!profile.so_metas)   // espelha pode_cadmetas() no banco
+  const [linhas, setLinhas] = useState<LinhaMeta[] | null>(null)
+  const [imp, setImp] = useState<Imp | null>(null)
+  const [nomes, setNomes] = useState<Record<string, string>>({})
+  const [err, setErr] = useState(''); const [msg, setMsg] = useState('')
+  const [aba, setAba] = useState<Aba>('resumo')
+  const [fl, setFl] = useState({ pilar: '', cliente: '', kpi: '', q: '', semMeta: false })
+  const [pagina, setPagina] = useState(0)
+  const [envio, setEnvio] = useState<{ arquivo: string; linhas: LinhaMeta[]; aba: string; avisos: string[]; resumo: Resumo } | null>(null)
+  const [ocupado, setOcupado] = useState('')
+  const arq = useRef<HTMLInputElement>(null)
+
+  const recarregar = useCallback(async () => {
+    try {
+      setErr('')
+      const [b, i, p] = await Promise.all([
+        carregarBase(),
+        supabase.from('cadmetas_importacoes').select('arquivo,linhas,criado_por,criado_em').order('criado_em', { ascending: false }).limit(1),
+        supabase.from('profiles').select('id,nome'),
+      ])
+      setLinhas(b); setImp(((i.data || [])[0] as Imp) || null)
+      setNomes(Object.fromEntries(((p.data || []) as { id: string; nome: string }[]).map((x) => [x.id, x.nome])))
+    } catch (e) { setErr((e as Error).message); setLinhas((l) => l ?? []) }
+  }, [])
+  useEffect(() => { recarregar() }, [recarregar])
+  useEffect(() => {   // quem divide a gestão vê as mudanças do outro ao voltar para a aba
+    const f = () => document.visibilityState === 'visible' && recarregar()
+    document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f)
+  }, [recarregar])
+
+  const resumo = useMemo(() => resumir(linhas || []), [linhas])
+  const ultimaEdicao = useMemo(() => (linhas || []).reduce<LinhaMeta | null>((a, l) => (!a || (l.atualizado_em || '') > (a.atualizado_em || '') ? l : a), null), [linhas])
+
+  function baixar() {
+    if (!linhas?.length) return
+    const blob = gerarXlsx(linhas, resumo)
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob)
+    a.download = `Metas_rocco_${new Date().toLocaleDateString('en-CA')}.xlsx`; a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000)
+  }
+
+  async function escolherArquivo(f: File) {
+    setErr(''); setMsg(''); setOcupado('Lendo a planilha…')
+    try {
+      const abas = await lerXlsxComFormato(await f.arrayBuffer())
+      const r = linhasDaPlanilha(abas)
+      if (!r.linhas.length) throw new Error('A aba "' + r.aba + '" não tem linhas de meta.')
+      setEnvio({ arquivo: f.name, linhas: r.linhas, aba: r.aba, avisos: r.avisos, resumo: resumir(r.linhas) })
+    } catch (e) { setErr((e as Error).message) } finally { setOcupado(''); if (arq.current) arq.current.value = '' }
+  }
+  async function substituir() {
+    if (!envio) return
+    setOcupado('Enviando a nova base…'); setErr('')
+    const p_linhas = envio.linhas.map(({ id: _i, atualizado_em: _a, atualizado_por: _p, ...l }) => l)
+    const r = await supabase.rpc('cadmetas_substituir', { p_arquivo: envio.arquivo, p_linhas })
+    setOcupado('')
+    if (r.error) return setErr(r.error.message)
+    setEnvio(null); setMsg(`Base atualizada: ${(r.data as number).toLocaleString('pt-BR')} linhas de “${envio.arquivo}”.`); recarregar()
+  }
+
+  /** Grava a meta (uma linha ou várias). */
+  async function definir(ids: number[], v: ValorMeta): Promise<string | null> {
+    const r = await supabase.rpc('cadmetas_definir', { p_ids: ids, p_num: v.num, p_txt: v.txt, p_fmt: v.fmt })
+    if (r.error) return r.error.message
+    setLinhas((ls) => (ls || []).map((l) => (l.id !== undefined && ids.includes(l.id) ? { ...l, meta_num: v.num, meta_txt: v.txt, meta_fmt: v.fmt, atualizado_em: new Date().toISOString(), atualizado_por: profile?.id } : l)))
+    return null
+  }
+
+  const abrirCliente = (c: LinhaResumo) => { setFl({ pilar: c.pilar, cliente: c.cliente, kpi: '', q: '', semMeta: c.informadas < c.indicadores }); setPagina(0); setAba('base') }
+
+  if (!linhas) return <p className="py-10 text-center text-slate-500">Carregando o cadastro de metas…</p>
+  const vazio = !linhas.length
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1>Cadastro de metas</h1>
+          <p className="text-sm">
+            {imp ? <>Base de <b className="font-medium text-ink">{imp.arquivo || 'planilha'}</b> enviada em {fmtDateTime(imp.criado_em)}{imp.criado_por && nomes[imp.criado_por] ? ` por ${nomes[imp.criado_por]}` : ''} · {linhas.length.toLocaleString('pt-BR')} linhas</> : 'Nenhuma base enviada ainda.'}
+            {ultimaEdicao?.atualizado_em && imp && ultimaEdicao.atualizado_em > imp.criado_em && <> · última alteração {fmtDateTime(ultimaEdicao.atualizado_em)}{ultimaEdicao.atualizado_por && nomes[ultimaEdicao.atualizado_por] ? ` (${nomes[ultimaEdicao.atualizado_por]})` : ''}</>}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button className={btnG} onClick={baixar} disabled={vazio}>
+            <svg aria-hidden width="15" height="15" viewBox="0 0 16 16"><path d="M8 2v8m0 0L5 7m3 3 3-3M3 12.5h10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            Baixar base (.xlsx)
+          </button>
+          {pode && <button className={btnP} onClick={() => arq.current?.click()} disabled={!!ocupado}>
+            <svg aria-hidden width="15" height="15" viewBox="0 0 16 16"><path d="M8 11V3m0 0L5 6m3-3 3 3M3 12.5h10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            Subir nova base
+          </button>}
+          <input ref={arq} type="file" accept=".xlsx" hidden onChange={(e) => e.target.files?.[0] && escolherArquivo(e.target.files[0])} />
+        </div>
+      </div>
+
+      {err && <Msg kind="erro">{err}</Msg>}
+      {msg && <Msg kind="ok">{msg}</Msg>}
+      {ocupado && <Msg kind="aviso">{ocupado}</Msg>}
+
+      {vazio ? (
+        <Card><Empty>{pode ? 'Nenhuma base de metas ainda. Use “Subir nova base” e escolha a planilha (.xlsx) com a aba “base”.' : 'Nenhuma base de metas foi enviada ainda.'}</Empty></Card>
+      ) : (<>
+        <div className="inline-flex rounded-lg border border-[#e4e7ee] bg-white p-1 shadow-[0_1px_2px_rgba(16,24,40,0.04)]" role="tablist" aria-label="Seções do cadastro de metas">
+          {([['resumo', 'Resumo'], ['base', 'Base de metas'], ['historico', 'Histórico']] as [Aba, string][]).map(([k, t]) => (
+            <button key={k} role="tab" aria-selected={aba === k} onClick={() => setAba(k)}
+              className={'botao rounded-md px-4 py-1.5 text-sm ' + (aba === k ? 'bg-navy font-medium text-white shadow-sm' : 'text-slate-600 hover:text-ink')}>{t}</button>
+          ))}
+        </div>
+
+        {aba === 'resumo' && <ResumoView resumo={resumo} onCliente={abrirCliente} />}
+        {aba === 'base' && <BaseView linhas={linhas} fl={fl} setFl={(f) => { setFl(f); setPagina(0) }} pagina={pagina} setPagina={setPagina} pode={pode} definir={definir} />}
+        {aba === 'historico' && <HistoricoView nomes={nomes} />}
+      </>)}
+
+      {envio && (
+        <Modal title="Subir nova base de metas" onClose={() => !ocupado && setEnvio(null)} wide>
+          <div className="space-y-4 text-sm">
+            <p>Arquivo <b>{envio.arquivo}</b> · aba <b>{envio.aba}</b> · <b>{envio.linhas.length.toLocaleString('pt-BR')}</b> linhas.</p>
+            {envio.avisos.map((a) => <Msg key={a} kind="aviso">{a}</Msg>)}
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <Kpi label="Indicadores" value={envio.resumo.total.indicadores} />
+              <Kpi label="Metas informadas" value={envio.resumo.total.informadas} color={VERDE} />
+              <Kpi label="% informadas" value={fmtPct1(envio.resumo.total.pct)} color="#4f46b5" />
+              <Kpi label="Clientes" value={envio.resumo.clientes.length} />
+            </div>
+            <Msg kind="aviso">A base atual ({linhas.length.toLocaleString('pt-BR')} linhas) será <b>substituída inteira</b> por esta planilha, incluindo metas ajustadas aqui na tela. Se quiser guardar a atual, baixe antes.</Msg>
+            <div className="flex flex-wrap justify-end gap-2">
+              {!vazio && <button className={btnG} onClick={baixar} disabled={!!ocupado}>Baixar a base atual antes</button>}
+              <button className={btnG} onClick={() => setEnvio(null)} disabled={!!ocupado}>Cancelar</button>
+              <button className={btnP} onClick={substituir} disabled={!!ocupado}>{ocupado ? 'Enviando…' : 'Substituir a base'}</button>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </div>
+  )
+}
+
+/* ---------------- Resumo (réplica da tabela da planilha) ---------------- */
+function ResumoView({ resumo, onCliente }: { resumo: Resumo; onCliente: (c: LinhaResumo) => void }) {
+  const faltam = resumo.total.indicadores - resumo.total.informadas
+  return (
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Kpi label="% metas informadas" value={fmtPct1(resumo.total.pct)} pct={resumo.total.pct * 100} color="#4f46b5" />
+        <Kpi label="Indicadores" value={resumo.total.indicadores.toLocaleString('pt-BR')} sub={`${resumo.clientes.length} clientes`} />
+        <Kpi label="Metas informadas" value={resumo.total.informadas.toLocaleString('pt-BR')} color={VERDE} />
+        <Kpi label="Sem meta" value={faltam.toLocaleString('pt-BR')} color={faltam ? '#dc2626' : VERDE} sub={faltam ? 'clique num cliente para ver quais' : 'tudo informado'} />
+      </div>
+      <Card className="!p-0 overflow-hidden">
+        <TabelaResumo titulo="Por pilar" linhas={resumo.pilares} total={resumo.total} comCliente={false} />
+      </Card>
+      <Card className="!p-0 overflow-hidden">
+        <TabelaResumo titulo="Por cliente" sub="Clique num cliente para abrir os indicadores dele na base." linhas={resumo.clientes} total={resumo.total} comCliente onLinha={onCliente} />
+      </Card>
+      <p className="text-xs text-slate-500">Regra do cálculo: cada indicador (KPI) conta uma vez por cliente. A meta só conta como informada quando <b>todas</b> as campanhas daquele indicador têm meta; vazio ou traço (—) contam como sem meta.</p>
+    </div>
+  )
+}
+
+function TabelaResumo({ titulo, sub, linhas, total, comCliente, onLinha }: { titulo: string; sub?: string; linhas: LinhaResumo[]; total: LinhaResumo; comCliente: boolean; onLinha?: (l: LinhaResumo) => void }) {
+  const th = 'px-4 py-2.5 font-semibold'
+  return (
+    <div>
+      <div className="flex flex-wrap items-baseline justify-between gap-2 px-5 pb-3 pt-4">
+        <h2 className="text-sm font-semibold text-ink">{titulo}</h2>{sub && <span className="text-xs text-slate-500">{sub}</span>}
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[620px] text-sm">
+          <thead><tr className="border-y border-[#e9ebf1]">
+            <th className={th + ' w-24'}>Pilar</th>{comCliente && <th className={th + ' text-left'}>Cliente</th>}
+            <th className={th}>Quantidade de indicadores</th><th className={th}>Metas informadas</th><th className={th + ' w-56'}>% Metas informadas</th>
+          </tr></thead>
+          <tbody>
+            {linhas.map((l, i) => {
+              const cheio = l.pct >= 0.99995, nova = i > 0 && linhas[i - 1].pilar !== l.pilar
+              return (
+                <tr key={l.pilar + l.cliente} onClick={onLinha ? () => onLinha(l) : undefined} tabIndex={onLinha ? 0 : undefined}
+                  onKeyDown={onLinha ? (e) => e.key === 'Enter' && onLinha(l) : undefined}
+                  className={'border-b border-[#f0f1f5] ' + (nova ? 'border-t-2 border-t-[#e4e7ee] ' : '') + (onLinha ? 'cursor-pointer focus:outline-none focus-visible:bg-[#f5f6fb]' : '')}
+                  title={onLinha ? (l.informadas < l.indicadores ? `Ver os ${l.indicadores - l.informadas} indicadores sem meta de ${l.cliente}` : `Ver os indicadores de ${l.cliente}`) : undefined}>
+                  <td className="px-4 py-2"><span className="inline-block rounded-md bg-[#f1f2f7] px-2 py-0.5 text-[11px] font-semibold tracking-wide text-slate-600">{l.pilar}</span></td>
+                  {comCliente && <td className="px-4 py-2 text-left font-medium text-ink">{l.cliente}</td>}
+                  <td className="px-4 py-2 tabular-nums">{l.indicadores}</td>
+                  <td className="px-4 py-2 tabular-nums">{l.informadas}</td>
+                  <td className="px-4 py-2">
+                    <div className="mx-auto flex max-w-[190px] items-center gap-2.5">
+                      <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#eceef3]"><span className="barra-progresso block h-full w-full rounded-full" style={{ transform: `scaleX(${l.pct})`, background: cheio ? VERDE : l.pct >= 0.8 ? '#4f46b5' : '#d97706' }} /></span>
+                      <span className={'w-14 text-right tabular-nums ' + (cheio ? 'font-semibold' : 'text-ink')} style={cheio ? { color: VERDE } : undefined}>{fmtPct1(l.pct)}</span>
+                    </div>
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+          <tfoot><tr className="bg-[#1d2230] text-white">
+            <td className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.08em]" colSpan={comCliente ? 2 : 1}>Total</td>
+            <td className="px-4 py-2.5 font-semibold tabular-nums">{total.indicadores}</td>
+            <td className="px-4 py-2.5 font-semibold tabular-nums">{total.informadas}</td>
+            <td className="px-4 py-2.5"><span className="mx-auto block max-w-[190px] text-right font-semibold tabular-nums">{fmtPct1(total.pct)}</span></td>
+          </tr></tfoot>
+        </table>
+      </div>
+    </div>
+  )
+}
+
+/* ---------------- Base (tabela igual à planilha, com filtro e edição) ---------------- */
+type Filtro = { pilar: string; cliente: string; kpi: string; q: string; semMeta: boolean }
+function BaseView({ linhas, fl, setFl, pagina, setPagina, pode, definir }: {
+  linhas: LinhaMeta[]; fl: Filtro; setFl: (f: Filtro) => void; pagina: number; setPagina: (n: number) => void; pode: boolean; definir: (ids: number[], v: ValorMeta) => Promise<string | null>
+}) {
+  const pilares = useMemo(() => [...new Set<string>(linhas.map((l) => pilarDe(l.tipo)))].sort(), [linhas])
+  const clientes = useMemo(() => [...new Set<string>(linhas.filter((l) => !fl.pilar || pilarDe(l.tipo) === fl.pilar).map((l) => clienteDe(l.produto)))].sort((a, b) => a.localeCompare(b, 'pt-BR')), [linhas, fl.pilar])
+  const base1 = useMemo(() => linhas.filter((l) => (!fl.pilar || pilarDe(l.tipo) === fl.pilar) && (!fl.cliente || clienteDe(l.produto) === fl.cliente)), [linhas, fl.pilar, fl.cliente])
+  const kpis = useMemo(() => [...new Set<string>(base1.map((l) => l.kpi || '').filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR')), [base1])
+  const q = fl.q.trim().toLowerCase()
+  const lista = useMemo(() => base1.filter((l) => (!fl.kpi || l.kpi === fl.kpi) && (!q || (l.campanha || '').toLowerCase().includes(q) || (l.kpi || '').toLowerCase().includes(q)) && (!fl.semMeta || metaVazia(l))), [base1, fl.kpi, q, fl.semMeta])
+  const paginas = Math.max(1, Math.ceil(lista.length / POR_PAGINA))
+  const pag = Math.min(pagina, paginas - 1)
+  const vis = lista.slice(pag * POR_PAGINA, (pag + 1) * POR_PAGINA)
+  const filtrado = !!(fl.pilar || fl.cliente || fl.kpi || q || fl.semMeta)
+  const semMetaN = useMemo(() => lista.filter(metaVazia).length, [lista])
+
+  return (
+    <div className="space-y-4">
+      <Card className="!p-4">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-[120px_1fr_1fr_1.2fr_auto]">
+          <select aria-label="Pilar" className={inp} value={fl.pilar} onChange={(e) => setFl({ ...fl, pilar: e.target.value, cliente: '', kpi: '' })}><option value="">Todos os pilares</option>{pilares.map((p) => <option key={p}>{p}</option>)}</select>
+          <select aria-label="Cliente" className={inp} value={fl.cliente} onChange={(e) => setFl({ ...fl, cliente: e.target.value, kpi: '' })}><option value="">Todos os clientes</option>{clientes.map((c) => <option key={c}>{c}</option>)}</select>
+          <select aria-label="Indicador" className={inp} value={fl.kpi} onChange={(e) => setFl({ ...fl, kpi: e.target.value })}><option value="">Todos os indicadores</option>{kpis.map((k) => <option key={k}>{k}</option>)}</select>
+          <input aria-label="Pesquisar" className={inp} placeholder="Pesquisar campanha ou indicador…" value={fl.q} onChange={(e) => setFl({ ...fl, q: e.target.value })} />
+          <label className="flex items-center gap-2 whitespace-nowrap rounded-lg border border-[#d9dce5] bg-white px-3 text-sm text-slate-700">
+            <input type="checkbox" checked={fl.semMeta} onChange={(e) => setFl({ ...fl, semMeta: e.target.checked })} /> Só sem meta
+          </label>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+          <span><b className="font-semibold text-ink tabular-nums">{lista.length.toLocaleString('pt-BR')}</b> linhas{filtrado ? ' no filtro' : ''} · <span className={semMetaN ? 'text-amber-700' : ''}>{semMetaN.toLocaleString('pt-BR')} sem meta</span></span>
+          {filtrado && <button className="font-medium text-turq hover:underline" onClick={() => setFl({ pilar: '', cliente: '', kpi: '', q: '', semMeta: false })}>Limpar filtros</button>}
+        </div>
+        {pode && lista.length > 0 && <EmLote lista={lista} filtrado={filtrado} definir={definir} />}
+      </Card>
+
+      <Card className="!p-0 overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[1000px] text-sm">
+            <thead><tr className="border-b border-[#e9ebf1]">
+              {['Campanha WFM', 'KPI', 'Meta', 'Mês', 'Período específico', 'Produto', 'Tipo'].map((h, i) => <th key={h} className={'px-3 py-2.5 font-semibold ' + (i < 2 ? 'text-left' : '')}>{h}</th>)}
+            </tr></thead>
+            <tbody>
+              {vis.map((l) => (
+                <tr key={l.id} className="border-b border-[#f0f1f5]">
+                  <td className="max-w-[340px] px-3 py-2 text-left text-[13px] text-slate-700"><span className="line-clamp-2" title={l.campanha || ''}>{l.campanha || '—'}</span></td>
+                  <td className="px-3 py-2 text-left text-[13px] font-medium text-ink">{l.kpi || '—'}</td>
+                  <td className="w-[170px] px-3 py-1.5"><CelulaMeta l={l} pode={pode} definir={definir} /></td>
+                  <td className="px-3 py-2 text-[13px] text-slate-600">{fmtMes(l.mes)}</td>
+                  <td className="px-3 py-2 text-[13px] text-slate-600">{l.periodo || ''}</td>
+                  <td className="px-3 py-2 text-[13px] text-slate-600">{l.produto}</td>
+                  <td className="px-3 py-2"><span className="rounded-md bg-[#f1f2f7] px-2 py-0.5 text-[11px] font-semibold text-slate-600">{l.tipo}</span></td>
+                </tr>
+              ))}
+              {!vis.length && <tr><td colSpan={7} className="px-3 py-10 text-center text-slate-500">Nenhuma linha neste filtro.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+        {paginas > 1 && (
+          <div className="flex items-center justify-between border-t border-[#eef0f4] px-4 py-2.5 text-xs text-slate-500">
+            <span>Linhas {(pag * POR_PAGINA + 1).toLocaleString('pt-BR')}–{Math.min(lista.length, (pag + 1) * POR_PAGINA).toLocaleString('pt-BR')} de {lista.length.toLocaleString('pt-BR')}</span>
+            <span className="flex items-center gap-1.5">
+              <button className={btnG + ' ' + btnSm} disabled={pag === 0} onClick={() => setPagina(pag - 1)}>Anterior</button>
+              <span className="px-1 tabular-nums">{pag + 1} / {paginas}</span>
+              <button className={btnG + ' ' + btnSm} disabled={pag >= paginas - 1} onClick={() => setPagina(pag + 1)}>Próxima</button>
+            </span>
+          </div>
+        )}
+      </Card>
+    </div>
+  )
+}
+
+/** Mesma meta para todas as linhas do filtro (ex.: o mesmo KPI em todas as campanhas de um cliente). */
+function EmLote({ lista, filtrado, definir }: { lista: LinhaMeta[]; filtrado: boolean; definir: (ids: number[], v: ValorMeta) => Promise<string | null> }) {
+  const [txt, setTxt] = useState(''); const [busy, setBusy] = useState(false); const [res, setRes] = useState<{ ok: boolean; t: string } | null>(null)
+  const fmtComum = useMemo(() => { const c = new Map<string, number>(); lista.forEach((l) => l.meta_fmt && c.set(l.meta_fmt, (c.get(l.meta_fmt) || 0) + 1)); return [...c.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || null }, [lista])
+  const v = parseMeta(txt, fmtComum); const prev = fmtMeta(v)
+  async function aplicar() {
+    const ids = lista.map((l) => l.id!).filter((x) => x !== undefined)
+    const ok = await confirmar({ titulo: 'Alterar várias metas?', mensagem: <>A meta de <b>{ids.length.toLocaleString('pt-BR')} linhas</b>{filtrado ? ' (as do filtro atual)' : ' (a base inteira!)'} vai ficar <b>{prev || 'sem meta'}</b>. A mudança fica registrada no Histórico.</>, confirmar: `Aplicar a ${ids.length.toLocaleString('pt-BR')} linhas`, perigo: !filtrado })
+    if (!ok) return
+    setBusy(true); setRes(null)
+    const e = await definir(ids, v)
+    setBusy(false); setRes(e ? { ok: false, t: e } : { ok: true, t: `Meta aplicada a ${ids.length.toLocaleString('pt-BR')} linhas.` }); if (!e) setTxt('')
+  }
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#eef0f4] pt-3 text-sm">
+      <span className="text-[13px] font-medium text-slate-600">Alterar a meta de {filtrado ? 'todas as linhas do filtro' : 'todas as linhas'}:</span>
+      <input className={inp + ' !w-56'} placeholder="ex.: 85% · 00:04:30 · 650" value={txt} onChange={(e) => { setTxt(e.target.value); setRes(null) }} onKeyDown={(e) => e.key === 'Enter' && txt.trim() && aplicar()} aria-label="Nova meta para as linhas filtradas" />
+      {txt.trim() && <span className="text-xs text-slate-500">vai ficar <b className="text-ink">{prev || 'sem meta'}</b></span>}
+      <button className={btnP + ' ' + btnSm} disabled={busy || !txt.trim()} onClick={aplicar}>{busy ? 'Aplicando…' : `Aplicar a ${lista.length.toLocaleString('pt-BR')} linhas`}</button>
+      {res && <span className={'text-xs font-medium ' + (res.ok ? 'text-emerald-700' : 'text-red-600')}>{res.t}</span>}
+    </div>
+  )
+}
+
+/** Célula da meta: clique para editar; Enter salva, Esc cancela. Mostra como vai ficar antes de salvar. */
+function CelulaMeta({ l, pode, definir }: { l: LinhaMeta; pode: boolean; definir: (ids: number[], v: ValorMeta) => Promise<string | null> }) {
+  const [ed, setEd] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [erro, setErro] = useState('')
+  const atual = fmtMeta(l), vaz = metaVazia(l)
+  if (ed === null) {
+    const conteudo = vaz ? <span className="text-[12px] font-medium text-amber-700">{atual === '' ? 'sem meta' : atual + ' · sem meta'}</span> : <span className="font-medium tabular-nums text-ink">{atual}</span>
+    return pode
+      ? <button className="botao group flex w-full items-center justify-center gap-1.5 rounded-md px-2 py-1 hover:bg-[#f3f4f9]" onClick={() => { setEd(vaz ? '' : atual); setErro('') }} title="Clique para alterar a meta">
+          {conteudo}<svg aria-hidden width="11" height="11" viewBox="0 0 16 16" className="text-slate-300 opacity-0 transition-opacity group-hover:opacity-100"><path d="M11.5 2.5l2 2L6 12H4v-2l7.5-7.5Z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" /></svg>
+        </button>
+      : conteudo
+  }
+  const v = parseMeta(ed, l.meta_fmt)
+  async function salvar() {
+    if (fmtMeta(v) === atual && v.num === l.meta_num && v.txt === l.meta_txt) { setEd(null); return }
+    setBusy(true); const e = await definir([l.id!], v); setBusy(false)
+    if (e) setErro(e); else setEd(null)
+  }
+  return (
+    <div className="text-left">
+      <input autoFocus className={inp + ' !px-2 !py-1 text-center'} value={ed} disabled={busy} aria-label={`Meta de ${l.kpi}`}
+        onChange={(e) => { setEd(e.target.value); setErro('') }} onBlur={() => !busy && salvar()}
+        onKeyDown={(e) => { if (e.key === 'Enter') salvar(); if (e.key === 'Escape') setEd(null) }} />
+      <div className={'mt-0.5 text-center text-[10.5px] ' + (erro ? 'text-red-600' : 'text-slate-500')}>{erro || (busy ? 'salvando…' : <>fica <b className="text-ink">{fmtMeta(v) || 'sem meta'}</b> · Enter salva</>)}</div>
+    </div>
+  )
+}
+
+/* ---------------- Histórico ---------------- */
+function HistoricoView({ nomes }: { nomes: Record<string, string> }) {
+  const [h, setH] = useState<Hist[] | null>(null); const [imps, setImps] = useState<Imp[]>([])
+  useEffect(() => {
+    Promise.all([
+      supabase.from('cadmetas_historico').select('id,campanha,kpi,produto,de,para,usuario,em').order('em', { ascending: false }).limit(300),
+      supabase.from('cadmetas_importacoes').select('arquivo,linhas,criado_por,criado_em').order('criado_em', { ascending: false }).limit(20),
+    ]).then(([a, b]) => { setH((a.data || []) as Hist[]); setImps((b.data || []) as Imp[]) })
+  }, [])
+  if (!h) return <p className="py-6 text-center text-slate-500">Carregando histórico…</p>
+  return (
+    <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
+      <Card className="!p-0 overflow-hidden">
+        <div className="px-5 pb-3 pt-4"><h2 className="text-sm font-semibold text-ink">Metas alteradas</h2><p className="text-xs text-slate-500">As 300 alterações mais recentes, feitas aqui na tela.</p></div>
+        {!h.length ? <div className="px-5 pb-5"><Empty>Nenhuma meta alterada pela tela ainda.</Empty></div> : (
+          <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-sm">
+            <thead><tr className="border-y border-[#e9ebf1]"><th className="px-3 py-2.5 font-semibold">Quando</th><th className="px-3 py-2.5 font-semibold">Quem</th><th className="px-3 py-2.5 text-left font-semibold">Indicador</th><th className="px-3 py-2.5 font-semibold">De</th><th className="px-3 py-2.5 font-semibold">Para</th></tr></thead>
+            <tbody>{h.map((x) => (
+              <tr key={x.id} className="border-b border-[#f0f1f5]">
+                <td className="whitespace-nowrap px-3 py-2 text-[12.5px] text-slate-600">{fmtDateTime(x.em)}</td>
+                <td className="px-3 py-2 text-[12.5px]">{(x.usuario && nomes[x.usuario]) || '—'}</td>
+                <td className="px-3 py-2 text-left text-[12.5px]"><b className="font-medium text-ink">{x.kpi}</b><span className="block max-w-[320px] truncate text-slate-500" title={x.campanha || ''}>{clienteDe(x.produto)} · {x.campanha}</span></td>
+                <td className="px-3 py-2 text-[12.5px] text-slate-500 line-through decoration-slate-300">{fmtMeta(x.de) || 'sem meta'}</td>
+                <td className="px-3 py-2 text-[12.5px] font-semibold text-ink">{fmtMeta(x.para) || 'sem meta'}</td>
+              </tr>
+            ))}</tbody>
+          </table></div>
+        )}
+      </Card>
+      <Card>
+        <h2 className="text-sm font-semibold text-ink">Bases enviadas</h2>
+        <ul className="mt-3 space-y-2.5 text-[12.5px]">
+          {imps.map((i, k) => (
+            <li key={k} className="border-l-2 border-[#e4e7ee] pl-3">
+              <b className="block truncate font-medium text-ink" title={i.arquivo || ''}>{i.arquivo || 'planilha'}</b>
+              <span className="text-slate-500">{fmtDateTime(i.criado_em)} · {i.linhas.toLocaleString('pt-BR')} linhas{i.criado_por && nomes[i.criado_por] ? ` · ${nomes[i.criado_por]}` : ''}</span>
+            </li>
+          ))}
+          {!imps.length && <li className="text-slate-500">Nenhuma ainda.</li>}
+        </ul>
+      </Card>
+    </div>
+  )
+}

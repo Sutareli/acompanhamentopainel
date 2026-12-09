@@ -23,7 +23,7 @@ export function EscolherVerComo({ onClose, onEscolhido }: { onClose: () => void;
   const [erro, setErro] = useState('')
   const [busca, setBusca] = useState('')
   useEffect(() => {
-    supabase.from('profiles').select('id,nome,email,perfil,ativo,lidera_guardioes').eq('ativo', true).order('nome').then(({ data, error }) => {
+    supabase.from('profiles').select('id,nome,email,perfil,ativo,lidera_guardioes,edita_metas,so_metas').eq('ativo', true).order('nome').then(({ data, error }) => {
       if (error) setErro(error.message); else setPessoas(((data as Prof[]) || []).filter((p) => p.id !== realProfile?.id))
     })
   }, [realProfile?.id])
