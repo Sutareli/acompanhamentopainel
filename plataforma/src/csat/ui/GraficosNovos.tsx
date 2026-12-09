@@ -150,19 +150,64 @@ export function ColunasMesMes({ nomes, ant, atual, rotAnt, rotRef }: { nomes: st
 }
 
 /** Linhas dos últimos 6 meses: C-SAT (roxo) e % de negativas (vermelho) */
-export function LinhasMeses({ rotulos, csat, neg }: { rotulos: string[]; csat: (number | null)[]; neg: (number | null)[] }) {
-  const W = 460, H = 214, l = 34, r = 16, t = 18, b = 40, aw = W - l - r, ah = H - t - b, n = rotulos.length
-  const xs = (i: number) => l + (i / Math.max(1, n - 1)) * aw, ys = (v: number) => t + (1 - v) * ah
-  const serie = (v: (number | null)[], cor: string) => {
-    let d = ''; v.forEach((x, i) => { if (x !== null) d += (d && v[i - 1] !== null && i > 0 ? 'L' : 'M') + xs(i).toFixed(1) + ' ' + ys(x).toFixed(1) })
-    return <g>{<path d={d} fill="none" stroke={cor} strokeWidth="2.5" />}{v.map((x, i) => x !== null && <g key={i}><circle cx={xs(i)} cy={ys(x)} r="4" fill={cor} stroke="#fff" strokeWidth="1.5" /><text x={xs(i)} y={ys(x) - 8} textAnchor="middle" fontSize="9" fontWeight="700" fill={cor}>{pc(x)}</text></g>)}</g>
-  }
+/** Evolução mensal do C-SAT: área suave em degradê, etiqueta por mês e o último mês em destaque com a variação. */
+export function LinhasMeses({ rotulos, csat }: { rotulos: string[]; csat: (number | null)[]; neg?: (number | null)[] }) {
+  // começa no primeiro mês com resposta (meses vazios no início só ocupariam espaço)
+  const ini = Math.max(0, csat.findIndex((v) => v !== null))
+  const rs = csat.some((v) => v !== null) ? rotulos.slice(ini) : rotulos
+  const vs = csat.some((v) => v !== null) ? csat.slice(ini) : csat
+  const n = rs.length
+  const W = 460, H = 220, l = 34, r = 26, t = 34, b = 30, aw = W - l - r, ah = H - t - b
+  const pad = 24   // folga nas pontas: etiquetas não encostam no eixo
+  const xs = (i: number) => (n <= 1 ? l + aw / 2 : l + pad + (i / (n - 1)) * (aw - pad * 2))
+  const ys = (v: number) => t + (1 - v) * ah
+  const pts = vs.map((v, i) => (v === null ? null : { x: xs(i), y: ys(v), v, i })).filter(Boolean) as { x: number; y: number; v: number; i: number }[]
+  // curva suave (monotônica) entre pontos consecutivos; mês sem dado quebra a linha
+  const trechos: (typeof pts)[] = []
+  pts.forEach((p, k) => { if (k && p.i === pts[k - 1].i + 1) trechos[trechos.length - 1].push(p); else trechos.push([p]) })
+  const curva = (q: typeof pts) => q.map((p, k) => {
+    if (!k) return `M${p.x.toFixed(1)} ${p.y.toFixed(1)}`
+    const a = q[k - 1], dx = (p.x - a.x) / 2.6
+    return `C${(a.x + dx).toFixed(1)} ${a.y.toFixed(1)} ${(p.x - dx).toFixed(1)} ${p.y.toFixed(1)} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`
+  }).join(' ')
+  const ult = pts[pts.length - 1], ant = pts.length > 1 ? pts[pts.length - 2] : null
+  const dif = ult && ant ? Math.round((ult.v - ant.v) * 100) : null
+  const COR = '#6A2FC9'
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img">
-      {[0, 0.25, 0.5, 0.75, 1].map((g) => <g key={g}><line x1={l} x2={W - r} y1={ys(g)} y2={ys(g)} stroke={GRADE} /><text x={l - 5} y={ys(g) + 3} textAnchor="end" fontSize="9" fill={TXT}>{Math.round(g * 100)}%</text></g>)}
-      {serie(csat, '#6A2FC9')}{serie(neg, '#DC2626')}
-      {rotulos.map((x, i) => <text key={i} x={xs(i)} y={H - 20} textAnchor="middle" fontSize="9" fill={TXT}>{x}</text>)}
-      <g fontSize="9" fill={TXT}><line x1={W / 2 - 60} x2={W / 2 - 46} y1={H - 6} y2={H - 6} stroke="#6A2FC9" strokeWidth="2.5" /><text x={W / 2 - 42} y={H - 3}>C-SAT</text><line x1={W / 2 + 10} x2={W / 2 + 24} y1={H - 6} y2={H - 6} stroke="#DC2626" strokeWidth="2.5" /><text x={W / 2 + 28} y={H - 3}>% Negativas</text></g>
-    </svg>
+    <div className="relative">
+      {dif !== null && (
+        <span className="absolute right-0 top-0 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold"
+          style={{ background: dif >= 0 ? '#ECFDF3' : '#FEF2F2', color: dif >= 0 ? '#047857' : '#B91C1C' }}
+          title={`Variação de ${rs[ant!.i]} para ${rs[ult.i]}`}>
+          {dif > 0 ? '▲' : dif < 0 ? '▼' : '='} {Math.abs(dif)} p.p. vs {rs[ant!.i]}
+        </span>
+      )}
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={'C-SAT por mês: ' + pts.map((p) => `${rs[p.i]} ${pc(p.v)}`).join(', ')}>
+        <defs>
+          <linearGradient id="csatArea" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0%" stopColor={COR} stopOpacity="0.22" />
+            <stop offset="100%" stopColor={COR} stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        {[0, 0.25, 0.5, 0.75, 1].map((g) => <g key={g}><line x1={l} x2={W - r + 10} y1={ys(g)} y2={ys(g)} stroke={GRADE} strokeDasharray={g === 0 ? undefined : '3 4'} /><text x={l - 6} y={ys(g) + 3} textAnchor="end" fontSize="9" fill={TXT}>{Math.round(g * 100)}%</text></g>)}
+        {trechos.map((q, k) => q.length > 1 && <path key={'a' + k} d={`${curva(q)} L${q[q.length - 1].x.toFixed(1)} ${ys(0)} L${q[0].x.toFixed(1)} ${ys(0)} Z`} fill="url(#csatArea)" />)}
+        {trechos.map((q, k) => q.length > 1 && <path key={'l' + k} d={curva(q)} fill="none" stroke={COR} strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round" />)}
+        {ult && <line x1={ult.x} x2={ult.x} y1={ult.y} y2={ys(0)} stroke={COR} strokeOpacity="0.25" strokeDasharray="2 3" />}
+        {pts.map((p) => {
+          const destaque = p === ult
+          const txt = pc(p.v), w = txt.length * 6.4 + 12
+          const ly = p.y - (destaque ? 22 : 18)
+          return (
+            <g key={p.i}>
+              {destaque && <circle cx={p.x} cy={p.y} r="9" fill={COR} opacity="0.14" />}
+              <circle cx={p.x} cy={p.y} r={destaque ? 5 : 3.75} fill={destaque ? COR : '#fff'} stroke={COR} strokeWidth="2.25" />
+              <rect x={p.x - w / 2} y={ly - 10} width={w} height={16} rx={8} fill={destaque ? COR : '#fff'} stroke={destaque ? COR : LINHA} />
+              <text x={p.x} y={ly + 2} textAnchor="middle" fontSize="10" fontWeight="700" fill={destaque ? '#fff' : ROT}>{txt}</text>
+            </g>
+          )
+        })}
+        {rs.map((x, i) => <text key={i} x={xs(i)} y={H - 10} textAnchor="middle" fontSize="9.5" fontWeight={ult && i === ult.i ? 700 : 400} fill={ult && i === ult.i ? ROT : TXT}>{x}</text>)}
+      </svg>
+    </div>
   )
 }

@@ -146,7 +146,7 @@ export default function PainelNovo({ base, calc, params, categorias, onVoltar, f
         <h2 className="flex items-center gap-2 text-[15px] font-bold" style={{ color: COR.roxo }}><span className="text-2xl" aria-hidden>🎯</span>VISÃO COMPARATIVA E ONDE AGIR — MÊS × MÊS</h2>
         <p className="mb-3 text-[11px] text-slate-500">Mês de referência (último mês com dados no recorte) comparado ao mês anterior · {C.textoComparacao}</p>
         <div className="grid gap-3 lg:grid-cols-3">
-          <Quadro titulo="Evolução mensal" sub={C.textoEvolucao}><LinhasMeses rotulos={C.seis.rotulos} csat={C.seis.csat} neg={C.seis.neg} /></Quadro>
+          <Quadro titulo="Evolução do C-SAT" sub={C.textoEvolucao}><LinhasMeses rotulos={C.seis.rotulos} csat={C.seis.csat} /></Quadro>
           <Quadro titulo="Comparativo de satisfação por motivo" sub="C-SAT por aspecto avaliado · mês anterior × mês de referência"><ColunasMesMes nomes={C.motivos.nomes} ant={C.motivos.ant} atual={C.motivos.ref} rotAnt={C.rotAnt} rotRef={C.rotRef} /></Quadro>
           <Quadro titulo="Principais pontos de melhoria" sub="% das negativas com motivo identificado · mês × mês"><BarrasMesMes nomes={C.melhorias.nomes} ant={C.melhorias.ant} atual={C.melhorias.ref} rotAnt={C.rotAnt} rotRef={C.rotRef} max={0} /></Quadro>
           <Quadro titulo="C-SAT por site" sub="Os 6 sites com mais respostas · mês × mês"><BarrasMesMes nomes={C.sites.nomes} ant={C.sites.csatAnt} atual={C.sites.csatRef} rotAnt={C.rotAnt} rotRef={C.rotRef} /></Quadro>

@@ -191,7 +191,7 @@ export function painelC(L: Linha[], cats: Categoria[], motivosNomes: string[], O
   const R: Record<number, Esc> = {}
   R[147] = mesRef; R[148] = mesAnt; R[149] = rotRef; R[150] = rotAnt; R[151] = nRef; R[152] = nAnt
   const textoComparacao = `Comparação: ${rotRef} (${nRef} respostas) × ${rotAnt} (${nAnt} respostas)${nAnt === 0 ? ' — mês anterior sem dados' : ''}`
-  const textoEvolucao = 'C-SAT e % de negativas · últimos 6 meses até ' + rotRef
+  const textoEvolucao = 'C-SAT por mês · últimos 6 meses até ' + rotRef
   R[153] = textoComparacao; R[154] = textoEvolucao
   /* últimos 6 meses */
   const seis = { rotulos: [] as string[], csat: [] as (number | null)[], neg: [] as (number | null)[] }
