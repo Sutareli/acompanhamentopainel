@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthContext'
 import { canAdmin, fmtDateTime } from '../lib/rules'
@@ -168,33 +168,46 @@ export default function CadastroMetas() {
 }
 
 /* ---------------- Resumo (réplica da tabela da planilha) ---------------- */
+type FiltroResumo = 'todos' | 'completos' | 'pendentes'
 function ResumoView({ resumo, onCliente }: { resumo: Resumo; onCliente: (c: LinhaResumo) => void }) {
   const faltam = resumo.total.indicadores - resumo.total.informadas
+  const [filtro, setFiltro] = useState<FiltroResumo>('todos')
+  const completos = resumo.clientes.filter((c) => c.informadas >= c.indicadores)
+  const pendentes = resumo.clientes.filter((c) => c.informadas < c.indicadores)
+  const clientes = filtro === 'completos' ? completos : filtro === 'pendentes' ? pendentes : resumo.clientes
+  const soma = (cs: LinhaResumo[]): LinhaResumo => { const n = cs.reduce((a, c) => a + c.indicadores, 0), i = cs.reduce((a, c) => a + c.informadas, 0); return { pilar: 'TOTAL', cliente: '', indicadores: n, informadas: i, pct: n ? i / n : 0 } }
+  // cards clicáveis: filtram a tabela de clientes (clicar de novo no card ativo volta para todos)
+  const cartao = (k: FiltroResumo, filho: ReactNode, dica: string) => (
+    <button type="button" onClick={() => setFiltro(filtro === k && k !== 'todos' ? 'todos' : k)} aria-pressed={filtro === k} title={dica}
+      className={'botao block rounded-xl text-left ' + (filtro === k ? 'ring-2 ring-turq ring-offset-2 ring-offset-[#f5f6f9]' : '')}>{filho}</button>
+  )
+  const rotulo = filtro === 'completos' ? `Com todas as metas informadas (${completos.length})` : filtro === 'pendentes' ? `Com metas faltando (${pendentes.length})` : ''
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi label="% metas informadas" value={fmtPct1(resumo.total.pct)} pct={resumo.total.pct * 100} color="#4f46b5" />
-        <Kpi label="Indicadores" value={resumo.total.indicadores.toLocaleString('pt-BR')} sub={`${resumo.clientes.length} clientes`} />
-        <Kpi label="Metas informadas" value={resumo.total.informadas.toLocaleString('pt-BR')} color={VERDE} />
-        <Kpi label="Sem meta" value={faltam.toLocaleString('pt-BR')} color={faltam ? '#dc2626' : VERDE} sub={faltam ? 'clique num cliente para ver quais' : 'tudo informado'} />
+        {cartao('todos', <Kpi label="% metas informadas" value={fmtPct1(resumo.total.pct)} pct={resumo.total.pct * 100} color="#4f46b5" />, 'Mostrar todos os clientes')}
+        {cartao('todos', <Kpi label="Indicadores" value={resumo.total.indicadores.toLocaleString('pt-BR')} sub={`${resumo.clientes.length} clientes · ver todos`} />, 'Mostrar todos os clientes')}
+        {cartao('completos', <Kpi label="Metas informadas" value={resumo.total.informadas.toLocaleString('pt-BR')} color={VERDE} sub={`${completos.length} clientes com 100% · filtrar`} />, 'Mostrar só os clientes com todas as metas informadas')}
+        {cartao('pendentes', <Kpi label="Sem meta" value={faltam.toLocaleString('pt-BR')} color={faltam ? '#dc2626' : VERDE} sub={faltam ? `${pendentes.length} clientes com pendência · filtrar` : 'tudo informado'} />, 'Mostrar só os clientes com metas faltando')}
       </div>
       <Card className="!p-0 overflow-hidden">
         <TabelaResumo titulo="Por pilar" linhas={resumo.pilares} total={resumo.total} comCliente={false} />
       </Card>
       <Card className="!p-0 overflow-hidden">
-        <TabelaResumo titulo="Por cliente" sub="Clique num cliente para abrir os indicadores dele na base." linhas={resumo.clientes} total={resumo.total} comCliente onLinha={onCliente} />
+        <TabelaResumo titulo="Por cliente" sub="Clique num cliente para abrir os indicadores dele na base." filtroTexto={rotulo} onLimpar={() => setFiltro('todos')} linhas={clientes} total={filtro === 'todos' ? resumo.total : soma(clientes)} comCliente onLinha={onCliente} />
       </Card>
       <p className="text-xs text-slate-500">Regra do cálculo: cada indicador (KPI) conta uma vez por cliente. A meta só conta como informada quando <b>todas</b> as campanhas daquele indicador têm meta; vazio ou traço (—) contam como sem meta.</p>
     </div>
   )
 }
 
-function TabelaResumo({ titulo, sub, linhas, total, comCliente, onLinha }: { titulo: string; sub?: string; linhas: LinhaResumo[]; total: LinhaResumo; comCliente: boolean; onLinha?: (l: LinhaResumo) => void }) {
+function TabelaResumo({ titulo, sub, filtroTexto, onLimpar, linhas, total, comCliente, onLinha }: { titulo: string; sub?: string; filtroTexto?: string; onLimpar?: () => void; linhas: LinhaResumo[]; total: LinhaResumo; comCliente: boolean; onLinha?: (l: LinhaResumo) => void }) {
   const th = 'px-4 py-2.5 font-semibold'
   return (
     <div>
       <div className="flex flex-wrap items-baseline justify-between gap-2 px-5 pb-3 pt-4">
-        <h2 className="text-sm font-semibold text-ink">{titulo}</h2>{sub && <span className="text-xs text-slate-500">{sub}</span>}
+        <h2 className="flex flex-wrap items-center gap-2 text-sm font-semibold text-ink">{titulo}{filtroTexto && <><span className="rounded-full bg-turq/10 px-2.5 py-0.5 text-xs font-medium text-turq">{filtroTexto}</span><button className="text-xs font-medium text-slate-500 hover:text-ink hover:underline" onClick={onLimpar}>Mostrar todos</button></>}</h2>
+        {sub && <span className="text-xs text-slate-500">{sub}</span>}
       </div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[620px] text-sm">
@@ -203,6 +216,7 @@ function TabelaResumo({ titulo, sub, linhas, total, comCliente, onLinha }: { tit
             <th className={th}>Quantidade de indicadores</th><th className={th}>Metas informadas</th><th className={th + ' w-56'}>% Metas informadas</th>
           </tr></thead>
           <tbody>
+            {!linhas.length && <tr><td colSpan={comCliente ? 5 : 4} className="px-4 py-8 text-center text-slate-500">Nenhum cliente neste filtro.</td></tr>}
             {linhas.map((l, i) => {
               const cheio = l.pct >= 0.99995, nova = i > 0 && linhas[i - 1].pilar !== l.pilar
               return (
@@ -225,7 +239,7 @@ function TabelaResumo({ titulo, sub, linhas, total, comCliente, onLinha }: { tit
             })}
           </tbody>
           <tfoot><tr className="bg-[#1d2230] text-white">
-            <td className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.08em]" colSpan={comCliente ? 2 : 1}>Total</td>
+            <td className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.08em]" colSpan={comCliente ? 2 : 1}>{filtroTexto ? 'Total do filtro' : 'Total'}</td>
             <td className="px-4 py-2.5 font-semibold tabular-nums">{total.indicadores}</td>
             <td className="px-4 py-2.5 font-semibold tabular-nums">{total.informadas}</td>
             <td className="px-4 py-2.5"><span className="mx-auto block max-w-[190px] text-right font-semibold tabular-nums">{fmtPct1(total.pct)}</span></td>
