@@ -9,7 +9,8 @@ import { btnG, btnP, btnSm, Card, Empty, inp, Kpi, Modal, Msg } from '../compone
 
 type Aba = 'resumo' | 'base' | 'isentos' | 'historico'
 interface Imp { arquivo: string | null; linhas: number; criado_por: string | null; criado_em: string }
-interface Hist { id: number; campanha: string | null; kpi: string | null; produto: string | null; de: ValorMeta; para: ValorMeta & { excluida?: boolean }; usuario: string | null; em: string }
+interface Hist { id: number; campanha: string | null; kpi: string | null; produto: string | null; de: ValorMeta; para: ValorMeta & { excluida?: boolean; replicada?: boolean }; usuario: string | null; em: string }
+interface Replica { linhas: number; indicadores: number; divergentes: number }
 const POR_PAGINA = 100
 const VERDE = '#059669'
 
@@ -39,6 +40,7 @@ export default function CadastroMetas() {
   const [pagina, setPagina] = useState(0)
   const [envio, setEnvio] = useState<{ arquivo: string; linhas: LinhaMeta[]; aba: string; avisos: string[]; resumo: Resumo } | null>(null)
   const [ocupado, setOcupado] = useState('')
+  const [replicarAoSubir, setReplicarAoSubir] = useState(true)
   const arq = useRef<HTMLInputElement>(null)
 
   const recarregar = useCallback(async () => {
@@ -88,7 +90,13 @@ export default function CadastroMetas() {
     const r = await supabase.rpc('cadmetas_substituir', { p_arquivo: envio.arquivo, p_linhas })
     setOcupado('')
     if (r.error) return setErr(r.error.message)
-    setEnvio(null); setMsg(`Base atualizada: ${(r.data as number).toLocaleString('pt-BR')} linhas de “${envio.arquivo}”.`); recarregar()
+    let extra = ''
+    if (replicarAoSubir) {
+      const x = await supabase.rpc('cadmetas_replicar', { p_simular: false })
+      if (x.error) extra = ` Não consegui replicar as metas: ${x.error.message}`
+      else { const v = x.data as Replica; extra = v.linhas ? ` ${v.linhas.toLocaleString('pt-BR')} linhas sem meta receberam a meta de outra campanha.` : '' }
+    }
+    setEnvio(null); setMsg(`Base atualizada: ${(r.data as number).toLocaleString('pt-BR')} linhas de “${envio.arquivo}”.${extra}`); recarregar()
   }
 
   /** Grava a meta (uma linha ou várias). */
@@ -105,6 +113,23 @@ export default function CadastroMetas() {
     if (r.error) return r.error.message
     setLinhas((ls) => (ls || []).filter((l) => l.id === undefined || !ids.includes(l.id)))
     return null
+  }
+
+  /** Replica a meta para campanhas sem meta (mesmo produto, indicador e cliente; só quando as metas de origem são iguais). */
+  async function replicar() {
+    setErr(''); setMsg(''); setOcupado('Verificando metas para replicar…')
+    const sim = await supabase.rpc('cadmetas_replicar', { p_simular: true })
+    setOcupado('')
+    if (sim.error) return setErr(sim.error.message)
+    const v = sim.data as Replica
+    if (!v.linhas) return setMsg(v.divergentes ? `Nada a replicar automaticamente: ${v.divergentes.toLocaleString('pt-BR')} linhas sem meta têm metas diferentes entre as outras campanhas e precisam ser definidas à mão.` : 'Nada a replicar: não há linha sem meta com outra campanha do mesmo indicador.')
+    const ok = await confirmar({ titulo: 'Replicar metas?', mensagem: <><b>{v.linhas.toLocaleString('pt-BR')} linhas</b> sem meta ({v.indicadores} indicador{v.indicadores > 1 ? 'es' : ''}) vão receber a meta de outra campanha do <b>mesmo produto e mesmo indicador</b>.{v.divergentes ? <> Outras {v.divergentes.toLocaleString('pt-BR')} ficam em branco porque as campanhas de origem têm metas diferentes.</> : null} Tudo fica registrado no Histórico.</>, confirmar: `Replicar em ${v.linhas.toLocaleString('pt-BR')} linhas` })
+    if (!ok) return
+    setOcupado('Replicando metas…')
+    const x = await supabase.rpc('cadmetas_replicar', { p_simular: false })
+    setOcupado('')
+    if (x.error) return setErr(x.error.message)
+    setMsg(`${(x.data as Replica).linhas.toLocaleString('pt-BR')} linhas receberam a meta de outra campanha.`); recarregar()
   }
 
   const abrirCliente = (c: LinhaResumo) => { setFl({ pilar: c.pilar, cliente: c.cliente, kpi: '', q: '', semMeta: c.informadas < c.indicadores }); setPagina(0); setAba('base') }
@@ -127,6 +152,10 @@ export default function CadastroMetas() {
             <svg aria-hidden width="15" height="15" viewBox="0 0 16 16"><path d="M8 2v8m0 0L5 7m3 3 3-3M3 12.5h10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
             Baixar base (.xlsx)
           </button>
+          {pode && !vazio && <button className={btnG} onClick={replicar} disabled={!!ocupado} title="Preenche linhas sem meta com a meta de outra campanha do mesmo produto e mesmo indicador">
+            <svg aria-hidden width="15" height="15" viewBox="0 0 16 16"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.4" /><path d="M10.5 3.5v-.5A1.5 1.5 0 0 0 9 1.5H4A1.5 1.5 0 0 0 2.5 3v5A1.5 1.5 0 0 0 4 9.5h.5" fill="none" stroke="currentColor" strokeWidth="1.4" /></svg>
+            Replicar metas
+          </button>}
           {pode && <button className={btnP} onClick={() => arq.current?.click()} disabled={!!ocupado}>
             <svg aria-hidden width="15" height="15" viewBox="0 0 16 16"><path d="M8 11V3m0 0L5 6m3-3 3 3M3 12.5h10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
             Subir nova base
@@ -166,6 +195,10 @@ export default function CadastroMetas() {
               <Kpi label="% informadas" value={fmtPct1(envio.resumo.total.pct)} color="#4f46b5" />
               <Kpi label="Clientes" value={envio.resumo.clientes.length} />
             </div>
+            <label className="flex items-start gap-2 rounded-lg border border-[#e4e7ee] bg-[#fafbfc] px-3 py-2.5">
+              <input type="checkbox" className="mt-0.5" checked={replicarAoSubir} onChange={(e) => setReplicarAoSubir(e.target.checked)} />
+              <span><b className="font-medium text-ink">Replicar metas para campanhas sem meta</b><span className="block text-xs text-slate-500">Usa a meta de outra campanha do mesmo produto, mesmo indicador e mesmo cliente no nome da campanha, só quando todas têm a mesma meta.</span></span>
+            </label>
             <Msg kind="aviso">A base atual ({linhas.length.toLocaleString('pt-BR')} linhas) será <b>substituída inteira</b> por esta planilha, incluindo metas ajustadas aqui na tela. Se quiser guardar a atual, baixe antes.</Msg>
             <div className="flex flex-wrap justify-end gap-2">
               {!vazio && <button className={btnG} onClick={baixar} disabled={!!ocupado}>Baixar a base atual antes</button>}
@@ -439,7 +472,7 @@ function HistoricoView({ nomes }: { nomes: Record<string, string> }) {
                 <td className="px-3 py-2 text-[12.5px]">{(x.usuario && nomes[x.usuario]) || '—'}</td>
                 <td className="px-3 py-2 text-left text-[12.5px]"><b className="font-medium text-ink">{x.kpi}</b><span className="block max-w-[320px] truncate text-slate-500" title={x.campanha || ''}>{clienteDe(x.produto)} · {x.campanha}</span></td>
                 <td className="px-3 py-2 text-[12.5px] text-slate-500 line-through decoration-slate-300">{fmtMeta(x.de) || 'sem meta'}</td>
-                <td className="px-3 py-2 text-[12.5px] font-semibold text-ink">{x.para?.excluida ? <span className="text-red-600">linha excluída</span> : fmtMeta(x.para) || 'sem meta'}</td>
+                <td className="px-3 py-2 text-[12.5px] font-semibold text-ink">{x.para?.excluida ? <span className="text-red-600">linha excluída</span> : <>{fmtMeta(x.para) || 'sem meta'}{x.para?.replicada && <span className="ml-1.5 rounded bg-[#f1f2f7] px-1.5 py-0.5 text-[10px] font-medium text-slate-500" title="Meta copiada de outra campanha do mesmo indicador">replicada</span>}</>}</td>
               </tr>
             ))}</tbody>
           </table></div>
