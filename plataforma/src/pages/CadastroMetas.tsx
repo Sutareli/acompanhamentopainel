@@ -208,7 +208,7 @@ function ResumoView({ resumo, onCliente }: { resumo: Resumo; onCliente: (c: Linh
       <Card className="!p-0 overflow-hidden">
         <TabelaResumo titulo="Por cliente" sub="Clique num cliente para abrir os indicadores dele na base." filtroTexto={rotulo} onLimpar={() => setFiltro('todos')} linhas={clientes} total={filtro === 'todos' ? resumo.total : soma(clientes)} comCliente onLinha={onCliente} />
       </Card>
-      <p className="text-xs text-slate-500">Regra do cálculo: cada indicador (KPI) conta uma vez por cliente. A meta só conta como informada quando <b>todas</b> as campanhas daquele indicador têm meta; vazio ou traço (—) contam como sem meta. Indicadores cadastrados em “Sem meta nativa” contam como informados.</p>
+      <p className="text-xs text-slate-500">Regra do cálculo: cada indicador (KPI) conta uma vez por cliente. A meta conta como informada quando <b>pelo menos uma</b> campanha daquele indicador tem meta; vazio ou traço (—) contam como sem meta. Indicadores cadastrados em “Sem meta nativa” contam como informados.</p>
     </div>
   )
 }

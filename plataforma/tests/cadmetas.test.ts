@@ -29,15 +29,17 @@ test('interpreta o que foi digitado', () => {
   assert.equal(parseMeta('', '0%').num, null)
   assert.deepEqual(parseMeta('70% da operação'), { num: null, txt: '70% da operação', fmt: 'General' })
 })
-test('resumo: KPI conta uma vez por cliente e só vale se todas as campanhas tiverem meta', () => {
+test('resumo: KPI conta uma vez por cliente e vale se pelo menos uma campanha tiver meta', () => {
   const r = resumir([
     L({ campanha: 'A', kpi: 'TMA', meta_num: 0.1, meta_fmt: 'h:mm' }), L({ campanha: 'B', kpi: 'TMA', meta_num: 0.1, meta_fmt: 'h:mm' }),
     L({ campanha: 'A', kpi: 'ABS', meta_num: 0.03, meta_fmt: '0%' }), L({ campanha: 'B', kpi: 'ABS', meta_txt: '—' }),
     L({ campanha: 'X', kpi: 'NS', produto: 'Nubank ag', tipo: 'DC', meta_num: 0.8, meta_fmt: '0%' }),
     L({ campanha: 'Y', kpi: null, produto: 'Nubank ag', tipo: 'DC' }),
   ])
-  assert.deepEqual(r.clientes.map((c) => [c.pilar, c.cliente, c.indicadores, c.informadas]), [['CX', 'Agibank', 2, 1], ['DC', 'Nubank AG', 1, 1]])
-  assert.deepEqual([r.total.indicadores, r.total.informadas], [3, 2])
+  assert.deepEqual(r.clientes.map((c) => [c.pilar, c.cliente, c.indicadores, c.informadas]), [['CX', 'Agibank', 2, 2], ['DC', 'Nubank AG', 1, 1]])
+  assert.deepEqual([r.total.indicadores, r.total.informadas], [3, 3])
+  const nenhuma = resumir([L({ campanha: 'A', kpi: 'HE' }), L({ campanha: 'B', kpi: 'HE', meta_txt: '—' })])
+  assert.deepEqual([nenhuma.total.indicadores, nenhuma.total.informadas], [1, 0])
   assert.equal(clienteDe('NEO'), 'Neoenergia'); assert.equal(clienteDe('NOVO CLIENTE'), 'Novo Cliente')
 })
 test('download (.xlsx) relido traz os mesmos valores e formatos', async () => {

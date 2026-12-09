@@ -90,7 +90,7 @@ export const pilarDe = (tipo?: string | null) => (tipo || '').trim().toUpperCase
 export interface LinhaResumo { pilar: string; cliente: string; indicadores: number; informadas: number; pct: number }
 export interface Resumo { pilares: LinhaResumo[]; clientes: LinhaResumo[]; total: LinhaResumo }
 
-/** Resumo: cada KPI conta uma vez por cliente; a meta só vale como informada se TODAS as campanhas daquele KPI tiverem meta (traço = sem meta).
+/** Resumo: cada KPI conta uma vez por cliente; a meta vale como informada se PELO MENOS UMA campanha daquele KPI tiver meta (traço = sem meta).
  *  Indicadores sem meta nativa (isentos) contam como informados. */
 export function resumir(linhas: LinhaMeta[], isentos: Isento[] = []): Resumo {
   const grupos = new Map<string, { pilar: string; cliente: string; kpis: Map<string, boolean> }>()
@@ -99,7 +99,7 @@ export function resumir(linhas: LinhaMeta[], isentos: Isento[] = []): Resumo {
     const pilar = pilarDe(l.tipo), cliente = clienteDe(l.produto), chave = pilar + '|' + cliente
     let g = grupos.get(chave); if (!g) grupos.set(chave, (g = { pilar, cliente, kpis: new Map() }))
     const k = kpi.toLowerCase(); const ok = !faltaMeta(l, isentos)
-    g.kpis.set(k, (g.kpis.get(k) ?? true) && ok)
+    g.kpis.set(k, (g.kpis.get(k) ?? false) || ok)
   }
   const pct = (i: number, n: number) => (n ? i / n : 0)
   const clientes = [...grupos.values()].map((g) => { const n = g.kpis.size, i = [...g.kpis.values()].filter(Boolean).length; return { pilar: g.pilar, cliente: g.cliente, indicadores: n, informadas: i, pct: pct(i, n) } })
