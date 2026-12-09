@@ -9,7 +9,7 @@ import {
   canAdmin, CRIT_COLOR, CRIT_LABEL, Crit, distribuicao, download, fmtDate, fmtDateTime, Micro, STATUS_COLOR, TIPO_COLOR, TIPO_LABEL, TipoProjeto, STATUS_LABEL, StatusGeral, statusGeral, toCSV, todayStr, validateMicro,
 } from '../lib/rules'
 import { btnG, btnP, btnS, btnSm, Card, Chip, Empty, Field, inp, Kpi, Modal, Msg, StackBar } from '../components/ui'
-import { etapaInfo } from '../lib/funilProjetos'
+import { ESCOPO_INFO, escopoDe, etapaInfo } from '../lib/funilProjetos'
 import FunilProjeto from '../components/FunilProjeto'
 import ProjetoForm from '../components/ProjetoForm'
 
@@ -53,7 +53,7 @@ export default function Microentregas({ presetResp, presetTipo, somenteAtividade
   function exportCSV() {
     download(`${somenteAtividades ? 'atividades' : 'projetos'}-${todayStr()}.csv`, toCSV([
       ['Tipo', 'Criticidade', 'Responsável', 'Com quem está', 'Demanda', 'Resumo', 'Data Target', 'Mês de referência', 'Quantidade', 'A iniciar', 'Em andamento', 'Concluído', 'Cancelado', 'Status', 'Atrasada', 'Observações', 'Criado em', 'Atualizado em'],
-      ...list.map((r) => [TIPO_LABEL[r.tipo_projeto], CRIT_LABEL[r.criticidade], r.responsavel_nome, r.com_quem_nome, r.demanda, r.resumo, fmtDate(r.data_target), r.mes_referencia.slice(0, 7), r.quantidade, r.a_iniciar, r.em_andamento, r.concluido, r.cancelado, STATUS_LABEL[r.status_geral], r.atrasada ? 'Sim' : 'Não', r.observacoes, fmtDateTime(r.criado_em), fmtDateTime(r.atualizado_em)]),
+      ...list.map((r) => [(r.tipo_projeto === 'macro' ? (escopoDe(r.escopo) === 'rocco' ? 'Projeto Rocco' : 'Projeto do time') : TIPO_LABEL[r.tipo_projeto]), CRIT_LABEL[r.criticidade], r.responsavel_nome, r.com_quem_nome, r.demanda, r.resumo, fmtDate(r.data_target), r.mes_referencia.slice(0, 7), r.quantidade, r.a_iniciar, r.em_andamento, r.concluido, r.cancelado, STATUS_LABEL[r.status_geral], r.atrasada ? 'Sim' : 'Não', r.observacoes, fmtDateTime(r.criado_em), fmtDateTime(r.atualizado_em)]),
     ]))
   }
 
@@ -105,7 +105,7 @@ export default function Microentregas({ presetResp, presetTipo, somenteAtividade
               <tbody>
                 {list.map((r) => (
                   <tr key={r.id} className="border-t border-slate-100 align-top hover:bg-slate-50">
-                    <td className="px-3 py-2.5"><Chip color={TIPO_COLOR[r.tipo_projeto]}>{TIPO_LABEL[r.tipo_projeto]}</Chip></td>
+                    <td className="px-3 py-2.5"><Chip color={TIPO_COLOR[r.tipo_projeto]}>{(r.tipo_projeto === 'macro' ? (escopoDe(r.escopo) === 'rocco' ? 'Projeto Rocco' : 'Projeto do time') : TIPO_LABEL[r.tipo_projeto])}</Chip></td>
                     <td className="px-3 py-2.5"><Chip color={CRIT_COLOR[r.criticidade]}>{CRIT_LABEL[r.criticidade]}</Chip></td>
                     <td className="px-3 py-2.5">{r.responsavel_nome}{r.tipo_projeto === 'macro' && r.com_quem_nome && <div className="text-xs text-slate-500">com {r.com_quem_nome}</div>}</td>
                     <td className="max-w-xs px-3 py-2.5"><b>{r.demanda}</b><div className="text-xs text-slate-500">{r.quantidade} unidade(s)</div></td>
@@ -205,8 +205,8 @@ export function Detail({ m, ativos, onClose, onChanged, onEditarProjeto }: { m: 
   const loadH = () => supabase.from('microdelivery_history').select('*, usuario:profiles(nome)').eq('microdelivery_id', m.id).order('data_hora', { ascending: false }).then(({ data, error }) => error ? setErr(error.message) : setHist(data || []))
   useEffect(() => { loadH() }, [m.id, m.atualizado_em]) // eslint-disable-line
   const nome = (id: string) => ativos.find((p) => p.id === id)?.nome || id
-  const LABEL: Record<string, string> = { criacao: 'Criação', status_geral: 'Status geral', criticidade: 'Criticidade', responsavel_id: 'Responsável', demanda: 'Demanda', resumo: 'Resumo', data_target: 'Data Target', quantidade: 'Quantidade', a_iniciar: 'A iniciar', em_andamento: 'Em andamento', concluido: 'Concluído', cancelado: 'Cancelado', observacoes: 'Observações', tipo_projeto: 'Tipo de projeto', com_quem_id: 'Com quem está', fase: 'Etapa do funil' }
-  const show = (campo: string, x: string | null) => x === null ? '—' : campo === 'status_geral' ? STATUS_LABEL[x as StatusGeral] || x : campo === 'responsavel_id' || campo === 'com_quem_id' ? nome(x) : campo === 'fase' ? etapaInfo(x).label : campo === 'tipo_projeto' ? TIPO_LABEL[x as TipoProjeto] || x : campo === 'data_target' ? fmtDate(x) : campo === 'criticidade' ? CRIT_LABEL[x as Crit] || x : x
+  const LABEL: Record<string, string> = { criacao: 'Criação', status_geral: 'Status geral', criticidade: 'Criticidade', responsavel_id: 'Responsável', demanda: 'Demanda', resumo: 'Resumo', data_target: 'Data Target', quantidade: 'Quantidade', a_iniciar: 'A iniciar', em_andamento: 'Em andamento', concluido: 'Concluído', cancelado: 'Cancelado', observacoes: 'Observações', tipo_projeto: 'Tipo de projeto', com_quem_id: 'Com quem está', fase: 'Etapa do funil', escopo: 'Frente do projeto' }
+  const show = (campo: string, x: string | null) => x === null ? '—' : campo === 'status_geral' ? STATUS_LABEL[x as StatusGeral] || x : campo === 'responsavel_id' || campo === 'com_quem_id' ? nome(x) : campo === 'fase' ? etapaInfo(x).label : campo === 'escopo' ? ESCOPO_INFO[escopoDe(x)].titulo : campo === 'tipo_projeto' ? TIPO_LABEL[x as TipoProjeto] || x : campo === 'data_target' ? fmtDate(x) : campo === 'criticidade' ? CRIT_LABEL[x as Crit] || x : x
 
   async function move(e: FormEvent) {
     e.preventDefault(); setErr(''); setOk('')
@@ -219,7 +219,7 @@ export function Detail({ m, ativos, onClose, onChanged, onEditarProjeto }: { m: 
 
   return (
     <Modal title={m.demanda} onClose={onClose} wide>
-      <div className="mb-3 flex flex-wrap gap-2"><Chip color={TIPO_COLOR[m.tipo_projeto]}>{TIPO_LABEL[m.tipo_projeto]}</Chip><Chip color={CRIT_COLOR[m.criticidade]}>{CRIT_LABEL[m.criticidade]}</Chip><Chip color={STATUS_COLOR[m.status_geral]}>{STATUS_LABEL[m.status_geral]}</Chip>{m.atrasada && <Chip color="#dc2626">Atrasada</Chip>}</div>
+      <div className="mb-3 flex flex-wrap gap-2"><Chip color={TIPO_COLOR[m.tipo_projeto]}>{(m.tipo_projeto === 'macro' ? (escopoDe(m.escopo) === 'rocco' ? 'Projeto Rocco' : 'Projeto do time') : TIPO_LABEL[m.tipo_projeto])}</Chip><Chip color={CRIT_COLOR[m.criticidade]}>{CRIT_LABEL[m.criticidade]}</Chip><Chip color={STATUS_COLOR[m.status_geral]}>{STATUS_LABEL[m.status_geral]}</Chip>{m.atrasada && <Chip color="#dc2626">Atrasada</Chip>}</div>
       <dl className="mb-3 grid grid-cols-2 gap-x-4 gap-y-1 text-sm md:grid-cols-3">
         <div><dt className="text-slate-500">Responsável</dt><dd>{m.responsavel_nome}</dd></div>
         {m.tipo_projeto === 'macro' && <div><dt className="text-slate-500">Com quem está</dt><dd>{m.com_quem_nome || '—'}</dd></div>}

@@ -57,3 +57,11 @@ export function validarDatasEtapas(fase: Etapa, datas: Record<string, string | u
   }
   return null
 }
+
+/** Frentes de projeto: mesmo funil, públicos diferentes. */
+export type Escopo = 'time' | 'rocco'
+export const ESCOPO_INFO: Record<Escopo, { titulo: string; curto: string; ajuda: string; publico: string }> = {
+  time: { titulo: 'Projetos do time', curto: 'Do time', ajuda: 'Projetos individuais de cada analista: workshops, implantação de operação, iniciativas próprias.', publico: 'para apresentar ao time' },
+  rocco: { titulo: 'Projetos Rocco', curto: 'Rocco (plataforma)', ajuda: 'Evolução da plataforma Rocco: novos módulos, reformulações, visões de dados.', publico: 'para apresentar à Almawave' },
+}
+export const escopoDe = (e?: string | null): Escopo => (e === 'rocco' ? 'rocco' : 'time')

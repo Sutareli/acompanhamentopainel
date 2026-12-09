@@ -139,7 +139,7 @@ function MicroCard({ onNavigate }: { onNavigate: (p: string) => void }) {
         </div>
         <div className="flex gap-2">
           <button className={btnG + ' ' + btnSm} onClick={() => download('modelo-projetos.csv', modeloMicroCsv())}>Baixar modelo CSV</button>
-          <button className={btnG + ' ' + btnSm} onClick={() => onNavigate('projetos')}>Abrir Projetos →</button>
+          <button className={btnG + ' ' + btnSm} onClick={() => onNavigate('projetos')}>Abrir Projetos do time →</button>
           <button className={btnG + ' ' + btnSm} onClick={() => onNavigate('micro')}>Abrir Atividades →</button>
         </div>
       </div>

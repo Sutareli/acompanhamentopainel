@@ -42,10 +42,10 @@ const ITEMS: [string, string, string][] = [
 ]
 /** Ordem do menu: itens pessoais → equipe → backlog → Importar bases (só Analista Sr). O botão Segurança fica sozinho no rodapé. Imprevistos abre por um botão no Painel. */
 const IMPORT_ITEM: [string, string, string][] = [['importar', '', 'Importar bases']]   // só Analista Sr
-const BACKLOG_ITEMS: [string, string, string][] = [['projetos', '', 'Projetos'], ['melhorias', '', 'Melhorias'], ['backlog', '', 'Correção/manutenção'], ['pareto', '', 'Análise de chamados']]
+const BACKLOG_ITEMS: [string, string, string][] = [['projetos', '', 'Projetos do time'], ['projetos_rocco', '', 'Projetos Rocco'], ['melhorias', '', 'Melhorias'], ['backlog', '', 'Correção/manutenção'], ['pareto', '', 'Análise de chamados']]
 
 /** Agrupa o menu: uma folga entre grupos (rotina pessoal · equipe · chamados e melhorias · administração). */
-const grupoMenu = (k: string) => (['atencao'].includes(k) ? 0 : ['equipe', 'cockpit', 'fixas', 'umaum', 'acessos', 'semanal', 'metas', 'csat'].includes(k) ? 2 : ['projetos', 'melhorias', 'backlog', 'pareto'].includes(k) ? 3 : k === 'importar' ? 4 : 1)
+const grupoMenu = (k: string) => (['atencao'].includes(k) ? 0 : ['equipe', 'cockpit', 'fixas', 'umaum', 'acessos', 'semanal', 'metas', 'csat'].includes(k) ? 2 : ['projetos', 'projetos_rocco', 'melhorias', 'backlog', 'pareto'].includes(k) ? 3 : k === 'importar' ? 4 : 1)
 
 export default function App() {
   const { session, profile, realProfile, verComo, loading, authError, needsPassword, pendingLink, signOut } = useAuth()
@@ -93,7 +93,7 @@ export default function App() {
   const todos: [string, string, string][] = viewer
     ? [['atencao', '', 'Atenção'], ...ITEMS, ['equipe', '', canSeeAdmin(profile.perfil) ? 'Gestão da equipe' : 'Visão consolidada'], ['cockpit', '', 'Cockpit'], ...(gestor1a1 ? [['umaum', '', '1:1 com analistas'] as [string, string, string]] : []), ...(canSeeAdmin(profile.perfil) ? [['acessos', '', 'Acesso da equipe'] as [string, string, string]] : []), ...(canSeeAdmin(profile.perfil) ? [['semanal', '', 'Status Rocco'] as [string, string, string]] : []), ...(canViewAll(profile.perfil) ? [['metas', '', 'Validação de metas'] as [string, string, string]] : []), ['csat', '', 'C-SAT Rocco'], ...BACKLOG_ITEMS, ...(canSeeAdmin(profile.perfil) ? IMPORT_ITEM : [])]
     : [...ITEMS.filter(([k]) => k !== 'config'), ...(profile.perfil === 'analista' ? [['cockpit', '', profile.lidera_guardioes ? 'Cockpit e guardiões' : 'Meu cockpit'] as [string, string, string], ...(lider ? [['fixas', '', 'Atividades dos guardiões'] as [string, string, string]] : []), ['csat', '', 'C-SAT Rocco'] as [string, string, string]] : []), ...BACKLOG_ITEMS]   // Analistas e Guardiões não veem Configurações
-  const PRINCIPAIS_DIRETOR = ['projetos', 'micro', 'melhorias', 'backlog', 'pareto', 'csat']
+  const PRINCIPAIS_DIRETOR = ['projetos', 'projetos_rocco', 'micro', 'melhorias', 'backlog', 'pareto', 'csat']
   const principais = diretor ? PRINCIPAIS_DIRETOR.map((k) => todos.find(([x]) => x === k)!).filter(Boolean) : todos
   const demais: [string, string, string][] = diretor ? [...todos.filter(([k]) => !PRINCIPAIS_DIRETOR.includes(k)), ['seguranca', '', 'Segurança']] : []
   const demaisAberto = diretor && (abreDemais || demais.some(([k]) => k === pg))
@@ -108,7 +108,7 @@ export default function App() {
   const submenus = ([
     { k: 'rotina', t: 'Minha rotina', keys: ['painel', 'micro', 'historico', 'atas', 'lixeira', 'config'] },
     { k: 'equipe', t: 'Equipe', keys: ['equipe', 'cockpit', 'fixas', 'umaum', 'acessos', 'semanal', 'metas', 'csat'] },
-    { k: 'chamados', t: 'Chamados e melhorias', keys: ['projetos', 'melhorias', 'backlog', 'pareto'] },
+    { k: 'chamados', t: 'Chamados e melhorias', keys: ['projetos', 'projetos_rocco', 'melhorias', 'backlog', 'pareto'] },
   ]).map((g) => ({ ...g, itens: g.keys.map((k) => todos.find(([x]) => x === k)!).filter(Boolean) })).filter((g) => g.itens.length)
   const pag = page === 'jornadas' ? 'equipe' : page   // 'Jornadas da equipe' agora é um gatilho de análise dentro de Equipe
   const view = (pag === 'fixas' && !lider) || ((pag === 'equipe' || (pag === 'cockpit' && profile.perfil !== 'analista') || pag === 'metas' || pag === 'umaum' || (pag === 'csat' && profile.perfil !== 'analista') || pag === 'config' || pag === 'imprevistos') && !viewer) || (pag === 'umaum' && !gestor1a1) || ((pag === 'importar' || pag === 'seguranca' || pag === 'semanal' || pag === 'acessos') && !canAdmin(profile.perfil)) ? 'painel' : pag
@@ -186,7 +186,8 @@ export default function App() {
         {view === 'atas' && <Atas />}
         {view === 'imprevistos' && <Imprevistos />}
         {view === 'micro' && <Microentregas somenteAtividades />}
-        {view === 'projetos' && <Projetos />}
+        {view === 'projetos' && <Projetos key="time" escopo="time" />}
+        {view === 'projetos_rocco' && <Projetos key="rocco" escopo="rocco" />}
         {view === 'fixas' && lider && (
           <div className="space-y-4">
             <div><h1 className="text-xl font-semibold text-ink">Atividades dos guardiões</h1><p className="text-sm text-slate-500">Coloque, edite, pause ou retire as atividades fixas que aparecem no To do diário dos guardiões.</p></div>

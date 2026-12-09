@@ -29,3 +29,9 @@ test('cadastro: datas das etapas', () => {
   assert.match(validarDatasEtapas('ideia', { ideia: '2026-12-09' }, H)!, /futura/)
   assert.deepEqual(datasAte('priorizacao', { ideia: 'a', priorizacao: 'b', producao: 'c' }), { ideia: 'a', priorizacao: 'b' })
 })
+
+import { escopoDe, ESCOPO_INFO } from '../src/lib/funilProjetos'
+test('frente do projeto: sem definição conta como do time', () => {
+  assert.equal(escopoDe(null), 'time'); assert.equal(escopoDe('rocco'), 'rocco'); assert.equal(escopoDe('x'), 'time')
+  assert.equal(ESCOPO_INFO.rocco.titulo, 'Projetos Rocco'); assert.equal(ESCOPO_INFO.time.titulo, 'Projetos do time')
+})

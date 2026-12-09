@@ -1,12 +1,12 @@
 import { FormEvent, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { CRIT_LABEL, Crit, Micro, todayStr } from '../lib/rules'
-import { datasAte, Etapa, ETAPA_INFO, etapaIdx, etapaInfo, unidadesDaEtapa, validarDatasEtapas } from '../lib/funilProjetos'
+import { datasAte, Escopo, ESCOPO_INFO, escopoDe, Etapa, ETAPA_INFO, etapaIdx, etapaInfo, unidadesDaEtapa, validarDatasEtapas } from '../lib/funilProjetos'
 import { btnG, btnP, Field, inp, Modal, Msg } from './ui'
 
 /** Cadastro e edição de PROJETO guiados pelo funil: etapa atual + data de cada etapa (sem unidades). */
-export default function ProjetoForm({ projeto, ativos, uid, onClose, onSaved }: {
-  projeto?: Micro | null; ativos: { id: string; nome: string }[]; uid: string; onClose: () => void; onSaved: (t: string) => void
+export default function ProjetoForm({ projeto, escopoPadrao, ativos, uid, onClose, onSaved }: {
+  projeto?: Micro | null; escopoPadrao?: Escopo; ativos: { id: string; nome: string }[]; uid: string; onClose: () => void; onSaved: (t: string) => void
 }) {
   const hoje = todayStr()
   const [v, setV] = useState({
@@ -15,6 +15,7 @@ export default function ProjetoForm({ projeto, ativos, uid, onClose, onSaved }: 
     observacoes: projeto?.observacoes || '', cancelado: projeto ? projeto.status_geral === 'cancelado' : false,
   })
   const [fase, setFase] = useState<Etapa>(etapaInfo(projeto?.fase).k)
+  const [escopo, setEscopo] = useState<Escopo>(projeto ? escopoDe(projeto.escopo) : escopoPadrao || 'time')
   const [datas, setDatas] = useState<Record<string, string | undefined>>(() => ({ ...(projeto?.fases_datas || {}), ...(projeto ? {} : { ideia: hoje }) }))
   const [err, setErr] = useState(''); const [busy, setBusy] = useState(false)
   const iAtual = etapaIdx(fase)
@@ -33,7 +34,7 @@ export default function ProjetoForm({ projeto, ativos, uid, onClose, onSaved }: 
     if (erroDatas) return setErr(erroDatas)
     const unidades = v.cancelado ? { a_iniciar: 0, em_andamento: 0, concluido: 0, cancelado: 1 } : { ...unidadesDaEtapa(fase), cancelado: 0 }
     const payload = {
-      tipo_projeto: 'macro', demanda: v.demanda.trim(), resumo: v.resumo.trim() || null, criticidade: v.criticidade,
+      tipo_projeto: 'macro', escopo, demanda: v.demanda.trim(), resumo: v.resumo.trim() || null, criticidade: v.criticidade,
       responsavel_id: v.responsavel_id, com_quem_id: v.com_quem_id || null, data_target: v.data_target, observacoes: v.observacoes.trim() || null,
       quantidade: 1, ...unidades, fase, fases_datas: datasAte(fase, datas),
     }
@@ -42,7 +43,8 @@ export default function ProjetoForm({ projeto, ativos, uid, onClose, onSaved }: 
     setBusy(false)
     if (r.error) return setErr(r.error.message)
     if (!r.data?.length) return setErr('Você não tem permissão para alterar este projeto.')
-    onSaved(projeto ? 'Projeto atualizado.' : 'Projeto cadastrado.')
+    const mudou = projeto && escopoDe(projeto.escopo) !== escopo
+    onSaved((projeto ? 'Projeto atualizado.' : 'Projeto cadastrado.') + (mudou || (!projeto && escopoPadrao && escopo !== escopoPadrao) ? ` Ele agora está em “${ESCOPO_INFO[escopo].titulo}”.` : ''))
   }
 
   return (
@@ -56,6 +58,22 @@ export default function ProjetoForm({ projeto, ativos, uid, onClose, onSaved }: 
           <Field label="Com quem está agora" className="col-span-2"><select className={inp} value={v.com_quem_id} onChange={(e) => setV({ ...v, com_quem_id: e.target.value })}><option value="">— ninguém / não definido —</option>{ativos.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></Field>
           <Field label="Criticidade"><select className={inp} value={v.criticidade} onChange={(e) => setV({ ...v, criticidade: e.target.value as Crit })}>{Object.entries(CRIT_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
           <Field label="Data target *"><input type="date" className={inp} value={v.data_target} onChange={(e) => setV({ ...v, data_target: e.target.value })} /></Field>
+        </div>
+
+        <div>
+          <span className="mb-1.5 block text-[13px] font-medium text-slate-600">Frente do projeto *</span>
+          <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Frente do projeto">
+            {(['time', 'rocco'] as Escopo[]).map((k) => {
+              const sel = escopo === k
+              return (
+                <button type="button" key={k} role="radio" aria-checked={sel} onClick={() => setEscopo(k)}
+                  className={'etapa-chip rounded-lg border px-3 py-2.5 text-left ' + (sel ? 'border-turq bg-turq/[0.06] ring-1 ring-turq' : 'border-[#d9dce5]')}>
+                  <span className={'block text-sm font-semibold ' + (sel ? 'text-turq' : 'text-ink')}>{ESCOPO_INFO[k].titulo}</span>
+                  <span className="mt-0.5 block text-xs text-slate-500">{ESCOPO_INFO[k].ajuda}</span>
+                </button>
+              )
+            })}
+          </div>
         </div>
 
         <fieldset className="rounded-xl border border-slate-200 p-4">

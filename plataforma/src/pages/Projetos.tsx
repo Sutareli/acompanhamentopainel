@@ -3,7 +3,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthContext'
 import { useMicros } from '../lib/useMicros'
 import { CRIT_COLOR, CRIT_LABEL, download, fmtDate, Micro, toCSV, todayStr } from '../lib/rules'
-import { datasAoMover, Etapa, ETAPA_INFO, ETAPAS, etapaIdx, etapaInfo, pctEtapa, unidadesDaEtapa } from '../lib/funilProjetos'
+import { datasAoMover, Escopo, ESCOPO_INFO, escopoDe, Etapa, ETAPA_INFO, ETAPAS, etapaIdx, etapaInfo, pctEtapa, unidadesDaEtapa } from '../lib/funilProjetos'
 import { diasEntre } from '../lib/backlog'
 import { Bar, btnG, btnP, btnSm, Card, Chip, Empty, Field, inp, Kpi, Modal, Msg } from '../components/ui'
 import FunilProjeto from '../components/FunilProjeto'
@@ -13,7 +13,9 @@ import ProjetoForm from '../components/ProjetoForm'
 const cancelado = (r: Micro) => r.status_geral === 'cancelado'
 
 /** Projetos em funil: Ideia → … → Análise de esforço → Chamado aberto → … → Produção. */
-export default function Projetos() {
+/** escopo: 'time' (projetos individuais dos analistas) ou 'rocco' (evolução da plataforma). Mesmo funil. */
+export default function Projetos({ escopo = 'time' }: { escopo?: Escopo }) {
+  const info = ESCOPO_INFO[escopo]
   const { profile } = useAuth()
   const { rows, profiles, loading, error, reload } = useMicros()
   const [resp, setResp] = useState('')
@@ -27,7 +29,7 @@ export default function Projetos() {
   const hoje = todayStr()
 
   const ativos = profiles.filter((p) => p.ativo)
-  const projetos = useMemo(() => rows.filter((r) => r.tipo_projeto === 'macro'), [rows])
+  const projetos = useMemo(() => rows.filter((r) => r.tipo_projeto === 'macro' && escopoDe(r.escopo) === escopo), [rows, escopo])
   const filtrados = projetos.filter((r) => (!resp || r.responsavel_id === resp || r.com_quem_id === resp) && (!q || r.demanda.toLowerCase().includes(q.toLowerCase())))
   const noFunil = filtrados.filter((r) => !cancelado(r))
   const cancelados = filtrados.filter(cancelado)
@@ -40,7 +42,7 @@ export default function Projetos() {
   const editar = (r: Micro) => setForm({ projeto: r })
 
   function exportCSV() {
-    download(`projetos-funil-${hoje}.csv`, toCSV([
+    download(`${escopo === 'rocco' ? 'projetos-rocco' : 'projetos-time'}-${hoje}.csv`, toCSV([
       ['Demanda', 'Etapa', 'Responsável', 'Com quem está', 'Criticidade', 'Data Target', 'Atrasado', 'Andamento (%)', ...ETAPA_INFO.map((f) => 'Data · ' + f.label), 'Resumo', 'Observações'],
       ...filtrados.map((r) => [r.demanda, cancelado(r) ? 'Cancelado' : etapaInfo(r.fase).label, r.responsavel_nome, r.com_quem_nome, CRIT_LABEL[r.criticidade], fmtDate(r.data_target), atrasado(r) ? 'Sim' : 'Não', pctEtapa(r.fase), ...ETAPA_INFO.map((f) => fmtDate(r.fases_datas?.[f.k])), r.resumo, r.observacoes]),
     ]))
@@ -75,8 +77,8 @@ export default function Projetos() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-xl font-semibold text-ink">Projetos</h1>
-          <p className="text-sm text-slate-500">Cada projeto anda pelo funil: Ideia → Priorização → Especificação → Análise de esforço → Chamado aberto → Desenvolvimento → Homologação → Produção.</p>
+          <h1 className="text-xl font-semibold text-ink">{info.titulo}</h1>
+          <p className="text-sm text-slate-500">{info.ajuda} Visão {info.publico}.</p>
         </div>
         <div className="flex gap-2">
           <button className={btnG} onClick={exportCSV} disabled={!filtrados.length}>Exportar CSV ({filtrados.length})</button>
@@ -103,7 +105,7 @@ export default function Projetos() {
         </div>
       </Card>
 
-      {!projetos.length ? <Card><Empty>Nenhum projeto ainda. Use “+ Novo projeto”.</Empty></Card> : (
+      {!projetos.length ? <Card><Empty>Nenhum projeto {escopo === 'rocco' ? 'do Rocco' : 'do time'} ainda. Use “+ Novo projeto”.</Empty></Card> : (
         <div className="overflow-x-auto pb-2">
           <div className={'grid gap-3 ' + (etapa ? 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3' : '')} style={etapa ? undefined : { gridTemplateColumns: `repeat(${colunas.length}, minmax(230px, 1fr))` }}>
             {etapa ? porEtapa(etapa).map(card) : colunas.map((f) => {
@@ -130,7 +132,7 @@ export default function Projetos() {
         </Card>
       )}
 
-      {form && <ProjetoForm projeto={form.projeto} ativos={ativos} uid={profile!.id} onClose={() => setForm(null)} onSaved={(t) => { setForm(null); setMsg(t); reload() }} />}
+      {form && <ProjetoForm projeto={form.projeto} escopoPadrao={escopo} ativos={ativos} uid={profile!.id} onClose={() => setForm(null)} onSaved={(t) => { setForm(null); setMsg(t); reload() }} />}
       {detail && <Detail m={detail} ativos={ativos} onClose={() => setDetail(null)} onChanged={() => reload()} onEditarProjeto={() => { setForm({ projeto: detail }); setDetail(null) }} />}
       {mover && <MoverEtapa r={mover} onClose={() => setMover(null)} onSalvo={(t) => { setMover(null); setMsg(t); reload() }} />}
     </div>

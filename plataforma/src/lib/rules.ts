@@ -58,6 +58,7 @@ export interface Micro {
   status_geral: StatusGeral; atrasada: boolean; pct_conclusao: number | null
   tipo_projeto: TipoProjeto; com_quem_id: string | null; com_quem_nome: string | null
   fase?: string | null; fases_datas?: Record<string, string> | null   // funil dos Projetos (migração 053)
+  escopo?: 'time' | 'rocco' | null   // frente do projeto (migração 055)
 }
 
 export interface MicroInput {
