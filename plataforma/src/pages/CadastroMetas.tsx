@@ -3,13 +3,13 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthContext'
 import { canAdmin, fmtDateTime } from '../lib/rules'
 import { lerXlsxComFormato } from '../lib/xlsx'
-import { clienteDe, fmtMes, fmtMeta, fmtPct1, gerarXlsx, LinhaMeta, LinhaResumo, linhasDaPlanilha, metaVazia, parseMeta, pilarDe, Resumo, resumir, ValorMeta } from '../lib/cadmetas'
+import { clienteDe, ehIsento, faltaMeta, fmtMes, fmtMeta, fmtPct1, gerarXlsx, Isento, LinhaMeta, LinhaResumo, linhasDaPlanilha, metaVazia, parseMeta, pilarDe, Resumo, resumir, ValorMeta } from '../lib/cadmetas'
 import { confirmar } from '../components/Confirm'
 import { btnG, btnP, btnSm, Card, Empty, inp, Kpi, Modal, Msg } from '../components/ui'
 
-type Aba = 'resumo' | 'base' | 'historico'
+type Aba = 'resumo' | 'base' | 'isentos' | 'historico'
 interface Imp { arquivo: string | null; linhas: number; criado_por: string | null; criado_em: string }
-interface Hist { id: number; campanha: string | null; kpi: string | null; produto: string | null; de: ValorMeta; para: ValorMeta; usuario: string | null; em: string }
+interface Hist { id: number; campanha: string | null; kpi: string | null; produto: string | null; de: ValorMeta; para: ValorMeta & { excluida?: boolean }; usuario: string | null; em: string }
 const POR_PAGINA = 100
 const VERDE = '#059669'
 
@@ -31,6 +31,7 @@ export default function CadastroMetas() {
   const pode = !!profile && (canAdmin(profile.perfil) || !!profile.edita_metas || !!profile.so_metas)   // espelha pode_cadmetas() no banco
   const [linhas, setLinhas] = useState<LinhaMeta[] | null>(null)
   const [imp, setImp] = useState<Imp | null>(null)
+  const [isentos, setIsentos] = useState<Isento[]>([])   // indicadores sem meta nativa (contam como informados)
   const [nomes, setNomes] = useState<Record<string, string>>({})
   const [err, setErr] = useState(''); const [msg, setMsg] = useState('')
   const [aba, setAba] = useState<Aba>('resumo')
@@ -43,11 +44,13 @@ export default function CadastroMetas() {
   const recarregar = useCallback(async () => {
     try {
       setErr('')
-      const [b, i, p] = await Promise.all([
+      const [b, i, p, z] = await Promise.all([
         carregarBase(),
         supabase.from('cadmetas_importacoes').select('arquivo,linhas,criado_por,criado_em').order('criado_em', { ascending: false }).limit(1),
         supabase.from('profiles').select('id,nome'),
+        supabase.from('cadmetas_isentos').select('id,kpi,produto').order('kpi'),
       ])
+      setIsentos((z.data || []) as Isento[])
       setLinhas(b); setImp(((i.data || [])[0] as Imp) || null)
       setNomes(Object.fromEntries(((p.data || []) as { id: string; nome: string }[]).map((x) => [x.id, x.nome])))
     } catch (e) { setErr((e as Error).message); setLinhas((l) => l ?? []) }
@@ -58,7 +61,7 @@ export default function CadastroMetas() {
     document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f)
   }, [recarregar])
 
-  const resumo = useMemo(() => resumir(linhas || []), [linhas])
+  const resumo = useMemo(() => resumir(linhas || [], isentos), [linhas, isentos])
   const ultimaEdicao = useMemo(() => (linhas || []).reduce<LinhaMeta | null>((a, l) => (!a || (l.atualizado_em || '') > (a.atualizado_em || '') ? l : a), null), [linhas])
 
   function baixar() {
@@ -75,7 +78,7 @@ export default function CadastroMetas() {
       const abas = await lerXlsxComFormato(await f.arrayBuffer())
       const r = linhasDaPlanilha(abas)
       if (!r.linhas.length) throw new Error('A aba "' + r.aba + '" não tem linhas de meta.')
-      setEnvio({ arquivo: f.name, linhas: r.linhas, aba: r.aba, avisos: r.avisos, resumo: resumir(r.linhas) })
+      setEnvio({ arquivo: f.name, linhas: r.linhas, aba: r.aba, avisos: r.avisos, resumo: resumir(r.linhas, isentos) })
     } catch (e) { setErr((e as Error).message) } finally { setOcupado(''); if (arq.current) arq.current.value = '' }
   }
   async function substituir() {
@@ -93,6 +96,14 @@ export default function CadastroMetas() {
     const r = await supabase.rpc('cadmetas_definir', { p_ids: ids, p_num: v.num, p_txt: v.txt, p_fmt: v.fmt })
     if (r.error) return r.error.message
     setLinhas((ls) => (ls || []).map((l) => (l.id !== undefined && ids.includes(l.id) ? { ...l, meta_num: v.num, meta_txt: v.txt, meta_fmt: v.fmt, atualizado_em: new Date().toISOString(), atualizado_por: profile?.id } : l)))
+    return null
+  }
+
+  /** Exclui linhas da base (registra no histórico). */
+  async function excluir(ids: number[]): Promise<string | null> {
+    const r = await supabase.rpc('cadmetas_excluir', { p_ids: ids })
+    if (r.error) return r.error.message
+    setLinhas((ls) => (ls || []).filter((l) => l.id === undefined || !ids.includes(l.id)))
     return null
   }
 
@@ -132,14 +143,15 @@ export default function CadastroMetas() {
         <Card><Empty>{pode ? 'Nenhuma base de metas ainda. Use “Subir nova base” e escolha a planilha (.xlsx) com a aba “base”.' : 'Nenhuma base de metas foi enviada ainda.'}</Empty></Card>
       ) : (<>
         <div className="inline-flex rounded-lg border border-[#e4e7ee] bg-white p-1 shadow-[0_1px_2px_rgba(16,24,40,0.04)]" role="tablist" aria-label="Seções do cadastro de metas">
-          {([['resumo', 'Resumo'], ['base', 'Base de metas'], ['historico', 'Histórico']] as [Aba, string][]).map(([k, t]) => (
+          {([['resumo', 'Resumo'], ['base', 'Base de metas'], ['isentos', `Sem meta nativa${isentos.length ? ` (${isentos.length})` : ''}`], ['historico', 'Histórico']] as [Aba, string][]).map(([k, t]) => (
             <button key={k} role="tab" aria-selected={aba === k} onClick={() => setAba(k)}
               className={'botao rounded-md px-4 py-1.5 text-sm ' + (aba === k ? 'bg-navy font-medium text-white shadow-sm' : 'text-slate-600 hover:text-ink')}>{t}</button>
           ))}
         </div>
 
         {aba === 'resumo' && <ResumoView resumo={resumo} onCliente={abrirCliente} />}
-        {aba === 'base' && <BaseView linhas={linhas} fl={fl} setFl={(f) => { setFl(f); setPagina(0) }} pagina={pagina} setPagina={setPagina} pode={pode} definir={definir} />}
+        {aba === 'base' && <BaseView linhas={linhas} isentos={isentos} fl={fl} setFl={(f) => { setFl(f); setPagina(0) }} pagina={pagina} setPagina={setPagina} pode={pode} definir={definir} excluir={excluir} />}
+        {aba === 'isentos' && <IsentosView linhas={linhas} isentos={isentos} pode={pode} uid={profile?.id || ''} onMudou={recarregar} />}
         {aba === 'historico' && <HistoricoView nomes={nomes} />}
       </>)}
 
@@ -196,7 +208,7 @@ function ResumoView({ resumo, onCliente }: { resumo: Resumo; onCliente: (c: Linh
       <Card className="!p-0 overflow-hidden">
         <TabelaResumo titulo="Por cliente" sub="Clique num cliente para abrir os indicadores dele na base." filtroTexto={rotulo} onLimpar={() => setFiltro('todos')} linhas={clientes} total={filtro === 'todos' ? resumo.total : soma(clientes)} comCliente onLinha={onCliente} />
       </Card>
-      <p className="text-xs text-slate-500">Regra do cálculo: cada indicador (KPI) conta uma vez por cliente. A meta só conta como informada quando <b>todas</b> as campanhas daquele indicador têm meta; vazio ou traço (—) contam como sem meta.</p>
+      <p className="text-xs text-slate-500">Regra do cálculo: cada indicador (KPI) conta uma vez por cliente. A meta só conta como informada quando <b>todas</b> as campanhas daquele indicador têm meta; vazio ou traço (—) contam como sem meta. Indicadores cadastrados em “Sem meta nativa” contam como informados.</p>
     </div>
   )
 }
@@ -252,25 +264,26 @@ function TabelaResumo({ titulo, sub, filtroTexto, onLimpar, linhas, total, comCl
 
 /* ---------------- Base (tabela igual à planilha, com filtro e edição) ---------------- */
 type Filtro = { pilar: string; cliente: string; kpi: string; q: string; semMeta: boolean }
-function BaseView({ linhas, fl, setFl, pagina, setPagina, pode, definir }: {
-  linhas: LinhaMeta[]; fl: Filtro; setFl: (f: Filtro) => void; pagina: number; setPagina: (n: number) => void; pode: boolean; definir: (ids: number[], v: ValorMeta) => Promise<string | null>
+function BaseView({ linhas, isentos, fl, setFl, pagina, setPagina, pode, definir, excluir }: {
+  linhas: LinhaMeta[]; isentos: Isento[]; fl: Filtro; setFl: (f: Filtro) => void; pagina: number; setPagina: (n: number) => void; pode: boolean
+  definir: (ids: number[], v: ValorMeta) => Promise<string | null>; excluir: (ids: number[]) => Promise<string | null>
 }) {
   const pilares = useMemo(() => [...new Set<string>(linhas.map((l) => pilarDe(l.tipo)))].sort(), [linhas])
   const clientes = useMemo(() => [...new Set<string>(linhas.filter((l) => !fl.pilar || pilarDe(l.tipo) === fl.pilar).map((l) => clienteDe(l.produto)))].sort((a, b) => a.localeCompare(b, 'pt-BR')), [linhas, fl.pilar])
   const base1 = useMemo(() => linhas.filter((l) => (!fl.pilar || pilarDe(l.tipo) === fl.pilar) && (!fl.cliente || clienteDe(l.produto) === fl.cliente)), [linhas, fl.pilar, fl.cliente])
   const kpis = useMemo(() => [...new Set<string>(base1.map((l) => l.kpi || '').filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR')), [base1])
   const q = fl.q.trim().toLowerCase()
-  const lista = useMemo(() => base1.filter((l) => (!fl.kpi || l.kpi === fl.kpi) && (!q || (l.campanha || '').toLowerCase().includes(q) || (l.kpi || '').toLowerCase().includes(q)) && (!fl.semMeta || metaVazia(l))), [base1, fl.kpi, q, fl.semMeta])
+  const lista = useMemo(() => base1.filter((l) => (!fl.kpi || l.kpi === fl.kpi) && (!q || (l.campanha || '').toLowerCase().includes(q) || (l.kpi || '').toLowerCase().includes(q)) && (!fl.semMeta || faltaMeta(l, isentos))), [base1, fl.kpi, q, fl.semMeta, isentos])
   const paginas = Math.max(1, Math.ceil(lista.length / POR_PAGINA))
   const pag = Math.min(pagina, paginas - 1)
   const vis = lista.slice(pag * POR_PAGINA, (pag + 1) * POR_PAGINA)
   const filtrado = !!(fl.pilar || fl.cliente || fl.kpi || q || fl.semMeta)
-  const semMetaN = useMemo(() => lista.filter(metaVazia).length, [lista])
+  const semMetaN = useMemo(() => lista.filter((l) => faltaMeta(l, isentos)).length, [lista, isentos])
 
   return (
     <div className="space-y-4">
       <Card className="!p-4">
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-[120px_1fr_1fr_1.2fr_auto]">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-[160px_1fr_1fr_1.2fr_auto]">
           <select aria-label="Pilar" className={inp} value={fl.pilar} onChange={(e) => setFl({ ...fl, pilar: e.target.value, cliente: '', kpi: '' })}><option value="">Todos os pilares</option>{pilares.map((p) => <option key={p}>{p}</option>)}</select>
           <select aria-label="Cliente" className={inp} value={fl.cliente} onChange={(e) => setFl({ ...fl, cliente: e.target.value, kpi: '' })}><option value="">Todos os clientes</option>{clientes.map((c) => <option key={c}>{c}</option>)}</select>
           <select aria-label="Indicador" className={inp} value={fl.kpi} onChange={(e) => setFl({ ...fl, kpi: e.target.value })}><option value="">Todos os indicadores</option>{kpis.map((k) => <option key={k}>{k}</option>)}</select>
@@ -283,7 +296,7 @@ function BaseView({ linhas, fl, setFl, pagina, setPagina, pode, definir }: {
           <span><b className="font-semibold text-ink tabular-nums">{lista.length.toLocaleString('pt-BR')}</b> linhas{filtrado ? ' no filtro' : ''} · <span className={semMetaN ? 'text-amber-700' : ''}>{semMetaN.toLocaleString('pt-BR')} sem meta</span></span>
           {filtrado && <button className="font-medium text-turq hover:underline" onClick={() => setFl({ pilar: '', cliente: '', kpi: '', q: '', semMeta: false })}>Limpar filtros</button>}
         </div>
-        {pode && lista.length > 0 && <EmLote lista={lista} filtrado={filtrado} definir={definir} />}
+        {pode && lista.length > 0 && <EmLote lista={lista} filtrado={filtrado} definir={definir} excluir={excluir} />}
       </Card>
 
       <Card className="!p-0 overflow-hidden">
@@ -291,20 +304,22 @@ function BaseView({ linhas, fl, setFl, pagina, setPagina, pode, definir }: {
           <table className="w-full min-w-[1000px] text-sm">
             <thead><tr className="border-b border-[#e9ebf1]">
               {['Campanha WFM', 'KPI', 'Meta', 'Mês', 'Período específico', 'Produto', 'Tipo'].map((h, i) => <th key={h} className={'px-3 py-2.5 font-semibold ' + (i < 2 ? 'text-left' : '')}>{h}</th>)}
+              {pode && <th className="w-10 px-2 py-2.5"><span className="sr-only">Excluir</span></th>}
             </tr></thead>
             <tbody>
               {vis.map((l) => (
                 <tr key={l.id} className="border-b border-[#f0f1f5]">
                   <td className="max-w-[340px] px-3 py-2 text-left text-[13px] text-slate-700"><span className="line-clamp-2" title={l.campanha || ''}>{l.campanha || '—'}</span></td>
                   <td className="px-3 py-2 text-left text-[13px] font-medium text-ink">{l.kpi || '—'}</td>
-                  <td className="w-[170px] px-3 py-1.5"><CelulaMeta l={l} pode={pode} definir={definir} /></td>
+                  <td className="w-[170px] px-3 py-1.5"><CelulaMeta l={l} isento={ehIsento(l, isentos)} pode={pode} definir={definir} /></td>
                   <td className="px-3 py-2 text-[13px] text-slate-600">{fmtMes(l.mes)}</td>
                   <td className="px-3 py-2 text-[13px] text-slate-600">{l.periodo || ''}</td>
                   <td className="px-3 py-2 text-[13px] text-slate-600">{l.produto}</td>
                   <td className="px-3 py-2"><span className="rounded-md bg-[#f1f2f7] px-2 py-0.5 text-[11px] font-semibold text-slate-600">{l.tipo}</span></td>
+                  {pode && <td className="px-2 py-2"><BotaoExcluir l={l} excluir={excluir} /></td>}
                 </tr>
               ))}
-              {!vis.length && <tr><td colSpan={7} className="px-3 py-10 text-center text-slate-500">Nenhuma linha neste filtro.</td></tr>}
+              {!vis.length && <tr><td colSpan={pode ? 8 : 7} className="px-3 py-10 text-center text-slate-500">Nenhuma linha neste filtro.</td></tr>}
             </tbody>
           </table>
         </div>
@@ -324,7 +339,7 @@ function BaseView({ linhas, fl, setFl, pagina, setPagina, pode, definir }: {
 }
 
 /** Mesma meta para todas as linhas do filtro (ex.: o mesmo KPI em todas as campanhas de um cliente). */
-function EmLote({ lista, filtrado, definir }: { lista: LinhaMeta[]; filtrado: boolean; definir: (ids: number[], v: ValorMeta) => Promise<string | null> }) {
+function EmLote({ lista, filtrado, definir, excluir }: { lista: LinhaMeta[]; filtrado: boolean; definir: (ids: number[], v: ValorMeta) => Promise<string | null>; excluir: (ids: number[]) => Promise<string | null> }) {
   const [txt, setTxt] = useState(''); const [busy, setBusy] = useState(false); const [res, setRes] = useState<{ ok: boolean; t: string } | null>(null)
   const fmtComum = useMemo(() => { const c = new Map<string, number>(); lista.forEach((l) => l.meta_fmt && c.set(l.meta_fmt, (c.get(l.meta_fmt) || 0) + 1)); return [...c.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || null }, [lista])
   const v = parseMeta(txt, fmtComum); const prev = fmtMeta(v)
@@ -343,16 +358,42 @@ function EmLote({ lista, filtrado, definir }: { lista: LinhaMeta[]; filtrado: bo
       {txt.trim() && <span className="text-xs text-slate-500">vai ficar <b className="text-ink">{prev || 'sem meta'}</b></span>}
       <button className={btnP + ' ' + btnSm} disabled={busy || !txt.trim()} onClick={aplicar}>{busy ? 'Aplicando…' : `Aplicar a ${lista.length.toLocaleString('pt-BR')} linhas`}</button>
       {res && <span className={'text-xs font-medium ' + (res.ok ? 'text-emerald-700' : 'text-red-600')}>{res.t}</span>}
+      {filtrado && <button className={btnG + ' ' + btnSm + ' ml-auto !border-red-200 !text-red-600 hover:!bg-red-50'} disabled={busy} onClick={excluirFiltro}>Excluir as {lista.length.toLocaleString('pt-BR')} linhas do filtro</button>}
     </div>
+  )
+  async function excluirFiltro() {
+    const ids = lista.map((l) => l.id!).filter((x) => x !== undefined)
+    const kpis = new Set(lista.map((l) => l.kpi)).size, cls = new Set(lista.map((l) => l.produto)).size
+    const ok = await confirmar({ titulo: 'Excluir indicadores?', mensagem: <>Excluir <b>{ids.length.toLocaleString('pt-BR')} linhas</b> da base ({kpis} indicador{kpis > 1 ? 'es' : ''}, {cls} cliente{cls > 1 ? 's' : ''})? Elas saem do resumo e do download. A exclusão fica registrada no Histórico, mas para trazer de volta é preciso subir a base de novo.</>, confirmar: `Excluir ${ids.length.toLocaleString('pt-BR')} linhas`, perigo: true })
+    if (!ok) return
+    setBusy(true); setRes(null)
+    const e = await excluir(ids)
+    setBusy(false); setRes(e ? { ok: false, t: e } : { ok: true, t: `${ids.length.toLocaleString('pt-BR')} linhas excluídas.` })
+  }
+}
+
+/** Lixeira da linha: exclui só esta campanha × indicador. */
+function BotaoExcluir({ l, excluir }: { l: LinhaMeta; excluir: (ids: number[]) => Promise<string | null> }) {
+  const [busy, setBusy] = useState(false)
+  async function ir() {
+    if (!(await confirmar({ titulo: 'Excluir esta linha?', mensagem: <>Excluir o indicador <b>{l.kpi || '—'}</b> da campanha <b>{l.campanha || '—'}</b>? Ele sai do resumo e do download.</>, confirmar: 'Excluir', perigo: true }))) return
+    setBusy(true); const e = await excluir([l.id!]); setBusy(false)
+    if (e) alert(e)
+  }
+  return (
+    <button className="botao flex h-7 w-7 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-600" onClick={ir} disabled={busy} title="Excluir esta linha" aria-label={`Excluir ${l.kpi} de ${l.campanha}`}>
+      <svg aria-hidden width="14" height="14" viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M5 4.5l.6 8.5h4.8l.6-8.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
+    </button>
   )
 }
 
 /** Célula da meta: clique para editar; Enter salva, Esc cancela. Mostra como vai ficar antes de salvar. */
-function CelulaMeta({ l, pode, definir }: { l: LinhaMeta; pode: boolean; definir: (ids: number[], v: ValorMeta) => Promise<string | null> }) {
+function CelulaMeta({ l, isento, pode, definir }: { l: LinhaMeta; isento: boolean; pode: boolean; definir: (ids: number[], v: ValorMeta) => Promise<string | null> }) {
   const [ed, setEd] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [erro, setErro] = useState('')
   const atual = fmtMeta(l), vaz = metaVazia(l)
   if (ed === null) {
-    const conteudo = vaz ? <span className="text-[12px] font-medium text-amber-700">{atual === '' ? 'sem meta' : atual + ' · sem meta'}</span> : <span className="font-medium tabular-nums text-ink">{atual}</span>
+    const conteudo = vaz && isento ? <span className="rounded-md bg-[#f1f2f7] px-1.5 py-0.5 text-[11px] font-medium text-slate-500" title="Indicador sem meta nativa: conta como informado">sem meta nativa</span>
+      : vaz ? <span className="text-[12px] font-medium text-amber-700">{atual === '' ? 'sem meta' : atual + ' · sem meta'}</span> : <span className="font-medium tabular-nums text-ink">{atual}</span>
     return pode
       ? <button className="botao group flex w-full items-center justify-center gap-1.5 rounded-md px-2 py-1 hover:bg-[#f3f4f9]" onClick={() => { setEd(vaz ? '' : atual); setErro('') }} title="Clique para alterar a meta">
           {conteudo}<svg aria-hidden width="11" height="11" viewBox="0 0 16 16" className="text-slate-300 opacity-0 transition-opacity group-hover:opacity-100"><path d="M11.5 2.5l2 2L6 12H4v-2l7.5-7.5Z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" /></svg>
@@ -388,7 +429,7 @@ function HistoricoView({ nomes }: { nomes: Record<string, string> }) {
   return (
     <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
       <Card className="!p-0 overflow-hidden">
-        <div className="px-5 pb-3 pt-4"><h2 className="text-sm font-semibold text-ink">Metas alteradas</h2><p className="text-xs text-slate-500">As 300 alterações mais recentes, feitas aqui na tela.</p></div>
+        <div className="px-5 pb-3 pt-4"><h2 className="text-sm font-semibold text-ink">Metas alteradas</h2><p className="text-xs text-slate-500">As 300 alterações e exclusões mais recentes, feitas aqui na tela.</p></div>
         {!h.length ? <div className="px-5 pb-5"><Empty>Nenhuma meta alterada pela tela ainda.</Empty></div> : (
           <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-sm">
             <thead><tr className="border-y border-[#e9ebf1]"><th className="px-3 py-2.5 font-semibold">Quando</th><th className="px-3 py-2.5 font-semibold">Quem</th><th className="px-3 py-2.5 text-left font-semibold">Indicador</th><th className="px-3 py-2.5 font-semibold">De</th><th className="px-3 py-2.5 font-semibold">Para</th></tr></thead>
@@ -398,7 +439,7 @@ function HistoricoView({ nomes }: { nomes: Record<string, string> }) {
                 <td className="px-3 py-2 text-[12.5px]">{(x.usuario && nomes[x.usuario]) || '—'}</td>
                 <td className="px-3 py-2 text-left text-[12.5px]"><b className="font-medium text-ink">{x.kpi}</b><span className="block max-w-[320px] truncate text-slate-500" title={x.campanha || ''}>{clienteDe(x.produto)} · {x.campanha}</span></td>
                 <td className="px-3 py-2 text-[12.5px] text-slate-500 line-through decoration-slate-300">{fmtMeta(x.de) || 'sem meta'}</td>
-                <td className="px-3 py-2 text-[12.5px] font-semibold text-ink">{fmtMeta(x.para) || 'sem meta'}</td>
+                <td className="px-3 py-2 text-[12.5px] font-semibold text-ink">{x.para?.excluida ? <span className="text-red-600">linha excluída</span> : fmtMeta(x.para) || 'sem meta'}</td>
               </tr>
             ))}</tbody>
           </table></div>
@@ -415,6 +456,67 @@ function HistoricoView({ nomes }: { nomes: Record<string, string> }) {
           ))}
           {!imps.length && <li className="text-slate-500">Nenhuma ainda.</li>}
         </ul>
+      </Card>
+    </div>
+  )
+}
+
+/* ---------------- Indicadores sem meta nativa ---------------- */
+function IsentosView({ linhas, isentos, pode, uid, onMudou }: { linhas: LinhaMeta[]; isentos: Isento[]; pode: boolean; uid: string; onMudou: () => void }) {
+  const kpis = useMemo(() => [...new Set<string>(linhas.map((l) => (l.kpi || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR')), [linhas])
+  const produtos = useMemo(() => [...new Set<string>(linhas.map((l) => (l.produto || '').trim()).filter(Boolean))].sort((a, b) => clienteDe(a).localeCompare(clienteDe(b), 'pt-BR')), [linhas])
+  const [kpi, setKpi] = useState(''); const [produto, setProduto] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState('')
+  const afetadas = (i: Isento) => linhas.filter((l) => ehIsento(l, [i])).length
+  const semMeta = (i: Isento) => linhas.filter((l) => ehIsento(l, [i]) && metaVazia(l)).length
+  async function adicionar() {
+    const k = kpi.trim(); if (!k) return setErr('Escolha o indicador.')
+    setBusy(true); setErr('')
+    const r = await supabase.from('cadmetas_isentos').insert({ kpi: k, produto: produto || null, criado_por: uid })
+    setBusy(false)
+    if (r.error) return setErr(/duplicate|unique/i.test(r.error.message) ? 'Esse indicador já está cadastrado para essa abrangência.' : r.error.message)
+    setKpi(''); setProduto(''); onMudou()
+  }
+  async function remover(i: Isento) {
+    if (!(await confirmar({ titulo: 'Remover da lista?', mensagem: <>“{i.kpi}” ({i.produto ? clienteDe(i.produto) : 'todos os clientes'}) volta a precisar de meta e, se estiver sem, passa a contar como pendente.</>, confirmar: 'Remover' }))) return
+    const r = await supabase.from('cadmetas_isentos').delete().eq('id', i.id!)
+    if (r.error) setErr(r.error.message); else onMudou()
+  }
+  return (
+    <div className="space-y-4">
+      <Card>
+        <h2 className="text-sm font-semibold text-ink">Indicadores sem meta nativa</h2>
+        <p className="mt-1 text-[13px] text-slate-600">Indicadores que não têm meta por natureza (ex.: volume de atendidas). Mesmo sem meta, eles <b className="font-semibold text-ink">contam como informados</b> no cálculo, para não derrubar o %. Na base, aparecem com a etiqueta “sem meta nativa”.</p>
+        {pode && (
+          <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+            <div className="sm:flex-[1.4]">
+              <input list="cadmetas-kpis" className={inp} placeholder="Indicador (ex.: Atendidas)" value={kpi} onChange={(e) => { setKpi(e.target.value); setErr('') }} aria-label="Indicador" />
+              <datalist id="cadmetas-kpis">{kpis.map((k) => <option key={k} value={k} />)}</datalist>
+            </div>
+            <select className={inp + ' sm:flex-1'} value={produto} onChange={(e) => setProduto(e.target.value)} aria-label="Vale para">
+              <option value="">Todos os clientes</option>
+              {produtos.map((p) => <option key={p} value={p}>Só {clienteDe(p)}</option>)}
+            </select>
+            <button className={btnP + ' shrink-0'} onClick={adicionar} disabled={busy || !kpi.trim()}>{busy ? 'Salvando…' : 'Adicionar'}</button>
+          </div>
+        )}
+        {kpi.trim() && <p className="mt-2 text-xs text-slate-500">Vai valer para {linhas.filter((l) => ehIsento(l, [{ kpi, produto: produto || null }])).length.toLocaleString('pt-BR')} linhas da base atual.</p>}
+        {err && <p className="mt-2 text-xs font-medium text-red-600">{err}</p>}
+      </Card>
+      <Card className="!p-0 overflow-hidden">
+        {!isentos.length ? <div className="p-5"><Empty>Nenhum indicador cadastrado ainda.</Empty></div> : (
+          <table className="w-full text-sm">
+            <thead><tr className="border-b border-[#e9ebf1]"><th className="px-4 py-2.5 text-left font-semibold">Indicador</th><th className="px-4 py-2.5 font-semibold">Vale para</th><th className="px-4 py-2.5 font-semibold">Linhas na base</th><th className="px-4 py-2.5 font-semibold">Sem meta (agora contam)</th>{pode && <th className="w-24 px-4 py-2.5" />}</tr></thead>
+            <tbody>{isentos.map((i) => (
+              <tr key={i.id} className="border-b border-[#f0f1f5]">
+                <td className="px-4 py-2.5 text-left font-medium text-ink">{i.kpi}</td>
+                <td className="px-4 py-2.5 text-[13px] text-slate-600">{i.produto ? clienteDe(i.produto) : 'Todos os clientes'}</td>
+                <td className="px-4 py-2.5 tabular-nums">{afetadas(i).toLocaleString('pt-BR')}</td>
+                <td className="px-4 py-2.5 tabular-nums">{semMeta(i).toLocaleString('pt-BR')}</td>
+                {pode && <td className="px-4 py-2.5"><button className={btnG + ' ' + btnSm} onClick={() => remover(i)}>Remover</button></td>}
+              </tr>
+            ))}</tbody>
+          </table>
+        )}
       </Card>
     </div>
   )

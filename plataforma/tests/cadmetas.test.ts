@@ -48,3 +48,14 @@ test('download (.xlsx) relido traz os mesmos valores e formatos', async () => {
   const { linhas: volta } = linhasDaPlanilha(abas)
   assert.deepEqual(volta.map((l) => [l.meta_num, l.meta_txt, l.meta_fmt, l.mes]), [[0.045, null, '0.00%', null], [0.2125, null, 'h:mm:ss', null], [null, '70% da operação', 'General', '2026-11-01']])
 })
+
+import { ehIsento } from '../src/lib/cadmetas'
+test('indicador sem meta nativa conta como informado (todos os clientes ou só um)', () => {
+  const linhas = [L({ kpi: 'Atendidas' }), L({ kpi: 'Atendidas', produto: 'SKY' }), L({ kpi: 'TMA', produto: 'SKY' })]
+  assert.deepEqual(resumir(linhas).clientes.map((c) => c.informadas), [0, 0])
+  const todos = resumir(linhas, [{ kpi: ' atendidas ', produto: null }])
+  assert.deepEqual(todos.clientes.map((c) => [c.cliente, c.indicadores, c.informadas]), [['Agibank', 1, 1], ['Sky', 2, 1]])
+  const soSky = resumir(linhas, [{ kpi: 'Atendidas', produto: 'sky' }])
+  assert.deepEqual(soSky.clientes.map((c) => [c.cliente, c.informadas]), [['Agibank', 0], ['Sky', 1]])
+  assert.equal(ehIsento(L({ kpi: 'TMA' }), [{ kpi: 'Atendidas', produto: null }]), false)
+})

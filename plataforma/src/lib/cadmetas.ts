@@ -64,6 +64,18 @@ export function parseMeta(entrada: string, fmtAtual?: string | null): ValorMeta 
   return { num: null, txt: s, fmt: fmtAtual || 'General' }
 }
 
+// ---------- indicadores sem meta nativa ----------
+/** Indicador que não tem meta por natureza: conta como informado no cálculo. produto vazio = vale para todos os clientes. */
+export interface Isento { id?: number; kpi: string; produto: string | null }
+const chaveTxt = (s?: string | null) => (s || '').trim().toLowerCase()
+/** A linha é de um indicador sem meta nativa? */
+export function ehIsento(l: Pick<LinhaMeta, 'kpi' | 'produto'>, isentos: Isento[]): boolean {
+  const k = chaveTxt(l.kpi); if (!k) return false
+  return isentos.some((i) => chaveTxt(i.kpi) === k && (!i.produto || chaveTxt(i.produto) === chaveTxt(l.produto)))
+}
+/** Precisa de meta e está sem: vazia/traço e não é indicador sem meta nativa. */
+export const faltaMeta = (l: LinhaMeta, isentos: Isento[]) => metaVazia(l) && !ehIsento(l, isentos)
+
 // ---------- clientes e pilares ----------
 /** Nome do cliente na tabela de resumo a partir do "Produto" da base. Produto novo: nome do jeito que veio, com iniciais maiúsculas. */
 const CLIENTE: Record<string, string> = {
@@ -78,14 +90,15 @@ export const pilarDe = (tipo?: string | null) => (tipo || '').trim().toUpperCase
 export interface LinhaResumo { pilar: string; cliente: string; indicadores: number; informadas: number; pct: number }
 export interface Resumo { pilares: LinhaResumo[]; clientes: LinhaResumo[]; total: LinhaResumo }
 
-/** Resumo: cada KPI conta uma vez por cliente; a meta só vale como informada se TODAS as campanhas daquele KPI tiverem meta (traço = sem meta). */
-export function resumir(linhas: LinhaMeta[]): Resumo {
+/** Resumo: cada KPI conta uma vez por cliente; a meta só vale como informada se TODAS as campanhas daquele KPI tiverem meta (traço = sem meta).
+ *  Indicadores sem meta nativa (isentos) contam como informados. */
+export function resumir(linhas: LinhaMeta[], isentos: Isento[] = []): Resumo {
   const grupos = new Map<string, { pilar: string; cliente: string; kpis: Map<string, boolean> }>()
   for (const l of linhas) {
     const kpi = (l.kpi || '').trim(); if (!kpi) continue
     const pilar = pilarDe(l.tipo), cliente = clienteDe(l.produto), chave = pilar + '|' + cliente
     let g = grupos.get(chave); if (!g) grupos.set(chave, (g = { pilar, cliente, kpis: new Map() }))
-    const k = kpi.toLowerCase(); const ok = !metaVazia(l)
+    const k = kpi.toLowerCase(); const ok = !faltaMeta(l, isentos)
     g.kpis.set(k, (g.kpis.get(k) ?? true) && ok)
   }
   const pct = (i: number, n: number) => (n ? i / n : 0)
