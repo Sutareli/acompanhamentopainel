@@ -38,6 +38,11 @@ export default function ParetoChart({ barras, titulo, selecionado, onSelect, des
   const yp = (p: number) => T + H - (p / 100) * H
   const cx = (i: number) => L + slot * i + slot / 2
   const pts = d.map((x, i) => `${cx(i)},${yp(x.acum)}`).join(' ')
+  // rótulo da barra: dentro dela (branco) quando cabe; senão logo acima — assim não briga com o ponto da linha acumulada
+  const fsBar = d.length <= 6 ? 14 : 11
+  const hBar = (p: number) => (p / 100) * H
+  const dentro = (p: number) => hBar(p) >= fsBar + 14
+  const yRotBar = (p: number) => (dentro(p) ? T + H - hBar(p) + fsBar + 5 : T + H - hBar(p) - 5)
   const ativo = (n: string) => (selecionado ? selecionado.toLowerCase() === n.toLowerCase() : destaque.length ? destaque.includes(n.toLowerCase()) : true)
   return (
     <div ref={ref} className="overflow-x-auto" role="group" aria-label={titulo}>
@@ -57,7 +62,7 @@ export default function ParetoChart({ barras, titulo, selecionado, onSelect, des
               onKeyDown={onSelect ? (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onSelect(sel ? null : x.nome)) : undefined}>
               <rect x={cx(i) - slot / 2} y={T} width={slot} height={H + B} fill="transparent" />
               <rect x={cx(i) - bw / 2} y={T + H - h} width={bw} height={h} rx={6} fill={sel ? '#26294f' : '#4f46b5'} opacity={a ? 1 : 0.35} />
-              <text x={cx(i)} y={T + H - h - 5} textAnchor="middle" fontSize={d.length <= 6 ? 14 : 11} fontWeight="700" fill="#26294f">{fmtPct(x.pct)}</text>
+              <text x={cx(i)} y={yRotBar(x.pct)} textAnchor="middle" fontSize={fsBar} fontWeight="700" fill={dentro(x.pct) ? '#fff' : '#26294f'} opacity={dentro(x.pct) && !a ? 0.85 : 1}>{fmtPct(x.pct)}</text>
               <text textAnchor="middle" fontSize={d.length <= 6 ? 12 : 10} fill="#334155" fontWeight={sel ? 700 : 400}>
                 {quebra(x.nome, maxChar).map((l, j) => <tspan key={j} x={cx(i)} y={T + H + 16 + j * 13}>{l}</tspan>)}
               </text>
@@ -66,12 +71,20 @@ export default function ParetoChart({ barras, titulo, selecionado, onSelect, des
           )
         })}
         <polyline points={pts} fill="none" stroke="#26294f" strokeWidth="2" />
-        {d.map((x, i) => (
-          <g key={'p' + x.nome}>
-            <circle cx={cx(i)} cy={yp(x.acum)} r="3.5" fill="#fff" stroke="#26294f" strokeWidth="2" />
-            {(i === 0 || i === d.length - 1 || d.length <= 8 || i % 3 === 0) && <text x={cx(i)} y={yp(x.acum) - 8} textAnchor="middle" fontSize="9" fill="#26294f" stroke="#fff" strokeWidth="3" paintOrder="stroke">{x.acum.toFixed(0)}%</text>}
-          </g>
-        ))}
+        {d.map((x, i) => {
+          const y = yp(x.acum)
+          // acumulado igual ao da própria barra (1ª barra): o número já aparece na barra, não repete
+          const repetido = Math.abs(x.acum - x.pct) < 0.5
+          const mostra = !repetido && (i === d.length - 1 || d.length <= 8 || i % 3 === 0)
+          // se o rótulo ficaria em cima do rótulo da barra (barra baixa, rótulo acima dela), vai para o lado do ponto
+          const choca = !dentro(x.pct) && Math.abs((y - 8) - yRotBar(x.pct)) < 16
+          return (
+            <g key={'p' + x.nome}>
+              <circle cx={cx(i)} cy={y} r="3.5" fill="#fff" stroke="#26294f" strokeWidth="2" />
+              {mostra && <text x={choca ? cx(i) + 8 : cx(i)} y={choca ? y + 3 : y - 8} textAnchor={choca ? 'start' : 'middle'} fontSize="10" fontWeight="600" fill="#26294f" stroke="#fff" strokeWidth="3" paintOrder="stroke">{x.acum.toFixed(0)}%</text>}
+            </g>
+          )
+        })}
       </svg>
     </div>
   )

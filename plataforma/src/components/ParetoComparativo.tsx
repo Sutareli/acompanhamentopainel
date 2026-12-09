@@ -78,7 +78,7 @@ export default function ParetoComparativo({ atual, anterior, rotAtual, rotAnteri
           {d.map((x, i) => (
             <g key={'p' + x.nome}>
               <circle cx={cx(i)} cy={yp(x.acum)} r="3.5" fill="#fff" stroke="#26294f" strokeWidth="2" />
-              {(i === 0 || i === d.length - 1 || d.length <= 8 || i % 3 === 0) && <text x={cx(i) + bw / 2 + 2} y={yp(x.acum) - 8} textAnchor="middle" fontSize="9" fill="#26294f" stroke="#fff" strokeWidth="3" paintOrder="stroke">{x.acum.toFixed(0)}%</text>}
+              {Math.abs(x.acum - pA(x)) >= 0.5 && (i === d.length - 1 || d.length <= 8 || i % 3 === 0) && <text x={cx(i) + bw / 2 + 2} y={yp(x.acum) - 8} textAnchor="middle" fontSize="9" fill="#26294f" stroke="#fff" strokeWidth="3" paintOrder="stroke">{x.acum.toFixed(0)}%</text>}
             </g>
           ))}
         </svg>
