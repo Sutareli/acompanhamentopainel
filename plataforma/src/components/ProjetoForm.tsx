@@ -1,6 +1,8 @@
 import { FormEvent, useState } from 'react'
 import { supabase } from '../lib/supabase'
-import { CRIT_LABEL, Crit, Micro, todayStr } from '../lib/rules'
+import { useAuth } from '../auth/AuthContext'
+import { confirmar } from './Confirm'
+import { canAdmin, CRIT_LABEL, Crit, Micro, todayStr } from '../lib/rules'
 import { datasAte, Escopo, ESCOPO_INFO, escopoDe, Etapa, ETAPA_INFO, etapaIdx, etapaInfo, unidadesDaEtapa, validarDatasEtapas } from '../lib/funilProjetos'
 import { btnG, btnP, Field, inp, Modal, Msg } from './ui'
 
@@ -8,6 +10,9 @@ import { btnG, btnP, Field, inp, Modal, Msg } from './ui'
 export default function ProjetoForm({ projeto, escopoPadrao, ativos, uid, onClose, onSaved }: {
   projeto?: Micro | null; escopoPadrao?: Escopo; ativos: { id: string; nome: string }[]; uid: string; onClose: () => void; onSaved: (t: string) => void
 }) {
+  const { profile } = useAuth()
+  // excluir: quem criou o projeto ou gestor (mesma regra do banco); vai para a Lixeira por 48 h
+  const podeExcluir = !!projeto && (projeto.criado_por === uid || (!!profile && canAdmin(profile.perfil)))
   const hoje = todayStr()
   const [v, setV] = useState({
     demanda: projeto?.demanda || '', resumo: projeto?.resumo || '', criticidade: (projeto?.criticidade || 'media') as Crit,
@@ -29,13 +34,12 @@ export default function ProjetoForm({ projeto, escopoPadrao, ativos, uid, onClos
     e.preventDefault()
     if (!v.demanda.trim()) return setErr('Escreva o nome do projeto.')
     if (!v.responsavel_id) return setErr('Escolha o responsável.')
-    if (!v.data_target) return setErr('Informe a data target.')
     const erroDatas = validarDatasEtapas(fase, datas, hoje)
     if (erroDatas) return setErr(erroDatas)
     const unidades = v.cancelado ? { a_iniciar: 0, em_andamento: 0, concluido: 0, cancelado: 1 } : { ...unidadesDaEtapa(fase), cancelado: 0 }
     const payload = {
       tipo_projeto: 'macro', escopo, demanda: v.demanda.trim(), resumo: v.resumo.trim() || null, criticidade: v.criticidade,
-      responsavel_id: v.responsavel_id, com_quem_id: v.com_quem_id || null, data_target: v.data_target, observacoes: v.observacoes.trim() || null,
+      responsavel_id: v.responsavel_id, com_quem_id: v.com_quem_id || null, data_target: v.data_target || null, observacoes: v.observacoes.trim() || null,
       quantidade: 1, ...unidades, fase, fases_datas: datasAte(fase, datas),
     }
     setBusy(true); setErr('')
@@ -45,6 +49,17 @@ export default function ProjetoForm({ projeto, escopoPadrao, ativos, uid, onClos
     if (!r.data?.length) return setErr('Você não tem permissão para alterar este projeto.')
     const mudou = projeto && escopoDe(projeto.escopo) !== escopo
     onSaved((projeto ? 'Projeto atualizado.' : 'Projeto cadastrado.') + (mudou || (!projeto && escopoPadrao && escopo !== escopoPadrao) ? ` Ele agora está em “${ESCOPO_INFO[escopo].titulo}”.` : ''))
+  }
+
+  async function excluir() {
+    if (!projeto) return
+    if (!(await confirmar({ titulo: 'Excluir projeto?', mensagem: <>Excluir <b>“{projeto.demanda}”</b> com o histórico? Ele fica na <b>Lixeira por 48 horas</b> e pode ser restaurado; depois disso some de vez. Para só encerrar sem apagar, marque <b>Projeto cancelado</b>.</>, confirmar: 'Excluir projeto', perigo: true }))) return
+    setBusy(true); setErr('')
+    const r = await supabase.from('microdeliveries').delete().eq('id', projeto.id).select('id')
+    setBusy(false)
+    if (r.error) return setErr(r.error.message)
+    if (!r.data?.length) return setErr('Só quem criou o projeto ou um gestor pode excluí-lo.')
+    onSaved(`“${projeto.demanda}” foi excluído (fica na Lixeira por 48 horas).`)
   }
 
   return (
@@ -57,7 +72,13 @@ export default function ProjetoForm({ projeto, escopoPadrao, ativos, uid, onClos
           <Field label="Responsável *" className="col-span-2"><select className={inp} value={v.responsavel_id} onChange={(e) => setV({ ...v, responsavel_id: e.target.value })}><option value="">Selecione…</option>{ativos.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></Field>
           <Field label="Com quem está agora" className="col-span-2"><select className={inp} value={v.com_quem_id} onChange={(e) => setV({ ...v, com_quem_id: e.target.value })}><option value="">— ninguém / não definido —</option>{ativos.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></Field>
           <Field label="Criticidade"><select className={inp} value={v.criticidade} onChange={(e) => setV({ ...v, criticidade: e.target.value as Crit })}>{Object.entries(CRIT_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
-          <Field label="Data target *"><input type="date" className={inp} value={v.data_target} onChange={(e) => setV({ ...v, data_target: e.target.value })} /></Field>
+          <div className="col-span-2 text-sm">
+            <span className="mb-1.5 block text-[13px] font-medium text-slate-600">Data target</span>
+            <div className="flex items-center gap-2">
+              <input type="date" aria-label="Data target" className={inp + ' max-w-[190px]'} value={v.data_target} onChange={(e) => setV({ ...v, data_target: e.target.value })} />
+              {v.data_target ? <button type="button" className={btnG + ' !px-3'} onClick={() => setV({ ...v, data_target: '' })}>Sem data</button> : <span className="text-xs text-slate-500">Sem data prevista (opcional)</span>}
+            </div>
+          </div>
         </div>
 
         <div>
@@ -108,7 +129,8 @@ export default function ProjetoForm({ projeto, escopoPadrao, ativos, uid, onClos
         </fieldset>
 
         <Field label="Observações"><textarea className={inp + ' min-h-[56px]'} value={v.observacoes} onChange={(e) => setV({ ...v, observacoes: e.target.value })} /></Field>
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {podeExcluir && <button type="button" className={btnG + ' mr-auto !border-red-200 !text-red-600 hover:!bg-red-50'} disabled={busy} onClick={excluir}>Excluir projeto</button>}
           <button type="button" className={btnG} onClick={onClose}>Cancelar</button>
           <button className={btnP} disabled={busy}>{busy ? 'Salvando…' : projeto ? 'Salvar alterações' : 'Cadastrar projeto'}</button>
         </div>

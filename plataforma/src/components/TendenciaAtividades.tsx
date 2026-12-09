@@ -6,7 +6,7 @@ const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCa
 /** Tendência das Atividades (ex-microprojetos): o que mais é preenchido (cálculo direto)  + resumo automático (sem IA, sem custo). */
 export default function TendenciaAtividades({ rows, campo }: { rows: Micro[]; campo: 'data_target' | 'criado_em'; de?: string; ate?: string }) {
   const ats = useMemo(() => rows.filter((r) => r.tipo_projeto === 'micro'), [rows])
-  const dia = (r: Micro) => campo === 'criado_em' ? new Date(r.criado_em).toLocaleDateString('en-CA', { timeZone: TZ }) : r.data_target
+  const dia = (r: Micro) => campo === 'criado_em' ? new Date(r.criado_em).toLocaleDateString('en-CA', { timeZone: TZ }) : (r.data_target || '')
   const { top, meses, recorrentes, distintas } = useMemo(() => {
     const g = new Map<string, { nome: string; n: number; u: number; formas: Map<string, number> }>()
     const m = new Map<string, number>()
@@ -14,7 +14,7 @@ export default function TendenciaAtividades({ rows, campo }: { rows: Micro[]; ca
       const k = norm(r.demanda); if (!k) return
       const x = g.get(k) ?? { nome: r.demanda.trim(), n: 0, u: 0, formas: new Map() }
       x.n++; x.u += r.quantidade; x.formas.set(r.demanda.trim(), (x.formas.get(r.demanda.trim()) || 0) + 1); g.set(k, x)
-      const mm = dia(r).slice(0, 7); m.set(mm, (m.get(mm) || 0) + 1)
+      const mm = dia(r).slice(0, 7); if (mm) m.set(mm, (m.get(mm) || 0) + 1)
     })
     const lista = [...g.values()].map((x) => ({ ...x, nome: [...x.formas.entries()].sort((a, b) => b[1] - a[1])[0][0] })).sort((a, b) => b.n - a.n || b.u - a.u)
     return { top: lista.slice(0, 10), distintas: lista.length, recorrentes: ats.filter((r) => r.criticidade === 'recorrente').length,

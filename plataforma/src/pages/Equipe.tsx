@@ -16,7 +16,7 @@ export default function Equipe() {
   // filtro de período (vale para tudo nesta tela): por data target (prazo) ou data de cadastro
   const [campo, setCampo] = useState<'data_target' | 'criado_em'>('data_target')
   const [de, setDe] = useState(''); const [ate, setAte] = useState('')
-  const diaDe = (r: Micro) => campo === 'criado_em' ? new Date(r.criado_em).toLocaleDateString('en-CA', { timeZone: TZ }) : r.data_target
+  const diaDe = (r: Micro) => campo === 'criado_em' ? new Date(r.criado_em).toLocaleDateString('en-CA', { timeZone: TZ }) : (r.data_target || '')
   const todas = useMemo(() => todasBrutas.filter((r) => { const d = diaDe(r); return (!de || d >= de) && (!ate || d <= ate) }), [todasBrutas, campo, de, ate])  // eslint-disable-line react-hooks/exhaustive-deps
   const temPeriodo = !!(de || ate)
   const preset = (k: 'mes' | 'mesPassado' | '90') => {
@@ -65,7 +65,7 @@ export default function Equipe() {
 
   const porMes = useMemo(() => {
     const m = new Map<string, number>()
-    rows.forEach((r) => m.set(r.mes_referencia, (m.get(r.mes_referencia) || 0) + r.concluido))
+    rows.forEach((r) => { if (r.mes_referencia) m.set(r.mes_referencia, (m.get(r.mes_referencia) || 0) + r.concluido) })
     return [...m.entries()].sort().map(([k, v]) => ({ label: k.slice(5, 7) + '/' + k.slice(2, 4), value: v }))
   }, [rows])
 

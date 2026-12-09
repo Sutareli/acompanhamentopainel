@@ -52,9 +52,9 @@ export const TIPO_COLOR: Record<TipoProjeto, string> = { macro: '#26294f', micro
 
 export interface Micro {
   id: string; criticidade: Crit; responsavel_id: string; responsavel_nome: string; criado_por: string
-  demanda: string; resumo: string | null; data_target: string; quantidade: number
+  demanda: string; resumo: string | null; data_target: string | null; quantidade: number   // data_target vazia só em projetos (migração 056)
   a_iniciar: number; em_andamento: number; concluido: number; cancelado: number
-  observacoes: string | null; criado_em: string; atualizado_em: string; mes_referencia: string
+  observacoes: string | null; criado_em: string; atualizado_em: string; mes_referencia: string | null
   status_geral: StatusGeral; atrasada: boolean; pct_conclusao: number | null
   tipo_projeto: TipoProjeto; com_quem_id: string | null; com_quem_nome: string | null
   fase?: string | null; fases_datas?: Record<string, string> | null   // funil dos Projetos (migração 053)

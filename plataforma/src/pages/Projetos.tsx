@@ -58,7 +58,7 @@ export default function Projetos({ escopo = 'time' }: { escopo?: Escopo }) {
         <div className="mt-0.5 text-xs text-slate-500">{r.responsavel_nome}{r.com_quem_nome ? ` · com ${r.com_quem_nome}` : ''}</div>
         <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
           <Chip color={CRIT_COLOR[r.criticidade]}>{CRIT_LABEL[r.criticidade]}</Chip>
-          <span className={atrasado(r) ? 'font-bold text-red-600' : 'text-slate-500'}>Target {fmtDate(r.data_target)}{atrasado(r) ? ' · atrasado' : ''}</span>
+          <span className={atrasado(r) ? 'font-bold text-red-600' : 'text-slate-500'}>{r.data_target ? `Target ${fmtDate(r.data_target)}` : 'Sem data target'}{atrasado(r) ? ' · atrasado' : ''}</span>
         </div>
         <div className="mt-2"><FunilProjeto fase={r.fase} datas={r.fases_datas} compacto /></div>
         <div className="mt-2 flex items-center gap-2"><div className="flex-1"><Bar pct={pctEtapa(r.fase)} color={f.cor} /></div><span className="text-[10px] font-semibold text-slate-500">{pctEtapa(r.fase)}%</span></div>

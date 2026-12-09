@@ -37,10 +37,10 @@ export default function Microentregas({ presetResp, presetTipo, somenteAtividade
   }
 
   const ativos = profiles.filter((p) => p.ativo)
-  const meses = useMemo(() => [...new Set(rows.map((r) => r.mes_referencia))].sort(), [rows])
+  const meses = useMemo(() => [...new Set(rows.map((r) => r.mes_referencia).filter((x): x is string => !!x))].sort(), [rows])
   const list = useMemo(() => rows.filter((r) =>
     (!fl.tipo || r.tipo_projeto === fl.tipo) && (!fl.resp || r.responsavel_id === fl.resp) && (!fl.crit || r.criticidade === fl.crit) && (!fl.status || r.status_geral === fl.status) &&
-    (!fl.mes || r.mes_referencia === fl.mes) && (!fl.de || r.data_target >= fl.de) && (!fl.ate || r.data_target <= fl.ate) &&
+    (!fl.mes || r.mes_referencia === fl.mes) && (!fl.de || (!!r.data_target && r.data_target >= fl.de)) && (!fl.ate || (!!r.data_target && r.data_target <= fl.ate)) &&
     (!fl.atrasadas || r.atrasada) && (!fl.q || r.demanda.toLowerCase().includes(fl.q.toLowerCase())),
   ), [rows, fl])
 
@@ -53,7 +53,7 @@ export default function Microentregas({ presetResp, presetTipo, somenteAtividade
   function exportCSV() {
     download(`${somenteAtividades ? 'atividades' : 'projetos'}-${todayStr()}.csv`, toCSV([
       ['Tipo', 'Criticidade', 'Responsável', 'Com quem está', 'Demanda', 'Resumo', 'Data Target', 'Mês de referência', 'Quantidade', 'A iniciar', 'Em andamento', 'Concluído', 'Cancelado', 'Status', 'Atrasada', 'Observações', 'Criado em', 'Atualizado em'],
-      ...list.map((r) => [(r.tipo_projeto === 'macro' ? (escopoDe(r.escopo) === 'rocco' ? 'Projeto Rocco' : 'Projeto do time') : TIPO_LABEL[r.tipo_projeto]), CRIT_LABEL[r.criticidade], r.responsavel_nome, r.com_quem_nome, r.demanda, r.resumo, fmtDate(r.data_target), r.mes_referencia.slice(0, 7), r.quantidade, r.a_iniciar, r.em_andamento, r.concluido, r.cancelado, STATUS_LABEL[r.status_geral], r.atrasada ? 'Sim' : 'Não', r.observacoes, fmtDateTime(r.criado_em), fmtDateTime(r.atualizado_em)]),
+      ...list.map((r) => [(r.tipo_projeto === 'macro' ? (escopoDe(r.escopo) === 'rocco' ? 'Projeto Rocco' : 'Projeto do time') : TIPO_LABEL[r.tipo_projeto]), CRIT_LABEL[r.criticidade], r.responsavel_nome, r.com_quem_nome, r.demanda, r.resumo, fmtDate(r.data_target), (r.mes_referencia || '').slice(0, 7), r.quantidade, r.a_iniciar, r.em_andamento, r.concluido, r.cancelado, STATUS_LABEL[r.status_geral], r.atrasada ? 'Sim' : 'Não', r.observacoes, fmtDateTime(r.criado_em), fmtDateTime(r.atualizado_em)]),
     ]))
   }
 
@@ -223,8 +223,8 @@ export function Detail({ m, ativos, onClose, onChanged, onEditarProjeto }: { m: 
       <dl className="mb-3 grid grid-cols-2 gap-x-4 gap-y-1 text-sm md:grid-cols-3">
         <div><dt className="text-slate-500">Responsável</dt><dd>{m.responsavel_nome}</dd></div>
         {m.tipo_projeto === 'macro' && <div><dt className="text-slate-500">Com quem está</dt><dd>{m.com_quem_nome || '—'}</dd></div>}
-        <div><dt className="text-slate-500">Data Target</dt><dd>{fmtDate(m.data_target)}</dd></div>
-        <div><dt className="text-slate-500">Mês de referência</dt><dd>{m.mes_referencia.slice(5, 7)}/{m.mes_referencia.slice(0, 4)}</dd></div>
+        <div><dt className="text-slate-500">Data Target</dt><dd>{m.data_target ? fmtDate(m.data_target) : 'Sem data prevista'}</dd></div>
+        <div><dt className="text-slate-500">Mês de referência</dt><dd>{m.mes_referencia ? `${m.mes_referencia.slice(5, 7)}/${m.mes_referencia.slice(0, 4)}` : '—'}</dd></div>
         <div><dt className="text-slate-500">Criada em</dt><dd>{fmtDateTime(m.criado_em)}</dd></div>
         <div><dt className="text-slate-500">Última atualização</dt><dd>{fmtDateTime(m.atualizado_em)}</dd></div>
         {!projeto && <div><dt className="text-slate-500">Quantidade</dt><dd>{m.quantidade} · {distribuicao(m)}</dd></div>}
