@@ -2,15 +2,24 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { BLOCOS_PADRAO, blocosNovos, consolidarPedidos, duplicarBlocos, herdarPedidos, pedidosTexto, lerBlocos, moverItem, resumoBlocos } from '../src/lib/semanal'
 
-test('Semanal: nasce com os 5 blocos na ordem combinada', () => {
+test('Semanal: nasce com os 4 tópicos na ordem combinada', () => {
   const b = blocosNovos()
-  assert.deepEqual(b.map((x) => x.n), BLOCOS_PADRAO)
-  assert.equal(b.length, 5); assert.ok(b.every((x) => !x.done && x.items.length === 0))
+  assert.deepEqual(b.map((x) => x.n), ['Básico', 'Implantações', 'Melhorias e customizações', 'Demais itens'])
+  assert.equal(b.length, 4); assert.ok(b.every((x) => !x.done && x.items.length === 0))
 })
-test('Semanal: lerBlocos completa os 5 blocos e descarta itens inválidos', () => {
+test('Semanal: lerBlocos completa os tópicos e descarta itens inválidos', () => {
   const r = lerBlocos([{ n: 'Básico', done: 1, items: [{ k: 't', v: 'a', d: 1 }, { k: 'x' }, { k: 'i', src: 'data:image/jpeg;base64,AA', cap: 'c' }, { k: 'i' }] }])
-  assert.equal(r.length, 5); assert.equal(r[0].done, true); assert.equal(r[0].items.length, 2)
-  assert.equal(r[4].n, 'Próximos passos'); assert.deepEqual(lerBlocos(null).map((x) => x.n), BLOCOS_PADRAO)
+  assert.equal(r.length, 4); assert.equal(r[0].done, true); assert.equal(r[0].items.length, 2)
+  assert.equal(r[3].n, 'Demais itens'); assert.deepEqual(lerBlocos(null).map((x) => x.n), BLOCOS_PADRAO)
+})
+test('Semanal: reunião antiga (5 tópicos) junta "Próximos passos" em "Demais itens" sem perder nada', () => {
+  const antiga = [{}, {}, {}, { n: 'Atualização das atividades', done: true, items: [{ k: 't', v: 'atual', d: false }], pedidos: [{ v: 'p1', ok: false, ant: false }] },
+    { n: 'Próximos passos', done: false, items: [{ k: 't', v: 'proximo', d: false }], pedidos: [{ v: 'p2', ok: true, ant: true }] }]
+  const r = lerBlocos(antiga)
+  assert.equal(r.length, 4); assert.equal(r[3].n, 'Demais itens')
+  assert.deepEqual(r[3].items.map((i) => (i.k === 't' ? i.v : '')), ['atual', 'proximo'])
+  assert.deepEqual(r[3].pedidos.map((p) => p.v), ['p1', 'p2'])
+  assert.equal(r[3].done, false)
 })
 test('Semanal: duplicar mantém textos sem marcações e sem imagens', () => {
   const o = lerBlocos([{ n: 'Básico', done: true, items: [{ k: 't', v: 'x', d: true }, { k: 'i', src: 's', cap: '' }] }])

@@ -78,3 +78,5 @@ table th:first-child, table td:first-child, table [data-esq] { text-align: left 
 .menu-ativo::before { content: ''; position: absolute; left: 0; top: 7px; bottom: 7px; width: 2px; border-radius: 2px; background: #8b84f0; }
 .menu-rolagem { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent); }
 body.em-apresentacao .postit-flutuante { display: none; }
+/* Tela cheia com o menu aberto pelo botão "☰ Menu": o menu lateral volta por cima do conteúdo */
+html.tela-cheia.menu-flutuante aside.menu-lateral { display: flex !important; z-index: 50; box-shadow: 0 24px 48px -12px rgba(16, 19, 37, 0.45); }

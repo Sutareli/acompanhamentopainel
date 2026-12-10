@@ -290,6 +290,33 @@ function ResumoView({ resumo, onCliente }: { resumo: Resumo; onCliente: (c: Linh
 
 function TabelaResumo({ titulo, sub, filtroTexto, onLimpar, linhas, total, comCliente, onLinha }: { titulo: string; sub?: string; filtroTexto?: string; onLimpar?: () => void; linhas: LinhaResumo[]; total: LinhaResumo; comCliente: boolean; onLinha?: (l: LinhaResumo) => void }) {
   const th = 'px-4 py-2.5 font-semibold'
+  // ordenação: 1º clique = menor → maior, 2º = maior → menor, 3º = volta à ordem original (pilar e cliente)
+  type Col = 'pilar' | 'cliente' | 'indicadores' | 'informadas' | 'pct'
+  const [ord, setOrd] = useState<{ col: Col; dir: 1 | -1 } | null>(null)
+  const clicar = (col: Col) => setOrd((o) => (!o || o.col !== col ? { col, dir: 1 } : o.dir === 1 ? { col, dir: -1 } : null))
+  const vis = useMemo(() => {
+    if (!ord) return linhas
+    return [...linhas].sort((a, b) => {
+      const x = a[ord.col], y = b[ord.col]
+      const c = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'pt-BR')
+      return (c || a.cliente.localeCompare(b.cliente, 'pt-BR')) * ord.dir
+    })
+  }, [linhas, ord])
+  const Cab = ({ col, children, className = '' }: { col: Col; children: ReactNode; className?: string }) => {
+    const ativo = ord?.col === col
+    return (
+      <th className={th + ' ' + className} aria-sort={ativo ? (ord!.dir === 1 ? 'ascending' : 'descending') : 'none'}>
+        <button type="button" onClick={() => clicar(col)} title={!ativo ? 'Ordenar do menor para o maior' : ord!.dir === 1 ? 'Ordenar do maior para o menor' : 'Voltar à ordem original'}
+          className={'inline-flex items-center gap-1 uppercase tracking-[0.05em] hover:text-ink ' + (ativo ? 'text-turq' : '')}>
+          {children}
+          <svg aria-hidden width="9" height="11" viewBox="0 0 9 11" className={ativo ? '' : 'opacity-35'}>
+            <path d="M4.5 1 8 4.5H1Z" fill="currentColor" opacity={ativo && ord!.dir === -1 ? 0.3 : 1} />
+            <path d="M4.5 10 1 6.5h7Z" fill="currentColor" opacity={ativo && ord!.dir === 1 ? 0.3 : 1} />
+          </svg>
+        </button>
+      </th>
+    )
+  }
   return (
     <div>
       <div className="flex flex-wrap items-baseline justify-between gap-2 px-5 pb-3 pt-4">
@@ -299,13 +326,13 @@ function TabelaResumo({ titulo, sub, filtroTexto, onLimpar, linhas, total, comCl
       <div className="overflow-x-auto">
         <table className="w-full min-w-[620px] text-sm">
           <thead><tr className="border-y border-[#e9ebf1]">
-            <th className={th + ' w-24'}>Pilar</th>{comCliente && <th className={th + ' text-left'}>Cliente</th>}
-            <th className={th}>Quantidade de indicadores</th><th className={th}>Metas informadas</th><th className={th + ' w-56'}>% Metas informadas</th>
+            <Cab col="pilar" className="w-24">Pilar</Cab>{comCliente && <Cab col="cliente">Cliente</Cab>}
+            <Cab col="indicadores">Quantidade de indicadores</Cab><Cab col="informadas">Metas informadas</Cab><Cab col="pct" className="w-56">% Metas informadas</Cab>
           </tr></thead>
           <tbody>
             {!linhas.length && <tr><td colSpan={comCliente ? 5 : 4} className="px-4 py-8 text-center text-slate-500">Nenhum cliente neste filtro.</td></tr>}
-            {linhas.map((l, i) => {
-              const cheio = l.pct >= 0.99995, nova = i > 0 && linhas[i - 1].pilar !== l.pilar
+            {vis.map((l, i) => {
+              const cheio = l.pct >= 0.99995, nova = !ord && i > 0 && vis[i - 1].pilar !== l.pilar
               return (
                 <tr key={l.pilar + l.cliente} onClick={onLinha ? () => onLinha(l) : undefined} tabIndex={onLinha ? 0 : undefined}
                   onKeyDown={onLinha ? (e) => e.key === 'Enter' && onLinha(l) : undefined}

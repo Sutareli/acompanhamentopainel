@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useFeriados } from './lib/feriados'
 import { ConfirmHost } from './components/Confirm'
 import { LogoHorizontal, LogoIcone } from './components/Logo'
@@ -57,6 +57,15 @@ export default function App() {
   useRegistrarAcesso(!!profile)   // marca o dia como "acessou" (visão Acesso da equipe)
   useFeriados(!!profile)   // carrega os feriados do SLA e re-renderiza quando chegam
   const ideias = useContagemIdeias(!!profile)   // Caixa de ideias (post-it): contador no menu To do diário
+  // Tela cheia (Status Rocco, Validação de metas…): o menu lateral some; o botão "☰ Menu" abre o menu por cima sem sair da tela cheia,
+  // para navegar a outro módulo e voltar (o Status Rocco reabre na mesma reunião e no mesmo tópico).
+  const [telaCheia, setTelaCheia] = useState(false); const [menuFlutuante, setMenuFlutuante] = useState(false)
+  useEffect(() => {
+    const h = () => { const on = !!document.fullscreenElement; document.documentElement.classList.toggle('tela-cheia', on); setTelaCheia(on); if (!on) setMenuFlutuante(false) }
+    document.addEventListener('fullscreenchange', h); h()
+    return () => document.removeEventListener('fullscreenchange', h)
+  }, [])
+  useEffect(() => { document.documentElement.classList.toggle('menu-flutuante', menuFlutuante) }, [menuFlutuante])
 
   if (!configured) {
     return (
@@ -104,7 +113,7 @@ export default function App() {
   const items: [string, string, string][] = diretor ? [...principais, ...demais] : todos   // (celular: lista única)
   /** Botão de item do menu lateral (recuado quando está dentro de um submenu). */
   const botaoMenu = ([k, , l]: [string, string, string], recuo: boolean) => (
-    <button key={k} onClick={() => setPage(k)} aria-current={view === k ? 'page' : undefined}
+    <button key={k} onClick={() => { setPage(k); setMenuFlutuante(false) }} aria-current={view === k ? 'page' : undefined}
       className={'menu-item relative mt-px flex w-full items-center rounded-lg py-[7px] pr-3 text-left text-[13.5px] ' + (recuo ? 'pl-5 ' : 'pl-3 ') + (view === k ? 'menu-ativo bg-white/[0.08] font-medium text-white' : 'border-transparent text-[#a9aec4] hover:bg-white/[0.05] hover:text-white')}>
       {l}{k === 'painel' && ideias > 0 && <span className="ml-auto rounded-full bg-amber-300/90 px-1.5 text-[11px] font-semibold text-amber-950" title="Ideias esperando na Caixa de ideias">📝 {ideias}</span>}
     </button>
@@ -121,12 +130,20 @@ export default function App() {
     <div className="min-h-screen">
       <ConfirmHost />
       <FaixaVerComo />
+      {telaCheia && !soMetas && (<>
+        {menuFlutuante && <div className="fixed inset-0 z-[49] bg-[#101325]/35 backdrop-blur-[1px]" onClick={() => setMenuFlutuante(false)} aria-hidden />}
+        <button onClick={() => setMenuFlutuante((v) => !v)} aria-expanded={menuFlutuante} title="Abrir o menu sem sair da tela cheia"
+          className={'botao fixed bottom-4 z-[55] hidden items-center' + (menuFlutuante ? ' left-[236px]' : ' left-4') + ' gap-2 rounded-full bg-[#171a30]/90 px-4 py-2 text-sm font-medium text-white shadow-lg ring-1 ring-white/10 backdrop-blur hover:bg-[#171a30] md:inline-flex'}>
+          <svg aria-hidden width="14" height="14" viewBox="0 0 16 16"><path d={menuFlutuante ? 'M4 4l8 8M12 4l-8 8' : 'M2.5 4h11M2.5 8h11M2.5 12h11'} stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
+          {menuFlutuante ? 'Fechar menu' : 'Menu'}
+        </button>
+      </>)}
       {escolhendo && <EscolherVerComo onClose={() => setEscolhendo(false)} onEscolhido={() => { setEscolhendo(false); setPage(null); setManual({}); setAbreDemais(false) }} />}
       <aside className="app-menu menu-lateral fixed inset-y-0 left-0 hidden w-56 flex-col bg-[#171a30] p-3 text-[#a9aec4] md:flex">
         <div className="px-2 pb-5 pt-3"><LogoHorizontal escuro /></div>
         <nav className="menu-rolagem -mr-1 flex-1 overflow-y-auto pb-3 pr-1" aria-label="Menu principal">
           {diretor ? principais.map(([k, , l], n, arr) => (
-            <button key={k} onClick={() => setPage(k)} aria-current={view === k ? 'page' : undefined}
+            <button key={k} onClick={() => { setPage(k); setMenuFlutuante(false) }} aria-current={view === k ? 'page' : undefined}
               className={'menu-item relative flex w-full items-center rounded-lg px-3 py-[7px] text-left text-[13.5px] ' + (n > 0 && grupoMenu(arr[n - 1][0]) !== grupoMenu(k) ? 'mt-3 ' : 'mt-0.5 ') + (view === k ? 'menu-ativo bg-white/[0.08] font-medium text-white' : 'border-transparent text-[#a9aec4] hover:bg-white/[0.05] hover:text-white')}>
               {l}
             </button>
@@ -153,7 +170,7 @@ export default function App() {
                 <span>Demais itens</span><span aria-hidden className="text-xs">{demaisAberto ? '▾' : '▸'}</span>
               </button>
               {demaisAberto && demais.map(([k, , l]) => (
-                <button key={k} onClick={() => setPage(k)} aria-current={view === k ? 'page' : undefined}
+                <button key={k} onClick={() => { setPage(k); setMenuFlutuante(false) }} aria-current={view === k ? 'page' : undefined}
                   className={'menu-item relative mt-px flex w-full items-center rounded-lg py-[7px] pl-5 pr-3 text-left text-[13.5px] ' + (view === k ? 'menu-ativo bg-white/[0.08] font-medium text-white' : 'border-transparent text-[#a9aec4] hover:bg-white/[0.05] hover:text-white')}>
                   {l}
                 </button>
@@ -162,7 +179,7 @@ export default function App() {
           )}
         </nav>
         {canSeeAdmin(profile.perfil) && !diretor && (
-          <button onClick={() => setPage('seguranca')} className={'menu-item mb-2 mt-3 flex w-full items-center gap-2 rounded-lg px-3 py-[7px] text-left text-[13.5px] ' + (view === 'seguranca' ? 'bg-white/[0.08] font-medium text-white' : 'text-[#a9aec4] hover:bg-white/[0.05] hover:text-white')}><svg aria-hidden width="14" height="14" viewBox="0 0 16 16"><path d="M8 1.5 2.5 3.8v3.8c0 3.2 2.3 6 5.5 6.9 3.2-.9 5.5-3.7 5.5-6.9V3.8L8 1.5Z" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" /></svg>Segurança</button>
+          <button onClick={() => { setPage('seguranca'); setMenuFlutuante(false) }} className={'menu-item mb-2 mt-3 flex w-full items-center gap-2 rounded-lg px-3 py-[7px] text-left text-[13.5px] ' + (view === 'seguranca' ? 'bg-white/[0.08] font-medium text-white' : 'text-[#a9aec4] hover:bg-white/[0.05] hover:text-white')}><svg aria-hidden width="14" height="14" viewBox="0 0 16 16"><path d="M8 1.5 2.5 3.8v3.8c0 3.2 2.3 6 5.5 6.9 3.2-.9 5.5-3.7 5.5-6.9V3.8L8 1.5Z" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" /></svg>Segurança</button>
         )}
         <div className="border-t border-white/[0.07] px-1 pt-3 text-xs">
           <div className="flex items-center gap-2.5 px-1">

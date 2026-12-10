@@ -4,19 +4,23 @@ export type ItemImg = { k: 'i'; src: string; cap: string }
 export type Item = ItemTxt | ItemImg
 export interface Pedido { v: string; ok: boolean; ant: boolean }         // pedido do diretor nesta etapa; ok = atendido; ant = veio da reunião anterior
 export interface Bloco { n: string; done: boolean; items: Item[]; pedidos: Pedido[] }   // done = flag "bloco visto"
-export const BLOCOS_PADRAO = ['Básico', 'Implantações', 'Melhorias e customizações', 'Atualização das atividades', 'Próximos passos']
+export const BLOCOS_PADRAO = ['Básico', 'Implantações', 'Melhorias e customizações', 'Demais itens']
+// Reuniões antigas tinham 5 tópicos (o 4º era "Atualização das atividades" e o 5º "Próximos passos"): ao ler, o 5º entra no 4º.
 
 export const blocosNovos = (): Bloco[] => BLOCOS_PADRAO.map((n) => ({ n, done: false, items: [], pedidos: [] }))
 
-/** Normaliza o JSON vindo do banco (sempre devolve os 5 blocos, na ordem; ignora itens inválidos). */
+/** Normaliza o JSON vindo do banco: sempre devolve os tópicos atuais, na ordem e com os nomes atuais; ignora itens inválidos.
+ *  Tópicos além do último (reuniões antigas com "Próximos passos") são juntados ao último ("Demais itens"), sem perder nada. */
 export function lerBlocos(raw: unknown): Bloco[] {
   const arr = Array.isArray(raw) ? raw : []
+  const itensDe = (b: any): Item[] => (Array.isArray(b?.items) ? b.items : []).flatMap((it: any): Item[] =>
+    it?.k === 't' ? [{ k: 't', v: String(it.v ?? ''), d: !!it.d }] : it?.k === 'i' && typeof it.src === 'string' ? [{ k: 'i', src: it.src, cap: String(it.cap ?? '') }] : [])
+  const pedidosDe = (b: any): Pedido[] => (Array.isArray(b?.pedidos) ? b.pedidos : []).flatMap((p: any): Pedido[] => (p && typeof p.v === 'string' ? [{ v: p.v, ok: !!p.ok, ant: !!p.ant }] : []))
+  const ult = BLOCOS_PADRAO.length - 1
   return BLOCOS_PADRAO.map((nome, i) => {
-    const b: any = arr[i] || {}
-    const items: Item[] = (Array.isArray(b.items) ? b.items : []).flatMap((it: any): Item[] =>
-      it?.k === 't' ? [{ k: 't', v: String(it.v ?? ''), d: !!it.d }] : it?.k === 'i' && typeof it.src === 'string' ? [{ k: 'i', src: it.src, cap: String(it.cap ?? '') }] : [])
-    const pedidos: Pedido[] = (Array.isArray(b.pedidos) ? b.pedidos : []).flatMap((p: any): Pedido[] => (p && typeof p.v === 'string' ? [{ v: p.v, ok: !!p.ok, ant: !!p.ant }] : []))
-    return { n: typeof b.n === 'string' && b.n ? b.n : nome, done: !!b.done, items, pedidos }
+    const grupo: any[] = i < ult ? [arr[i] || {}] : [arr[i] || {}, ...arr.slice(i + 1)]
+    const extras = grupo.slice(1).filter((b) => itensDe(b).length || pedidosDe(b).length)
+    return { n: nome, done: !!grupo[0].done && extras.every((b) => !!b?.done), items: grupo.flatMap(itensDe), pedidos: grupo.flatMap(pedidosDe) }
   })
 }
 

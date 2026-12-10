@@ -3,7 +3,7 @@ import { supabase } from '../lib/supabase'
 import { fmtDate, todayStr } from '../lib/rules'
 import { confirmar } from '../components/Confirm'
 import { btnG, btnP, btnSm, Card, Empty, inp, Msg } from '../components/ui'
-import { Bloco, blocosNovos, consolidarPedidos, duplicarBlocos, herdarPedidos, Item, lerBlocos, moverItem, pedidosTexto, resumoBlocos } from '../lib/semanal'
+import { Bloco, BLOCOS_PADRAO, blocosNovos, consolidarPedidos, duplicarBlocos, herdarPedidos, Item, lerBlocos, moverItem, pedidosTexto, resumoBlocos } from '../lib/semanal'
 
 /** "Status Rocco": reunião semanal com o diretor. Lista das reuniões + modo condução (um bloco por vez, em tela grande).
  *  Cada texto tem a flag "já discutido"; cada bloco tem a flag "bloco visto". Salva sozinho. Analista Sr e Gerente veem e editam todas as reuniões. */
@@ -50,7 +50,9 @@ export default function Semanal({ somenteLeitura = false }: { somenteLeitura?: b
   const [lista, setLista] = useState<Sem[]>([])
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState('')
-  const [aberta, setAberta] = useState<string | null>(null)
+  // lembra a reunião aberta: ao ir a outro módulo (ex.: mostrar algo ao diretor) e voltar, ela reabre onde estava
+  const [aberta, setAbertaSt] = useState<string | null>(() => { try { return sessionStorage.getItem('status-rocco-aberta') } catch { return null } })
+  const setAberta = (v: string | null) => { try { if (v) sessionStorage.setItem('status-rocco-aberta', v); else sessionStorage.removeItem('status-rocco-aberta') } catch { /* sem storage */ } setAbertaSt(v) }
 
   const load = useCallback(async () => {
     const r = await supabase.from('semanais').select('id,titulo,data_reuniao,blocos,atualizado_em').order('data_reuniao', { ascending: false }).order('criado_em', { ascending: false }).limit(200)
@@ -76,7 +78,7 @@ export default function Semanal({ somenteLeitura = false }: { somenteLeitura?: b
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-[220px] flex-1"><h1 className="text-xl font-semibold text-ink">Status Rocco</h1>
-          <p className="text-sm text-slate-500">Acompanhamento semanal com o diretor: Básico, Implantações, Melhorias e customizações, Atualização das atividades e Próximos passos. {somenteLeitura ? 'Somente consulta.' : 'Só você e o gerente veem.'}</p></div>
+          <p className="text-sm text-slate-500">Acompanhamento semanal com o diretor: Básico, Implantações, Melhorias e customizações e Demais itens. {somenteLeitura ? 'Somente consulta.' : 'Só você e o gerente veem.'}</p></div>
         {!somenteLeitura && <button className={btnP} onClick={() => criar()} title="Começa em branco, já com os pedidos em aberto da reunião anterior">+ Nova semanal</button>}
         {!somenteLeitura && lista[0] && <button className={btnG} onClick={() => criar(lista[0])} title="Copia os textos da última semanal (sem marcações e sem imagens)">Duplicar a última</button>}
       </div>
@@ -88,7 +90,7 @@ export default function Semanal({ somenteLeitura = false }: { somenteLeitura?: b
               <button className="text-left" onClick={() => setAberta(s.id)}>
                 <div className="text-xs font-semibold text-violet-600">{fmtDate(s.data_reuniao)}</div>
                 <div className="text-lg font-bold text-navy">{s.titulo}</div>
-                <div className="mt-1 text-xs text-slate-500">{r.vistos}/5 blocos vistos · {r.textos} texto(s) · {r.imagens} imagem(ns) · {r.pedidos} pedido(s){r.pedidosAbertos ? ` (${r.pedidosAbertos} em aberto)` : ''}</div>
+                <div className="mt-1 text-xs text-slate-500">{r.vistos}/{BLOCOS_PADRAO.length} tópicos vistos · {r.textos} texto(s) · {r.imagens} imagem(ns) · {r.pedidos} pedido(s){r.pedidosAbertos ? ` (${r.pedidosAbertos} em aberto)` : ''}</div>
               </button>
               <div className="mt-auto flex gap-2 pt-2"><button className={btnP + ' ' + btnSm} onClick={() => setAberta(s.id)}>Abrir</button>{!somenteLeitura && <button className={btnG + ' ' + btnSm + ' !text-red-600'} onClick={() => excluir(s)}>Excluir</button>}</div>
             </Card>) })}
@@ -105,17 +107,15 @@ function Condutor({ id, onVoltar, ro = false }: { id: string; onVoltar: () => vo
   const [estado, setEstado] = useState<'salvo' | 'salvando' | 'erro'>('salvo')
   const [novo, setNovo] = useState(''); const [novoPed, setNovoPed] = useState(''); const [zoom, setZoom] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null); const sujo = useRef(false)
-  // em tela cheia o menu some (classe no <html>, tratada no index.css); ao sair ou fechar a semanal ele volta
-  useEffect(() => {
-    const h = () => document.documentElement.classList.toggle('tela-cheia', !!document.fullscreenElement)
-    document.addEventListener('fullscreenchange', h); h()
-    return () => { document.removeEventListener('fullscreenchange', h); document.documentElement.classList.remove('tela-cheia'); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}) }
-  }, [])
+  // Em tela cheia o menu some (classe "tela-cheia" no <html>, controlada pelo App). A tela cheia continua ao trocar de módulo
+  // pelo botão "☰ Menu", para mostrar algo ao diretor e voltar direto para esta reunião, no mesmo tópico.
 
   useEffect(() => { (async () => {
     const r = await supabase.from('semanais').select('titulo,data_reuniao,blocos').eq('id', id).single()
     if (r.error) { setErr('Não foi possível abrir: ' + r.error.message); return }
-    setTitulo(r.data.titulo); setData(r.data.data_reuniao); const bl0 = lerBlocos(r.data.blocos); setBlocos(bl0); setCur(bl0.some((x) => x.pedidos.some((q) => q.ant)) ? -1 : 0); setCarregado(true)
+    setTitulo(r.data.titulo); setData(r.data.data_reuniao); const bl0 = lerBlocos(r.data.blocos); setBlocos(bl0)
+    const lembrado = (() => { try { const v = sessionStorage.getItem('status-rocco-cur-' + id); return v === null ? null : Number(v) } catch { return null } })()
+    setCur(lembrado !== null && lembrado >= -1 && lembrado <= bl0.length ? lembrado : bl0.some((x) => x.pedidos.some((q) => q.ant)) ? -1 : 0); setCarregado(true)
   })() }, [id])
 
   const alterar = (fn: (b: Bloco[]) => Bloco[]) => { if (ro) return; sujo.current = true; setEstado('salvando'); setBlocos(fn) }
@@ -139,6 +139,7 @@ function Condutor({ id, onVoltar, ro = false }: { id: string; onVoltar: () => vo
   const todosPed = consolidarPedidos(blocos)
   const [copiado, setCopiado] = useState(false)
   const go = useCallback((i: number) => { setCur(Math.max(-1, Math.min(blocos.length, i))); window.scrollTo({ top: 0 }) }, [blocos.length])
+  useEffect(() => { if (carregado) try { sessionStorage.setItem('status-rocco-cur-' + id, String(cur)) } catch { /* sem storage */ } }, [cur, carregado, id])
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setZoom(null)
