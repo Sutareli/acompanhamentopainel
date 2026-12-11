@@ -61,3 +61,8 @@ test('indicador sem meta nativa conta como informado (todos os clientes ou só u
   assert.deepEqual(soSky.clientes.map((c) => [c.cliente, c.informadas]), [['Agibank', 0], ['Sky', 1]])
   assert.equal(ehIsento(L({ kpi: 'TMA' }), [{ kpi: 'Atendidas', produto: null }]), false)
 })
+
+test('Tipo vazio: pilar vem das outras linhas do mesmo produto (sem diferenciar maiúsculas)', () => {
+  const r = resumir([L({ produto: 'ENEL', tipo: 'CX', kpi: 'TMA', meta_num: 0.1, meta_fmt: 'h:mm' }), L({ produto: 'Enel', tipo: null, kpi: 'NS', meta_num: 0.8, meta_fmt: '0%' }), L({ produto: 'Novo', tipo: null, kpi: 'X' })])
+  assert.deepEqual(r.clientes.map((c) => [c.pilar, c.cliente, c.indicadores, c.informadas]), [['CX', 'Enel', 2, 2], ['—', 'Novo', 1, 0]])
+})

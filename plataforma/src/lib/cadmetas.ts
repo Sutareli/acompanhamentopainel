@@ -86,6 +86,18 @@ const CLIENTE: Record<string, string> = {
 const titulo = (s: string) => s.toLowerCase().replace(/(^|\s)(\p{L})/gu, (_, a, b) => a + b.toUpperCase())
 export const clienteDe = (produto?: string | null) => { const p = (produto || '').trim(); return p ? CLIENTE[p.toUpperCase()] ?? titulo(p) : '(sem produto)' }
 export const pilarDe = (tipo?: string | null) => (tipo || '').trim().toUpperCase() || '—'
+/** Pilar mais comum de cada produto (sem diferenciar maiúsculas): usado quando a linha vem com o Tipo vazio. */
+export function mapaPilares(linhas: Pick<LinhaMeta, 'produto' | 'tipo'>[]): Map<string, string> {
+  const cont = new Map<string, Map<string, number>>()
+  for (const l of linhas) {
+    const p = (l.produto || '').trim().toUpperCase(), t = (l.tipo || '').trim().toUpperCase(); if (!p || !t) continue
+    const m = cont.get(p) || new Map<string, number>(); m.set(t, (m.get(t) || 0) + 1); cont.set(p, m)
+  }
+  return new Map([...cont.entries()].map(([p, m]) => [p, [...m.entries()].sort((a, b) => b[1] - a[1])[0][0]]))
+}
+/** Pilar da linha; se o Tipo estiver vazio, usa o pilar das outras linhas do mesmo produto. */
+export const pilarDaLinha = (l: Pick<LinhaMeta, 'produto' | 'tipo'>, mapa: Map<string, string>) =>
+  (l.tipo || '').trim() ? pilarDe(l.tipo) : mapa.get((l.produto || '').trim().toUpperCase()) ?? '—'
 
 export interface LinhaResumo { pilar: string; cliente: string; indicadores: number; informadas: number; pct: number }
 export interface Resumo { pilares: LinhaResumo[]; clientes: LinhaResumo[]; total: LinhaResumo }
@@ -94,16 +106,17 @@ export interface Resumo { pilares: LinhaResumo[]; clientes: LinhaResumo[]; total
  *  Indicadores sem meta nativa (isentos) contam como informados. */
 export function resumir(linhas: LinhaMeta[], isentos: Isento[] = []): Resumo {
   const grupos = new Map<string, { pilar: string; cliente: string; kpis: Map<string, boolean> }>()
+  const pilarPorProduto = mapaPilares(linhas)
   for (const l of linhas) {
     const kpi = (l.kpi || '').trim(); if (!kpi) continue
-    const pilar = pilarDe(l.tipo), cliente = clienteDe(l.produto), chave = pilar + '|' + cliente
+    const pilar = pilarDaLinha(l, pilarPorProduto), cliente = clienteDe(l.produto), chave = pilar + '|' + cliente
     let g = grupos.get(chave); if (!g) grupos.set(chave, (g = { pilar, cliente, kpis: new Map() }))
     const k = kpi.toLowerCase(); const ok = !faltaMeta(l, isentos)
     g.kpis.set(k, (g.kpis.get(k) ?? false) || ok)
   }
   const pct = (i: number, n: number) => (n ? i / n : 0)
   const clientes = [...grupos.values()].map((g) => { const n = g.kpis.size, i = [...g.kpis.values()].filter(Boolean).length; return { pilar: g.pilar, cliente: g.cliente, indicadores: n, informadas: i, pct: pct(i, n) } })
-    .sort((a, b) => a.pilar.localeCompare(b.pilar) || a.cliente.localeCompare(b.cliente, 'pt-BR'))
+    .sort((a, b) => Number(a.pilar === '—') - Number(b.pilar === '—') || a.pilar.localeCompare(b.pilar) || a.cliente.localeCompare(b.cliente, 'pt-BR'))   // sem pilar ("—") vai para o fim
   const pilares = [...new Set(clientes.map((c) => c.pilar))].map((p) => {
     const cs = clientes.filter((c) => c.pilar === p); const n = cs.reduce((a, c) => a + c.indicadores, 0), i = cs.reduce((a, c) => a + c.informadas, 0)
     return { pilar: p, cliente: '', indicadores: n, informadas: i, pct: pct(i, n) }

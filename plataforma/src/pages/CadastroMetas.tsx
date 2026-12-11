@@ -3,7 +3,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthContext'
 import { canAdmin, fmtDateTime } from '../lib/rules'
 import { lerXlsxComFormato } from '../lib/xlsx'
-import { clienteDe, ehIsento, faltaMeta, fmtMes, fmtMeta, fmtPct1, gerarXlsx, Isento, LinhaMeta, LinhaResumo, linhasDaPlanilha, metaVazia, parseMeta, pilarDe, Resumo, resumir, ValorMeta } from '../lib/cadmetas'
+import { clienteDe, mapaPilares, pilarDaLinha, ehIsento, faltaMeta, fmtMes, fmtMeta, fmtPct1, gerarXlsx, Isento, LinhaMeta, LinhaResumo, linhasDaPlanilha, metaVazia, parseMeta, Resumo, resumir, ValorMeta } from '../lib/cadmetas'
 import { confirmar } from '../components/Confirm'
 import { btnG, btnP, btnSm, Card, Empty, inp, Kpi, Modal, Msg } from '../components/ui'
 
@@ -97,6 +97,12 @@ export default function CadastroMetas() {
       const abas = await lerXlsxComFormato(await f.arrayBuffer())
       const r = linhasDaPlanilha(abas)
       if (!r.linhas.length) throw new Error('A aba "' + r.aba + '" não tem linhas de meta.')
+      const semTipo = r.linhas.filter((l) => l.kpi && !(l.tipo || '').trim())
+      if (semTipo.length) {
+        const mapa = mapaPilares(r.linhas), orf = semTipo.filter((l) => pilarDaLinha(l, mapa) === '—')
+        const prods = [...new Set(semTipo.map((l) => clienteDe(l.produto)))].slice(0, 6).join(', ')
+        r.avisos.push(`${semTipo.length.toLocaleString('pt-BR')} linhas vieram com a coluna Tipo vazia (${prods}). ` + (orf.length ? `${orf.length.toLocaleString('pt-BR')} delas não têm outro registro do mesmo produto com Tipo e vão aparecer no pilar "—"; as demais usam o pilar das outras linhas do mesmo produto.` : 'O pilar delas foi deduzido pelas outras linhas do mesmo produto.'))
+      }
       setEnvio({ arquivo: f.name, linhas: r.linhas, aba: r.aba, avisos: r.avisos, resumo: resumir(r.linhas, isentos) })
     } catch (e) { setErr((e as Error).message) } finally { setOcupado(''); if (arq.current) arq.current.value = '' }
   }
@@ -370,9 +376,11 @@ function BaseView({ linhas, isentos, fl, setFl, pagina, setPagina, pode, definir
   linhas: LinhaMeta[]; isentos: Isento[]; fl: Filtro; setFl: (f: Filtro) => void; pagina: number; setPagina: (n: number) => void; pode: boolean
   definir: (ids: number[], v: ValorMeta) => Promise<string | null>; excluir: (ids: number[]) => Promise<string | null>
 }) {
-  const pilares = useMemo(() => [...new Set<string>(linhas.map((l) => pilarDe(l.tipo)))].sort(), [linhas])
-  const clientes = useMemo(() => [...new Set<string>(linhas.filter((l) => !fl.pilar || pilarDe(l.tipo) === fl.pilar).map((l) => clienteDe(l.produto)))].sort((a, b) => a.localeCompare(b, 'pt-BR')), [linhas, fl.pilar])
-  const base1 = useMemo(() => linhas.filter((l) => (!fl.pilar || pilarDe(l.tipo) === fl.pilar) && (!fl.cliente || clienteDe(l.produto) === fl.cliente)), [linhas, fl.pilar, fl.cliente])
+  const mapa = useMemo(() => mapaPilares(linhas), [linhas])   // Tipo vazio → pilar das outras linhas do mesmo produto
+  const pil = useCallback((l: LinhaMeta) => pilarDaLinha(l, mapa), [mapa])
+  const pilares = useMemo(() => [...new Set<string>(linhas.map(pil))].sort(), [linhas, pil])
+  const clientes = useMemo(() => [...new Set<string>(linhas.filter((l) => !fl.pilar || pil(l) === fl.pilar).map((l) => clienteDe(l.produto)))].sort((a, b) => a.localeCompare(b, 'pt-BR')), [linhas, fl.pilar, pil])
+  const base1 = useMemo(() => linhas.filter((l) => (!fl.pilar || pil(l) === fl.pilar) && (!fl.cliente || clienteDe(l.produto) === fl.cliente)), [linhas, fl.pilar, fl.cliente, pil])
   const kpis = useMemo(() => [...new Set<string>(base1.map((l) => l.kpi || '').filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR')), [base1])
   const q = fl.q.trim().toLowerCase()
   const lista = useMemo(() => base1.filter((l) => (!fl.kpi || l.kpi === fl.kpi) && (!q || (l.campanha || '').toLowerCase().includes(q) || (l.kpi || '').toLowerCase().includes(q)) && (!fl.semMeta || faltaMeta(l, isentos))), [base1, fl.kpi, q, fl.semMeta, isentos])
