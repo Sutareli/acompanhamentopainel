@@ -80,6 +80,12 @@ table th:first-child, table td:first-child, table [data-esq] { text-align: left 
 body.em-apresentacao .postit-flutuante { display: none; }
 /* Tela cheia com o menu aberto pelo botão "☰ Menu": o menu lateral volta por cima do conteúdo */
 html.tela-cheia.menu-flutuante aside.menu-lateral { display: flex !important; z-index: 50; box-shadow: 0 24px 48px -12px rgba(16, 19, 37, 0.45); }
+/* Menu oculto pelo botão do próprio menu: vale para qualquer módulo */
+@media (min-width: 768px) {
+  html.menu-oculto aside.menu-lateral { display: none !important; }
+  html.menu-oculto .app-main { margin-left: 0; }
+}
+html.menu-oculto.menu-flutuante aside.menu-lateral { display: flex !important; z-index: 50; box-shadow: 0 24px 48px -12px rgba(16, 19, 37, 0.45); }
 
 /* Jornada 1:1 */
 .j-trilho { transform-origin: left center; transition: transform 700ms var(--ease-out); }

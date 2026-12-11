@@ -70,6 +70,9 @@ export default function App() {
     return () => document.removeEventListener('fullscreenchange', h)
   }, [])
   useEffect(() => { document.documentElement.classList.toggle('menu-flutuante', menuFlutuante) }, [menuFlutuante])
+  // Menu oculto (qualquer módulo): o conteúdo ocupa a tela toda; o botão "☰ Menu" abre o menu por cima. Preferência fica salva no navegador.
+  const [menuOculto, setMenuOculto] = useState(() => { try { return localStorage.getItem('menu-oculto') === '1' } catch { return false } })
+  useEffect(() => { document.documentElement.classList.toggle('menu-oculto', menuOculto); try { localStorage.setItem('menu-oculto', menuOculto ? '1' : '0') } catch { /* sem armazenamento */ } }, [menuOculto])
 
   if (!configured) {
     return (
@@ -134,9 +137,9 @@ export default function App() {
     <div className="min-h-screen">
       <ConfirmHost />
       <FaixaVerComo />
-      {telaCheia && !soMetas && (<>
+      {((telaCheia && !soMetas) || menuOculto) && (<>
         {menuFlutuante && <div className="fixed inset-0 z-[49] bg-[#101325]/35 backdrop-blur-[1px]" onClick={() => setMenuFlutuante(false)} aria-hidden />}
-        <button onClick={() => setMenuFlutuante((v) => !v)} aria-expanded={menuFlutuante} title="Abrir o menu sem sair da tela cheia"
+        <button onClick={() => setMenuFlutuante((v) => !v)} aria-expanded={menuFlutuante} title={telaCheia ? 'Abrir o menu sem sair da tela cheia' : 'Abrir o menu'}
           className={'botao fixed bottom-4 z-[55] hidden items-center' + (menuFlutuante ? ' left-[236px]' : ' left-4') + ' gap-2 rounded-full bg-[#171a30]/90 px-4 py-2 text-sm font-medium text-white shadow-lg ring-1 ring-white/10 backdrop-blur hover:bg-[#171a30] md:inline-flex'}>
           <svg aria-hidden width="14" height="14" viewBox="0 0 16 16"><path d={menuFlutuante ? 'M4 4l8 8M12 4l-8 8' : 'M2.5 4h11M2.5 8h11M2.5 12h11'} stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
           {menuFlutuante ? 'Fechar menu' : 'Menu'}
@@ -144,7 +147,15 @@ export default function App() {
       </>)}
       {escolhendo && <EscolherVerComo onClose={() => setEscolhendo(false)} onEscolhido={() => { setEscolhendo(false); setPage(null); setManual({}); setAbreDemais(false) }} />}
       <aside className="app-menu menu-lateral fixed inset-y-0 left-0 hidden w-56 flex-col bg-[#171a30] p-3 text-[#a9aec4] md:flex">
-        <div className="px-2 pb-5 pt-3"><LogoHorizontal escuro /></div>
+        <div className="flex items-start gap-1 pb-5 pl-2 pt-3">
+          <div className="min-w-0 flex-1"><LogoHorizontal escuro /></div>
+          {!telaCheia && (
+            <button onClick={() => { setMenuOculto((v) => !v); setMenuFlutuante(false) }} title={menuOculto ? 'Fixar o menu na tela' : 'Ocultar o menu lateral'} aria-label={menuOculto ? 'Fixar o menu' : 'Ocultar o menu'}
+              className="botao -mr-1 mt-0.5 flex h-7 w-7 flex-none items-center justify-center rounded-md text-[#7d83a3] hover:bg-white/10 hover:text-white">
+              <svg aria-hidden width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">{menuOculto ? <path d="M6 3.5 10.5 8 6 12.5" /> : <><rect x="2" y="2.5" width="12" height="11" rx="2" /><path d="M6 2.5v11M10.5 6 8.5 8l2 2" /></>}</svg>
+            </button>
+          )}
+        </div>
         <nav className="menu-rolagem -mr-1 flex-1 overflow-y-auto pb-3 pr-1" aria-label="Menu principal">
           {diretor ? principais.map(([k, , l], n, arr) => (
             <button key={k} onClick={() => { setPage(k); setMenuFlutuante(false) }} aria-current={view === k ? 'page' : undefined}
