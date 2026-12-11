@@ -80,3 +80,25 @@ table th:first-child, table td:first-child, table [data-esq] { text-align: left 
 body.em-apresentacao .postit-flutuante { display: none; }
 /* Tela cheia com o menu aberto pelo botão "☰ Menu": o menu lateral volta por cima do conteúdo */
 html.tela-cheia.menu-flutuante aside.menu-lateral { display: flex !important; z-index: 50; box-shadow: 0 24px 48px -12px rgba(16, 19, 37, 0.45); }
+
+/* Jornada 1:1 */
+.j-trilho { transform-origin: left center; transition: transform 700ms var(--ease-out); }
+.j-pulso { box-shadow: 0 0 0 0 rgba(59,184,195,.6); animation: j-pulso 2.2s ease-out infinite; }
+@keyframes j-pulso { 0% { box-shadow: 0 0 0 0 rgba(59,184,195,.55); } 70%, 100% { box-shadow: 0 0 0 12px rgba(59,184,195,0); } }
+.j-cartao { animation: j-entra 220ms var(--ease-out); transition: box-shadow 150ms ease, opacity 150ms ease; }
+@keyframes j-entra { from { opacity: 0; transform: translateY(6px); } }
+.j-coluna { transition: border-color 150ms ease, box-shadow 200ms ease; }
+.j-destaque { box-shadow: 0 0 0 4px rgba(79,70,181,.14); }
+.j-no { transition: transform 160ms var(--ease-out), box-shadow 200ms ease, background-color 150ms ease; }
+@media (hover: hover) and (pointer: fine) {
+  .j-acoes { opacity: 0; transition: opacity 120ms ease; }
+  .j-cartao:hover .j-acoes, .j-cartao:focus-within .j-acoes { opacity: 1; }
+  .j-cartao:hover { box-shadow: 0 4px 14px rgba(16,24,40,.08); }
+  .j-pessoa:hover { border-color: #c5c9dc; }
+  .j-no:hover { transform: scale(1.06); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .j-trilho { transition: none; }
+  .j-pulso { animation: none; }
+  .j-cartao { animation: none; }
+}

@@ -30,7 +30,7 @@ const MOSTRAR_VALIDACAO_METAS = false
 import Acessos from './pages/Acessos'
 import CsatRocco from './pages/CsatRocco'
 import Cockpit from './pages/Cockpit'
-import UmAUm from './pages/UmAUm'
+import Jornada1a1 from './pages/Jornada1a1'
 import { useRegistrarAcesso } from './lib/registrarAcesso'
 import { AvisoCapacidade } from './components/AvisoCapacidade'
 import PostIt from './components/PostIt'
@@ -106,7 +106,7 @@ export default function App() {
   const ITEM_METAS: [string, string, string] = ['cadmetas', '', 'Cadastro de metas']
   const page = soMetas ? 'cadmetas' : pg ?? (diretor ? 'projetos' : viewer ? 'atencao' : 'painel')
   const todos: [string, string, string][] = soMetas ? [ITEM_METAS] : viewer
-    ? [['atencao', '', 'Atenção'], ...ITEMS, ['equipe', '', canSeeAdmin(profile.perfil) ? 'Gestão da equipe' : 'Visão consolidada'], ['cockpit', '', 'Cockpit'], ...(gestor1a1 ? [['umaum', '', '1:1 com analistas'] as [string, string, string]] : []), ...(canSeeAdmin(profile.perfil) ? [['acessos', '', 'Acesso da equipe'] as [string, string, string]] : []), ...(canSeeAdmin(profile.perfil) ? [['semanal', '', 'Status Rocco'] as [string, string, string]] : []), ...(canViewAll(profile.perfil) ? [...(MOSTRAR_VALIDACAO_METAS ? [['metas', '', 'Validação de metas'] as [string, string, string]] : []), ITEM_METAS] : []), ['csat', '', 'C-SAT Rocco'], ...BACKLOG_ITEMS, ...(canSeeAdmin(profile.perfil) ? IMPORT_ITEM : [])]
+    ? [['atencao', '', 'Atenção'], ...ITEMS, ['equipe', '', canSeeAdmin(profile.perfil) ? 'Gestão da equipe' : 'Visão consolidada'], ['cockpit', '', 'Cockpit'], ...(gestor1a1 ? [['umaum', '', 'Jornada 1:1'] as [string, string, string]] : []), ...(canSeeAdmin(profile.perfil) ? [['acessos', '', 'Acesso da equipe'] as [string, string, string]] : []), ...(canSeeAdmin(profile.perfil) ? [['semanal', '', 'Status Rocco'] as [string, string, string]] : []), ...(canViewAll(profile.perfil) ? [...(MOSTRAR_VALIDACAO_METAS ? [['metas', '', 'Validação de metas'] as [string, string, string]] : []), ITEM_METAS] : []), ['csat', '', 'C-SAT Rocco'], ...BACKLOG_ITEMS, ...(canSeeAdmin(profile.perfil) ? IMPORT_ITEM : [])]
     : [...ITEMS.filter(([k]) => k !== 'config'), ...(profile.perfil === 'analista' ? [['cockpit', '', profile.lidera_guardioes ? 'Cockpit e guardiões' : 'Meu cockpit'] as [string, string, string], ...(lider ? [['fixas', '', 'Atividades dos guardiões'] as [string, string, string]] : []), ['csat', '', 'C-SAT Rocco'] as [string, string, string]] : []), ...(profile.edita_metas ? [ITEM_METAS] : []), ...BACKLOG_ITEMS]   // Analistas e Guardiões não veem Configurações
   const PRINCIPAIS_DIRETOR = ['projetos', 'projetos_rocco', 'micro', 'melhorias', 'backlog', 'pareto', 'csat']
   const principais = diretor ? PRINCIPAIS_DIRETOR.map((k) => todos.find(([x]) => x === k)!).filter(Boolean) : todos
@@ -230,7 +230,7 @@ export default function App() {
         {view === 'acessos' && canSeeAdmin(profile.perfil) && <Acessos />}
         {view === 'metas' && viewer && MOSTRAR_VALIDACAO_METAS && <ValidacaoMetas podeEditar={canAdmin(profile.perfil)} />}
         {view === 'cadmetas' && veMetas && <CadastroMetas />}
-        {view === 'umaum' && gestor1a1 && <UmAUm />}
+        {view === 'umaum' && gestor1a1 && <Jornada1a1 />}
         {view === 'cockpit' && (viewer || profile.perfil === 'analista') && <Cockpit proprio={!viewer} />}
         {view === 'csat' && (viewer || profile.perfil === 'analista') && <CsatRocco onNavigate={setPage} />}
         {view === 'semanal' && canSeeAdmin(profile.perfil) && <Semanal somenteLeitura={!canAdmin(profile.perfil)} />}
