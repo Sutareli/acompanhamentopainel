@@ -46,7 +46,7 @@ export default function UmAUm() {
   const timer = useRef<ReturnType<typeof setTimeout>>()
 
   useEffect(() => {
-    supabase.from('profiles').select('id,nome').eq('perfil', 'analista').eq('ativo', true).order('nome').then(({ data, error }) => {
+    supabase.from('profiles').select('id,nome').eq('perfil', 'analista').eq('ativo', true).or('so_metas.is.null,so_metas.eq.false').order('nome').then(({ data, error }) => {
       if (error) { setErro(error.message); return }
       setPessoas((data || []) as Pessoa[]); if (data?.length) setAnalista((a) => a || data[0].id)
     })

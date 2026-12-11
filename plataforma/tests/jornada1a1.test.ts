@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { ETAPAS_1A1, csatDaCarteira, datasPadrao, etapaDoDia, posicaoHoje, somarMeses, statusEtapa, sugerirResultado, validarDatas } from '../src/lib/jornada1a1'
 
 test('4 etapas na ordem da metodologia', () => {
-  assert.deepEqual(ETAPAS_1A1.map((e) => e.nome), ['Pré-jogo', 'Início do jogo', 'Vai mudar!', 'Fim de jogo'])
+  assert.deepEqual(ETAPAS_1A1.map((e) => e.nome), ['Planejar', 'Executar', 'Checar', 'Ajustar'])
 })
 test('datas padrão seguem as semanas do mês (fevereiro e dezembro)', () => {
   const d = datasPadrao('2026-12-01')

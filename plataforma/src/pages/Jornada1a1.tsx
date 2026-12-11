@@ -11,7 +11,7 @@ import {
 
 /**
  * Jornada 1:1 — linha do tempo mensal com os analistas, em 4 etapas:
- * Pré-jogo → Início do jogo → Vai mudar! → Fim de jogo. Os focos do Fim de jogo abrem o Pré-jogo do mês seguinte.
+ * Planejar → Executar → Checar → Ajustar. Os focos do Ajustar abrem o Planejar do mês seguinte.
  * Dados em ciclos_1a1 / ciclos_1a1_itens e imagens no bucket jornada-1a1 (migração 060, só gestores).
  */
 type Pessoa = { id: string; nome: string }
@@ -60,7 +60,7 @@ export default function Jornada1a1() {
   const mesAnt = somarMeses(mes, -1)
 
   useEffect(() => {
-    supabase.from('profiles').select('id,nome').eq('perfil', 'analista').eq('ativo', true).order('nome').then(({ data, error }) => {
+    supabase.from('profiles').select('id,nome').eq('perfil', 'analista').eq('ativo', true).or('so_metas.is.null,so_metas.eq.false').order('nome') /* fora quem só usa o Cadastro de metas */.then(({ data, error }) => {
       if (error) { setErro(error.message); return }
       setPessoas((data || []) as Pessoa[]); if (data?.length) setAnalista((a) => a || data[0].id)
     })
@@ -104,7 +104,7 @@ export default function Jornada1a1() {
     })
   }, [itens]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // C-SAT: mês anterior (Pré-jogo), o anterior a ele (variação) e o mês corrente até hoje (Fim de jogo)
+  // C-SAT: mês anterior (Planejar), o anterior a ele (variação) e o mês corrente até hoje (Ajustar)
   useEffect(() => {
     let vivo = true
     const q = (ini: string, fim: string) => supabase.rpc('cockpit_csat', { p_ini: ini, p_fim: fim })
@@ -199,7 +199,7 @@ export default function Jornada1a1() {
         <div className="mr-auto">
           <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-turq">Metodologia mensal</div>
           <h1 className="text-2xl font-semibold tracking-tight text-ink">Jornada 1:1</h1>
-          <p className="text-sm text-slate-500">Pré-jogo, Início do jogo, Vai mudar! e Fim de jogo. O fim de um mês abre o próximo.</p>
+          <p className="text-sm text-slate-500">Um ciclo PDCA por mês: Planejar, Executar, Checar e Ajustar. O que se define no Ajustar abre o mês seguinte.</p>
         </div>
         <button className={btnG + ' ' + btnSm} onClick={() => setMetodo((v) => !v)}>{metodo ? 'Ocultar metodologia' : 'Como funciona'}</button>
         <button className={btnG + ' ' + btnSm} onClick={() => setAntigos(true)}>Registros antigos</button>
@@ -256,7 +256,7 @@ export default function Jornada1a1() {
         {!ciclo ? (
           <div className="relative mt-8 flex flex-col items-center rounded-2xl border border-dashed border-white/20 px-6 py-10 text-center">
             <div className="text-lg font-semibold">O ciclo de <span className="capitalize">{nomeMes(mes)}</span> ainda não começou</div>
-            <p className="mt-1 max-w-lg text-sm text-white/60">Ao iniciar, as datas das 4 etapas seguem as semanas do mês e você pode ajustar depois.{herdados.length ? ` ${herdados.length} foco(s) do mês anterior já estão esperando no Pré-jogo.` : ''}</p>
+            <p className="mt-1 max-w-lg text-sm text-white/60">Ao iniciar, as datas das 4 etapas seguem as semanas do mês e você pode ajustar depois.{herdados.length ? ` ${herdados.length} foco(s) do mês anterior já estão esperando no Planejar.` : ''}</p>
             {analista && <button className={btnP + ' mt-5 !bg-white !text-[#171a30] hover:!bg-white/90'} onClick={iniciarCiclo}>Iniciar ciclo de {nomeMesCurto(mes)}</button>}
           </div>
         ) : (
@@ -525,7 +525,7 @@ function PreJogo({ herdados, mesAnt, csat, csatAntes, onMarcar }: { herdados: It
       </div>
       {herdados.length > 0 && (
         <div className="rounded-xl border border-[#cfe5d7] bg-[#f3faf5] p-3">
-          <div className="text-[10px] font-bold uppercase tracking-wide text-[#2f7a4d]">Focos herdados do Fim de jogo de {nomeMes(mesAnt)}</div>
+          <div className="text-[10px] font-bold uppercase tracking-wide text-[#2f7a4d]">Focos definidos em {nomeMes(mesAnt)}</div>
           <div className="mt-2 space-y-1.5">
             {herdados.map((h) => (
               <button key={h.id} onClick={() => onMarcar(h)} className="botao flex w-full items-start gap-2 text-left text-sm text-ink">
@@ -564,7 +564,7 @@ function FimDeJogo({ ciclo, antes, agora, parcial, onResultado }: { ciclo: Ciclo
         })}
       </div>
       {sug && !ciclo.resultado && <div className="mt-1.5 text-[11px] text-slate-500">Pelo C-SAT, a sugestão é <b style={{ color: RESULTADO_INFO[sug].cor }}>{RESULTADO_INFO[sug].label.toLowerCase()}</b>.</div>}
-      <div className="mt-1.5 text-[11px] text-slate-500">Registre abaixo os <b>focos do próximo mês</b>: eles abrem o Pré-jogo seguinte.</div>
+      <div className="mt-1.5 text-[11px] text-slate-500">Registre abaixo os <b>focos do próximo mês</b>: eles entram no Planejar do próximo mês.</div>
     </div>
   )
 }

@@ -1,7 +1,7 @@
 /**
  * Jornada 1:1 — metodologia mensal de acompanhamento dos analistas (regras puras, sem rede).
  *
- * Cada mês é um ciclo com 4 etapas. O "Fim de jogo" de um mês gera os focos que abrem o "Pré-jogo" do mês seguinte,
+ * Cada mês é um ciclo com 4 etapas. O "Ajustar" de um mês gera os focos que abrem o "Planejar" do mês seguinte,
  * então o método se sustenta sozinho, independente de quem conduz.
  */
 
@@ -18,27 +18,27 @@ export interface EtapaDef {
 
 export const ETAPAS_1A1: EtapaDef[] = [
   {
-    n: 1, nome: 'Pré-jogo', titulo: 'Validação do C-SAT e das oportunidades', quem: 'Gestor + analista', cor: '#4f46b5', claro: '#eeedfb',
-    objetivo: 'Na 1ª semana do mês, ler juntos o C-SAT fechado do mês anterior, achar as principais oportunidades e retomar os focos definidos no Fim de jogo anterior.',
-    roteiro: ['Os focos do mês passado foram tratados?', 'Quais operações puxaram o C-SAT para baixo?', 'Quais oportunidades os dados mostram?', 'O que o analista vai atacar na operação?'],
+    n: 1, nome: 'Planejar', titulo: 'Leitura do C-SAT e escolha dos alvos', quem: 'Gestor e analista, juntos', cor: '#4f46b5', claro: '#eeedfb',
+    objetivo: '1ª semana do mês. Gestor e analista leem juntos o C-SAT fechado do mês anterior, conferem se os focos do ciclo passado foram tratados e escolhem as oportunidades que o analista vai atacar na operação.',
+    roteiro: ['Os focos combinados no mês passado foram tratados?', 'Quais operações puxaram o C-SAT para baixo, e por quê?', 'Quais oportunidades os dados mostram?', 'O que o analista vai atacar na operação este mês?'],
     tipos: ['oportunidade', 'nota', 'acao', 'imagem'],
   },
   {
-    n: 2, nome: 'Início do jogo', titulo: 'O analista vai a campo', quem: 'Analista', cor: '#0e7c86', claro: '#e6f4f5',
-    objetivo: 'Na semana seguinte, o analista vai até a operação para resolver o que foi identificado e colher novas percepções para atuar.',
-    roteiro: ['Com quem conversou na operação?', 'O que já conseguiu resolver?', 'O que encontrou de novo?', 'Precisa de apoio em algo?'],
+    n: 2, nome: 'Executar', titulo: 'Atuação na operação', quem: 'Analista', cor: '#0e7c86', claro: '#e6f4f5',
+    objetivo: '2ª semana. O analista vai até a operação para tratar as oportunidades escolhidas, conversa com supervisão e operadores e registra o que encontrar de novo.',
+    roteiro: ['Com quem conversou na operação?', 'O que já conseguiu resolver?', 'O que descobriu que não aparecia nos dados?', 'Precisa de apoio em algo?'],
     tipos: ['nota', 'acao', 'imagem'],
   },
   {
-    n: 3, nome: 'Vai mudar!', titulo: 'Devolutiva do analista', quem: 'Analista → gestor', cor: '#b4540a', claro: '#fbf0e6',
-    objetivo: 'O analista devolve seus insights sobre a operação e conta como foi a atuação em cima dos apontamentos feitos juntos.',
-    roteiro: ['O que mudou na operação?', 'Quais insights o analista trouxe?', 'O que não funcionou e por quê?', 'O que ainda depende de outras áreas?'],
+    n: 3, nome: 'Checar', titulo: 'Devolutiva do analista', quem: 'Analista apresenta ao gestor', cor: '#b4540a', claro: '#fbf0e6',
+    objetivo: '3ª semana. O analista conta o que fez, o que mudou e o que descobriu na operação. Juntos, vocês decidem o que ajustar até o fim do mês.',
+    roteiro: ['O que mudou na operação?', 'Quais insights o analista trouxe?', 'O que não funcionou, e por quê?', 'O que ainda depende de outras áreas?'],
     tipos: ['insight', 'nota', 'acao', 'imagem'],
   },
   {
-    n: 4, nome: 'Fim de jogo', titulo: 'Resultado e próximos focos', quem: 'Gestor + analista', cor: '#2f7a4d', claro: '#e8f3ec',
-    objetivo: 'Avaliar se houve melhora e definir os focos do próximo mês. Os focos registrados aqui abrem automaticamente o Pré-jogo seguinte.',
-    roteiro: ['O C-SAT melhorou, manteve ou piorou?', 'O que explica o resultado?', 'O que vale manter?', 'Quais são os focos do próximo mês?'],
+    n: 4, nome: 'Ajustar', titulo: 'Resultado e próximos focos', quem: 'Gestor e analista, juntos', cor: '#2f7a4d', claro: '#e8f3ec',
+    objetivo: 'Última semana. Vocês comparam o C-SAT do mês com o anterior, avaliam se houve melhora e definem os focos do próximo mês, que abrem automaticamente o próximo ciclo.',
+    roteiro: ['O C-SAT melhorou, manteve ou piorou?', 'O que explica o resultado?', 'O que vale manter no próximo mês?', 'Quais são os focos do próximo mês?'],
     tipos: ['foco', 'nota', 'imagem'],
   },
 ]
@@ -72,7 +72,7 @@ export const nomeMes = (mes: string) => MESES[+mes.slice(5, 7) - 1] + ' ' + mes.
 export const nomeMesCurto = (mes: string) => MESES[+mes.slice(5, 7) - 1].slice(0, 3)
 export const dataBR = (d?: string | null) => (d ? d.slice(8, 10) + '/' + d.slice(5, 7) : '—')
 
-/** Datas padrão: 1ª semana Pré-jogo (1–7), 2ª Início do jogo (8–14), 3ª Vai mudar! (15–21), resto Fim de jogo. */
+/** Datas padrão: 1ª semana Planejar (1–7), 2ª Executar (8–14), 3ª Checar (15–21), resto Ajustar. */
 export function datasPadrao(mes: string): Required<Datas> {
   const m = mes.slice(0, 8), d = (n: number) => m + String(n).padStart(2, '0')
   return { 1: { ini: d(1), fim: d(7) }, 2: { ini: d(8), fim: d(14) }, 3: { ini: d(15), fim: d(21) }, 4: { ini: d(22), fim: fimMes(mes) } } as Required<Datas>

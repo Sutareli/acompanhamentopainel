@@ -1,4 +1,4 @@
--- Jornada 1:1: um ciclo por analista por mês, em 4 etapas (Pré-jogo, Início do jogo, Vai mudar!, Fim de jogo).
+-- Jornada 1:1: um ciclo por analista por mês, em 4 etapas (Planejar, Executar, Checar, Ajustar).
 create table if not exists public.ciclos_1a1 (
   id uuid primary key default gen_random_uuid(),
   analista_id uuid not null references public.profiles(id) on delete cascade,
