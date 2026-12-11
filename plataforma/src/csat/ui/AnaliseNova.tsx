@@ -5,7 +5,7 @@ import { aplicarFiltros, Filtros, Parametros, TODOS } from '../nativo/painel'
 import { analiseDetalhada, Grupo } from '../nativo/analise'
 import { dataDe } from '../motor/valores'
 
-/** Análise detalhada nativa do C-SAT Rocco (sem motor de planilha). Usa os mesmos filtros do Painel (novo). */
+/** Análise detalhada nativa do C-SAT Rocco (sem motor de planilha). Usa os mesmos filtros do Painel. */
 const COR = { texto: '#1d2230', suave: '#6b7185', roxo: '#4f46b5', verm: '#DC2626', verde: '#16A34A', borda: '#e3e6ee' }
 const pct = (v: Esc, d = 1) => (typeof v === 'number' ? (v * 100).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d }) + '%' : '')
 const num = (v: Esc, d = 0) => (typeof v === 'number' ? v.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d }) : '')
@@ -56,7 +56,7 @@ export default function AnaliseNova({ base, calc, params, categorias, termos, fi
     <div className="space-y-4 p-4" style={{ color: COR.texto }}>
       <header>
         <h1 className="text-lg font-bold">Análise detalhada</h1>
-        <p className="text-[12px]" style={{ color: COR.suave }}>{filtrado ? 'Recorte aplicado (altere os filtros em Painel (novo)).' : 'Todos os dados (os filtros ficam em Painel (novo)).'} A coluna ± mostra a margem de erro; “n pequeno” aparece abaixo de {params.minAmostra ?? 5} avaliações.</p>
+        <p className="text-[12px]" style={{ color: COR.suave }}>{filtrado ? 'Recorte aplicado (altere os filtros em Painel).' : 'Todos os dados (os filtros ficam em Painel).'} A coluna ± mostra a margem de erro; “n pequeno” aparece abaixo de {params.minAmostra ?? 5} avaliações.</p>
       </header>
 
       <Secao letra="A" titulo="Distribuição das notas">

@@ -77,7 +77,7 @@ export default function EvolucaoNova({ base, calc, params, categorias, filtros, 
   const cabs = R.semanasCab
   return (
     <div className="space-y-4 p-4" style={{ color: COR.texto }}>
-      <header><h1 className="text-lg font-bold">Evolução e tendências</h1><p className="text-[12px]" style={{ color: COR.suave }}>Esta aba ignora os filtros de período e de mês (para sempre mostrar o histórico) e respeita os demais filtros do Painel (novo).</p></header>
+      <header><h1 className="text-lg font-bold">Evolução e tendências</h1><p className="text-[12px]" style={{ color: COR.suave }}>Esta aba ignora os filtros de período e de mês (para sempre mostrar o histórico) e respeita os demais filtros do Painel.</p></header>
       <Secao titulo="Leitura de tendência">
         <div className="grid gap-3 md:grid-cols-[repeat(3,minmax(0,1fr))]">
           <div className="rounded-xl border p-3" style={{ borderColor: COR.borda }}><div className="text-[11px] font-bold text-slate-600">Semanas com amostra adequada</div><div className="text-2xl font-bold">{num(t.validas)}</div></div>

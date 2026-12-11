@@ -20,7 +20,7 @@ export default function ComentariosNova({ base, calc, categorias, filtros, onVol
     <div className="space-y-4 p-4" style={{ color: COR.texto }}>
       <header>
         <h1 className="text-lg font-bold">Explorar comentários</h1>
-        <p className="text-[12px]" style={{ color: COR.suave }}>Leia os comentários que sustentam cada categoria do Pareto. “Repetido” = mesmo usuário enviou o mesmo texto antes. Os filtros do recorte ficam em Painel (novo).</p>
+        <p className="text-[12px]" style={{ color: COR.suave }}>Leia os comentários que sustentam cada categoria do Pareto. “Repetido” = mesmo usuário enviou o mesmo texto antes. Os filtros do recorte ficam em Painel.</p>
       </header>
       <div className="flex flex-wrap items-end gap-3 rounded-xl border bg-white p-3" style={{ borderColor: COR.borda }}>
         <label className="flex flex-col gap-1 text-[11px] font-bold text-slate-600">Categoria

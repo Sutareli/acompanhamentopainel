@@ -14,13 +14,12 @@ import ComentariosNova from '../csat/ui/ComentariosNova'
 import EvolucaoNova from '../csat/ui/EvolucaoNova'
 import AnaliseNova from '../csat/ui/AnaliseNova'
 import PainelNovo, { FILTROS_INICIAIS } from '../csat/ui/PainelNovo'
-import { carregarDados, Dados, gravarAjuste, gravarRevisao, montarPasta, podeEditar } from '../csat/dados'
+import { carregarDados, Dados, gravarAjuste, gravarRevisao, podeEditar } from '../csat/dados'
 
 /** C-SAT Rocco — a planilha Rocco_CSAT_Dashboard dentro do painel: mesmas abas, mesmo layout e as mesmas fórmulas (executadas aqui).
  *  Os filtros valem só para quem está olhando; a base é atualizada em Importar bases. */
-const ABAS = ['Painel novo', 'Análise nova', 'Evolução nova', 'Comentários novo', 'Base de Dados', 'Hierarquia', 'Regras', 'Dicionário']
-/** telas antigas (motor de planilha): só para administradores, para comparação */
-const ANTIGAS = ['Dashboard', 'Análise Detalhada', 'Evolução', 'Comentários']
+/** Telas visíveis. Base de dados, Hierarquia, Regras, Dicionário e as telas de comparação saíram da visualização para deixar o módulo mais leve. */
+const ABAS = ['Painel novo', 'Análise nova', 'Evolução nova', 'Comentários novo']
 const DE_PARA: Record<string, string> = { Dashboard: 'Painel novo', 'Análise Detalhada': 'Análise nova', 'Evolução': 'Evolução nova', 'Comentários': 'Comentários novo' }
 const ROTULO: Record<string, string> = { 'Painel novo': 'Painel', 'Análise nova': 'Análise detalhada', 'Evolução nova': 'Evolução', 'Comentários novo': 'Comentários', 'Base de Dados': 'Base de dados', Dashboard: 'Painel (antigo)', 'Análise Detalhada': 'Análise detalhada (antiga)', 'Evolução': 'Evolução (antiga)', 'Comentários': 'Comentários (antigos)' }
 /** Colunas do menu lateral da planilha (substituído pelas abas no topo). */
@@ -34,7 +33,7 @@ export default function CsatRocco({ onNavigate }: { onNavigate: (p: string) => v
   const [dados, setDados] = useState<Dados | null>(null)
   const pasta = useRef<Pasta | null>(null)
   const [pronto, setPronto] = useState(false)
-  const [calc, setCalc] = useState('Carregando a planilha…')
+  const [calc, setCalc] = useState('Carregando o C-SAT…')
   const [err, setErr] = useState(''); const [aviso, setAviso] = useState('')
   const [aba, setAba] = useState('Painel novo')
   const [zoom, setZoom] = useState<'ajustar' | number>('ajustar')
@@ -68,12 +67,11 @@ export default function CsatRocco({ onNavigate }: { onNavigate: (p: string) => v
   const timer = useRef<number>()
 
   const carregar = useCallback(async () => {
-    setPronto(false); setErr(''); setCalc('Carregando a planilha…')
+    setPronto(false); setErr(''); setCalc('Carregando o C-SAT…')
     try {
       const [m, d] = await Promise.all([import('../csat/modelo.json').then((x) => x.default as unknown as Modelo & ModeloUI), carregarDados()])
-      setModelo(m); setDados(d); setCalc('Calculando as fórmulas…')
-      await new Promise((r) => setTimeout(r, 30))
-      pasta.current = montarPasta(m, d)
+      setModelo(m); setDados(d)
+      // o motor de planilha (montarPasta) só servia às telas retiradas; o painel usa o cálculo nativo
       setPronto(true); setCalc(''); setVersao((v) => v + 1)
     } catch (e) {
       const msg = (e as Error).message
@@ -136,7 +134,6 @@ export default function CsatRocco({ onNavigate }: { onNavigate: (p: string) => v
   )
   const ZOOMS = [0.5, 0.75, 0.85, 1, 1.15, 1.25, 1.5]
   const zAtual = zoom === 'ajustar' ? null : zoom
-  const passoZoom = (d: number) => { const base = zAtual ?? 1; const i = ZOOMS.findIndex((z) => z >= base - 1e-9); setZoom(ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, (i < 0 ? 3 : i) + d))]) }
   const btn = 'botao inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold disabled:opacity-50'
   const btnClaro = btn + ' border border-[#d9dce5] bg-white text-slate-700 shadow-[0_1px_2px_rgba(16,24,40,0.04)] hover:bg-[#f8f9fb] hover:text-ink'
   const btnForte = btn + ' bg-[#171a30] text-white shadow-[0_1px_2px_rgba(16,24,40,0.2)] hover:bg-[#26294f]'
@@ -149,14 +146,8 @@ export default function CsatRocco({ onNavigate }: { onNavigate: (p: string) => v
           <p className="text-sm text-slate-600">Pesquisa de satisfação da ferramenta Rocco{dados?.carga ? ` · base atualizada em ${fmtDateTime(dados.carga.em)}` : ''}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center overflow-hidden rounded-lg border border-[#d9dce5] bg-white text-xs font-semibold text-slate-700 shadow-[0_1px_2px_rgba(16,24,40,0.04)]" role="group" aria-label="Zoom">
-            <button className="px-2.5 py-1.5 hover:bg-violet-50" onClick={() => passoZoom(-1)} aria-label="Diminuir zoom">−</button>
-            <button className={'border-x border-violet-100 px-2.5 py-1.5 hover:bg-violet-50 ' + (zoom === 'ajustar' ? 'bg-violet-50' : '')} onClick={() => setZoom('ajustar')} title="Tamanho padrão de cada aba">{zAtual ? Math.round(zAtual * 100) + '%' : 'Ajustar'}</button>
-            <button className="px-2.5 py-1.5 hover:bg-violet-50" onClick={() => passoZoom(1)} aria-label="Aumentar zoom">+</button>
-          </div>
           <button className={btnClaro} onClick={carregar} title="Busca a base de novo">↻ Recarregar</button>
           {admin && <button className={btnClaro} onClick={() => onNavigate('importar')}>⇪ Atualizar base</button>}
-          {admin && <button className={btnClaro} disabled={!pronto} title="Compara o cálculo novo (sem planilha) com o atual, linha a linha" onClick={() => { try { setConf(conferir(modelo!, pasta.current!, dados!)) } catch (e) { setAviso('Conferência falhou: ' + (e as Error).message) } }}>✓ Conferir cálculo novo</button>}
           <button className={btnForte} disabled={!pronto} onClick={apresentar}>▶ Apresentar</button>
         </div>
       </div>
@@ -164,10 +155,6 @@ export default function CsatRocco({ onNavigate }: { onNavigate: (p: string) => v
         <div className="mb-3 flex gap-1 overflow-x-auto rounded-xl border border-[#e3e6ee] bg-white p-1" role="tablist">
           {ABAS.map((a) => (
             <button key={a} role="tab" aria-selected={aba === a} onClick={() => setAba(a)} className={'botao whitespace-nowrap rounded-lg px-3.5 py-1.5 text-[13px] font-medium ' + (aba === a ? 'bg-[#171a30] text-white' : 'text-slate-500 hover:bg-papel hover:text-ink')}>{ROTULO[a] ?? a}</button>
-          ))}
-          {admin && <span className="mx-1 self-center text-[10px] text-slate-400">comparação:</span>}
-          {admin && ANTIGAS.map((a) => (
-            <button key={a} role="tab" aria-selected={aba === a} onClick={() => setAba(a)} className={'botao whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium ' + (aba === a ? 'bg-[#171a30] text-white' : 'text-slate-400 hover:bg-papel hover:text-ink')}>{ROTULO[a] ?? a}</button>
           ))}
         </div>
       )}
