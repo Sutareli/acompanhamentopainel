@@ -24,12 +24,17 @@ export default function ApresentacaoJornada({ analistaId, nome, carteira, onFech
   const [carregando, setCarregando] = useState(false)
   const [erro, setErro] = useState('')
   const [i, setI] = useState(0)
+  const [cheia, setCheia] = useState(!!document.fullscreenElement)
+  useEffect(() => { const f = () => setCheia(!!document.fullscreenElement); document.addEventListener('fullscreenchange', f); return () => document.removeEventListener('fullscreenchange', f) }, [])
+  const alternarTela = () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => undefined); else document.documentElement.requestFullscreen?.().catch(() => undefined) }
   const opcoesMes = useMemo(() => mesesEntre(somarMeses(inicioMes(hoje), -11), inicioMes(hoje)).reverse(), [hoje])
 
   const montar = async () => {
     if (!ops.length) { setErro('Escolha ao menos uma operação.'); return }
     if (ini > fim) { setErro('O mês inicial está depois do final.'); return }
     setErro(''); setCarregando(true)
+    /* tela cheia precisa ser pedida no próprio clique (antes de qualquer espera), senão o navegador recusa */
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => undefined)
     try {
       const meses = mesesEntre(ini, fim)
       const { data: cs, error: e1 } = await supabase.from('ciclos_1a1').select('id,mes,resultado').eq('analista_id', analistaId).gte('mes', ini).lte('mes', fim).order('mes')
@@ -55,8 +60,7 @@ export default function ApresentacaoJornada({ analistaId, nome, carteira, onFech
         data?.forEach((d) => { if (d.path && d.signedUrl) urls[d.path] = d.signedUrl })
       }
       setDados({ ciclos, itens, csat: csatMes, urls }); setI(0)
-      try { await document.documentElement.requestFullscreen?.() } catch { /* sem tela cheia: segue em janela */ }
-    } catch (e) { setErro((e as Error).message) } finally { setCarregando(false) }
+    } catch (e) { setErro((e as Error).message); if (document.fullscreenElement) document.exitFullscreen().catch(() => undefined) } finally { setCarregando(false) }
   }
 
   const sair = useCallback(() => {
@@ -192,7 +196,8 @@ export default function ApresentacaoJornada({ analistaId, nome, carteira, onFech
     const tecla = (e: KeyboardEvent) => {
       if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); setI((x) => Math.min(slides.length - 1, x + 1)) }
       if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); setI((x) => Math.max(0, x - 1)) }
-      if (e.key === 'Escape') sair()
+      if (e.key === 'Escape' && !document.fullscreenElement) sair()
+      if (e.key === 'f' || e.key === 'F') alternarTela()
     }
     window.addEventListener('keydown', tecla); return () => window.removeEventListener('keydown', tecla)
   }, [dados, slides.length, sair])
@@ -248,7 +253,8 @@ export default function ApresentacaoJornada({ analistaId, nome, carteira, onFech
         <span className="w-16 text-center text-sm tabular-nums text-white/50">{i + 1}/{slides.length}</span>
         <button className="botao rounded-lg bg-white/10 px-3 py-1.5 text-sm hover:bg-white/20 disabled:opacity-30" disabled={i === 0} onClick={() => setI(i - 1)}>◀</button>
         <button className="botao rounded-lg bg-white/10 px-3 py-1.5 text-sm hover:bg-white/20 disabled:opacity-30" disabled={i === slides.length - 1} onClick={() => setI(i + 1)}>▶</button>
-        <button className="botao rounded-lg px-3 py-1.5 text-sm text-white/60 hover:bg-white/10 hover:text-white" onClick={sair}>Sair</button>
+        <button className="botao rounded-lg bg-white/10 px-3 py-1.5 text-sm hover:bg-white/20" onClick={alternarTela} title="Tecla F">{cheia ? 'Sair da tela cheia' : 'Tela cheia'}</button>
+        <button className="botao rounded-lg px-3 py-1.5 text-sm text-white/60 hover:bg-white/10 hover:text-white" onClick={sair}>Fechar</button>
       </div>
     </div>
   )
