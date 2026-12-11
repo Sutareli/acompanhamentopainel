@@ -1,7 +1,7 @@
 import type { Semana } from '../nativo/painel'
 
 /** Gráficos do Painel nativo (SVG): mesmas cores, rótulos e escalas dos gráficos da planilha. */
-const TXT = '#6B6785', ROT = '#1E1B3A', LINHA = '#E6E1F2', GRADE = '#EFEBF8'
+const TXT = '#6b7185', ROT = '#1d2230', LINHA = '#e3e6ee', GRADE = '#eef0f4'
 const pc = (v: number) => Math.round(v * 100) + '%'
 const COR_NOTA = ['#EF4444', '#F59E42', '#FACC5C', '#5EDCEB', '#0B7F91']
 
@@ -92,13 +92,13 @@ export function Pareto({ itens }: { itens: { categoria: string; qtd: number; acu
       {[0, 0.25, 0.5, 0.75, 1].map((g) => <g key={g}><line x1={l} x2={W - r} y1={yp(g)} y2={yp(g)} stroke={GRADE} /><text x={l - 5} y={yp(g) + 3} textAnchor="end" fontSize="9" fill={TXT}>{Math.round(g * 100)}%</text></g>)}
       {itens.map((i, k) => (
         <g key={k}>
-          <rect x={cx(k) - bw / 2} y={yq(pct(i.qtd))} width={bw} height={t + ah - yq(pct(i.qtd))} rx="2" fill="#6A2FC9"><title>{`${i.categoria}: ${fp(pct(i.qtd))} do total (${i.qtd})`}</title></rect>
+          <rect x={cx(k) - bw / 2} y={yq(pct(i.qtd))} width={bw} height={t + ah - yq(pct(i.qtd))} rx="2" fill="#4f46b5"><title>{`${i.categoria}: ${fp(pct(i.qtd))} do total (${i.qtd})`}</title></rect>
           <text x={cx(k)} y={yq(pct(i.qtd)) - 4} textAnchor="middle" fontSize="10" fontWeight="700" fill={ROT}>{fp(pct(i.qtd))}</text>
           <text x={cx(k)} y={t + ah + 14} textAnchor="middle" fontSize="9" fill={TXT}>{i.categoria.length > 16 ? i.categoria.slice(0, 15) + '…' : i.categoria}<title>{i.categoria}</title></text>
         </g>
       ))}
-      <path d={d} fill="none" stroke="#D946EF" strokeWidth="2.5" />
-      {itens.map((i, k) => <circle key={k} cx={cx(k)} cy={yp(i.acum)} r="3.5" fill="#D946EF" stroke="#fff" strokeWidth="1.2" />)}
+      <path d={d} fill="none" stroke="#0e9fb5" strokeWidth="2.5" />
+      {itens.map((i, k) => <circle key={k} cx={cx(k)} cy={yp(i.acum)} r="3.5" fill="#0e9fb5" stroke="#fff" strokeWidth="1.2" />)}
     </svg>
   )
 }
@@ -116,13 +116,13 @@ export function BarrasMesMes({ nomes, ant, atual, rotAnt, rotRef, max = 1.2 }: {
         return (
           <g key={i}>
             <text x={lab - 6} y={y + 17} textAnchor="end" fontSize="10" fill={TXT}>{n.length > 22 ? n.slice(0, 21) + '…' : n}<title>{n}</title></text>
-            {([[ant[i], '#C4B5FD', 0], [atual[i], '#6A2FC9', 1]] as [number, string, number][]).map(([v, c, k]) => (
+            {([[ant[i], '#c9cbe8', 0], [atual[i], '#4f46b5', 1]] as [number, string, number][]).map(([v, c, k]) => (
               <g key={k}><rect x={lab} y={y + k * 15} width={(Math.min(v, m) / m) * area} height="13" rx="2" fill={c} /><text x={lab + (Math.min(v, m) / m) * area + 4} y={y + k * 15 + 10} fontSize="9" fontWeight="700" fill={ROT}>{pc(v)}</text></g>
             ))}
           </g>
         )
       })}
-      <g fontSize="9" fill={TXT}><rect x={lab} y={H - 12} width="9" height="9" fill="#C4B5FD" /><text x={lab + 13} y={H - 4}>{rotAnt}</text><rect x={lab + 70} y={H - 12} width="9" height="9" fill="#6A2FC9" /><text x={lab + 83} y={H - 4}>{rotRef}</text></g>
+      <g fontSize="9" fill={TXT}><rect x={lab} y={H - 12} width="9" height="9" fill="#c9cbe8" /><text x={lab + 13} y={H - 4}>{rotAnt}</text><rect x={lab + 70} y={H - 12} width="9" height="9" fill="#4f46b5" /><text x={lab + 83} y={H - 4}>{rotRef}</text></g>
     </svg>
   )
 }
@@ -137,14 +137,14 @@ export function ColunasMesMes({ nomes, ant, atual, rotAnt, rotRef }: { nomes: st
       <line x1="0" x2={W} y1={base} y2={base} stroke={LINHA} />
       {nomes.map((nm, i) => (
         <g key={i}>
-          {([[ant[i], '#C4B5FD', 0], [atual[i], '#6A2FC9', 1]] as [number, string, number][]).map(([v, c, k]) => {
+          {([[ant[i], '#c9cbe8', 0], [atual[i], '#4f46b5', 1]] as [number, string, number][]).map(([v, c, k]) => {
             const bw = gw * 0.28, x = i * gw + gw * 0.5 - bw + k * bw, h = (Math.min(v, 1.2) / 1.2) * alt
             return <g key={k}><rect x={x} y={base - h} width={bw - 2} height={h} rx="2" fill={c} /><text x={x + bw / 2 - 1} y={base - h - 4} textAnchor="middle" fontSize="9" fontWeight="700" fill={ROT}>{pc(v)}</text></g>
           })}
           <text x={i * gw + gw / 2} y={base + 15} textAnchor="middle" fontSize="10" fill={TXT}>{nm.length > 18 ? nm.slice(0, 17) + '…' : nm}<title>{nm}</title></text>
         </g>
       ))}
-      <g fontSize="9" fill={TXT}><rect x={W / 2 - 70} y={H - 14} width="9" height="9" fill="#C4B5FD" /><text x={W / 2 - 56} y={H - 6}>{rotAnt}</text><rect x={W / 2 + 10} y={H - 14} width="9" height="9" fill="#6A2FC9" /><text x={W / 2 + 24} y={H - 6}>{rotRef}</text></g>
+      <g fontSize="9" fill={TXT}><rect x={W / 2 - 70} y={H - 14} width="9" height="9" fill="#c9cbe8" /><text x={W / 2 - 56} y={H - 6}>{rotAnt}</text><rect x={W / 2 + 10} y={H - 14} width="9" height="9" fill="#4f46b5" /><text x={W / 2 + 24} y={H - 6}>{rotRef}</text></g>
     </svg>
   )
 }
@@ -172,7 +172,7 @@ export function LinhasMeses({ rotulos, csat }: { rotulos: string[]; csat: (numbe
   }).join(' ')
   const ult = pts[pts.length - 1], ant = pts.length > 1 ? pts[pts.length - 2] : null
   const dif = ult && ant ? Math.round((ult.v - ant.v) * 100) : null
-  const COR = '#6A2FC9'
+  const COR = '#4f46b5'
   return (
     <div className="relative">
       {dif !== null && (

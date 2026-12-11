@@ -6,7 +6,7 @@ import { evolucao, Periodo } from '../nativo/evolucao'
 import { dataDe } from '../motor/valores'
 
 /** Evolução nativa do C-SAT Rocco: semanas, meses e categorias por semana (ignora período e mês; respeita os demais filtros). */
-const COR = { texto: '#1E1B3A', suave: '#6B6785', roxo: '#3A1C71', verm: '#C62828', verde: '#2E7D32', borda: '#E6E1F2' }
+const COR = { texto: '#1d2230', suave: '#6b7185', roxo: '#26294f', verm: '#C62828', verde: '#2E7D32', borda: '#e3e6ee' }
 const pct = (v: Esc, d = 1) => (typeof v === 'number' ? (v * 100).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d }) + '%' : '')
 const num = (v: Esc, d = 0) => (typeof v === 'number' ? v.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d }) : '')
 const dm = (s: number | '') => { if (s === '') return ''; const d = dataDe(s); return String(d.d).padStart(2, '0') + '/' + String(d.m).padStart(2, '0') + '/' + d.y }
@@ -32,7 +32,7 @@ function Combo({ dados }: { dados: Periodo[] }) {
   const cs = linha((p) => p.csat), ng = linha((p) => p.pctNeg)
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Volume de avaliações, C-SAT e percentual de negativas por período">
-      {[0, 0.25, 0.5, 0.75, 1].map((g) => (<g key={g}><line x1={mE} x2={W - mD} y1={yp(g)} y2={yp(g)} stroke="#EEE9F8" /><text x={mE - 6} y={yp(g) + 3} textAnchor="end" fontSize="10" fill="#6B6785">{Math.round(g * 100)}%</text><text x={W - mD + 6} y={yp(g) + 3} fontSize="10" fill="#94A3B8">{Math.round(g * maxV)}</text></g>))}
+      {[0, 0.25, 0.5, 0.75, 1].map((g) => (<g key={g}><line x1={mE} x2={W - mD} y1={yp(g)} y2={yp(g)} stroke="#EEE9F8" /><text x={mE - 6} y={yp(g) + 3} textAnchor="end" fontSize="10" fill="#6b7185">{Math.round(g * 100)}%</text><text x={W - mD + 6} y={yp(g) + 3} fontSize="10" fill="#94A3B8">{Math.round(g * maxV)}</text></g>))}
       {L.map((p, i) => typeof p.aval === 'number' && p.aval > 0 && <rect key={'b' + i} x={x(i) - iw / L.length * 0.3} width={iw / L.length * 0.6} y={yv(p.aval)} height={mT + ih - yv(p.aval)} fill="#C9D3E0" />)}
       <path d={caminho(ng)} fill="none" stroke={COR.verm} strokeWidth="2" strokeDasharray="5 4" />
       <path d={caminho(cs)} fill="none" stroke={COR.roxo} strokeWidth="3" />

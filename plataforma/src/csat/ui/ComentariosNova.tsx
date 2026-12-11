@@ -6,7 +6,7 @@ import { comentarios, FILTRO_COMENTARIOS_PADRAO, FiltroComentarios, TODAS } from
 import { dataDe } from '../motor/valores'
 
 /** Explorar comentários nativo do C-SAT Rocco: os 60 mais recentes do recorte, filtráveis por categoria, sentimento e repetidos. */
-const COR = { texto: '#1E1B3A', suave: '#6B6785', verm: '#C62828', verde: '#2E7D32', borda: '#E6E1F2' }
+const COR = { texto: '#1d2230', suave: '#6b7185', verm: '#C62828', verde: '#2E7D32', borda: '#e3e6ee' }
 const dmy = (s: Esc) => { if (typeof s !== 'number') return ''; const d = dataDe(s); return String(d.d).padStart(2, '0') + '/' + String(d.m).padStart(2, '0') + '/' + d.y }
 const corSent = (s: Esc) => (s === 'Positiva' ? COR.verde : s === 'Negativa' ? COR.verm : '#B45309')
 

@@ -102,3 +102,11 @@ html.tela-cheia.menu-flutuante aside.menu-lateral { display: flex !important; z-
   .j-pulso { animation: none; }
   .j-cartao { animation: none; }
 }
+
+/* C-SAT Rocco */
+.cs-indicador { transition: transform 240ms var(--ease-out); }
+.cs-perfil { transition: color 160ms ease, transform 160ms var(--ease-out); }
+.cs-perfil:active { transform: scale(0.98); }
+.cs-troca { animation: cs-troca 220ms var(--ease-out); }
+@keyframes cs-troca { from { opacity: 0; transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) { .cs-indicador { transition: none; } .cs-troca { animation: none; } }

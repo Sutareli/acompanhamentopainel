@@ -9,11 +9,11 @@ import type { ModeloUI } from '../csat/ui/Folha'
 import Folha from '../csat/ui/Folha'
 import { conferir, Conferencia, lerCadastros } from '../csat/nativo/conferir'
 import { calcularBase } from '../csat/nativo/base'
-import { FILTROS_VAZIOS, Filtros, PARAMETROS_PADRAO } from '../csat/nativo/painel'
+import { Filtros, PARAMETROS_PADRAO } from '../csat/nativo/painel'
 import ComentariosNova from '../csat/ui/ComentariosNova'
 import EvolucaoNova from '../csat/ui/EvolucaoNova'
 import AnaliseNova from '../csat/ui/AnaliseNova'
-import PainelNovo from '../csat/ui/PainelNovo'
+import PainelNovo, { FILTROS_INICIAIS } from '../csat/ui/PainelNovo'
 import { carregarDados, Dados, gravarAjuste, gravarRevisao, montarPasta, podeEditar } from '../csat/dados'
 
 /** C-SAT Rocco — a planilha Rocco_CSAT_Dashboard dentro do painel: mesmas abas, mesmo layout e as mesmas fórmulas (executadas aqui).
@@ -41,7 +41,7 @@ export default function CsatRocco({ onNavigate }: { onNavigate: (p: string) => v
   const [versao, setVersao] = useState(0)
   const [apres, setApres] = useState(false)
   const [conf, setConf] = useState<Conferencia | null>(null)
-  const [filtrosNovos, setFiltrosNovos] = useState<Filtros>(FILTROS_VAZIOS)
+  const [filtrosNovos, setFiltrosNovos] = useState<Filtros>(FILTROS_INICIAIS)
   /** Carteiras cadastradas no Cockpit (analista → clientes), para o filtro "Analista" do painel */
   const [carteiras, setCarteiras] = useState<{ analista: string; clientes: string[] }[]>([])
   useEffect(() => {
@@ -137,9 +137,9 @@ export default function CsatRocco({ onNavigate }: { onNavigate: (p: string) => v
   const ZOOMS = [0.5, 0.75, 0.85, 1, 1.15, 1.25, 1.5]
   const zAtual = zoom === 'ajustar' ? null : zoom
   const passoZoom = (d: number) => { const base = zAtual ?? 1; const i = ZOOMS.findIndex((z) => z >= base - 1e-9); setZoom(ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, (i < 0 ? 3 : i) + d))]) }
-  const btn = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition'
-  const btnClaro = btn + ' border border-violet-200 bg-white text-[#3A1C71] shadow-sm hover:border-violet-300 hover:bg-violet-50'
-  const btnForte = btn + ' bg-[#6A2FC9] text-white shadow-sm shadow-violet-300/50 hover:bg-[#5B25B2]'
+  const btn = 'botao inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold disabled:opacity-50'
+  const btnClaro = btn + ' border border-[#d9dce5] bg-white text-slate-700 shadow-[0_1px_2px_rgba(16,24,40,0.04)] hover:bg-[#f8f9fb] hover:text-ink'
+  const btnForte = btn + ' bg-[#171a30] text-white shadow-[0_1px_2px_rgba(16,24,40,0.2)] hover:bg-[#26294f]'
 
   return (
     <div className="flex flex-col" style={{ height: 'calc(100vh - 3.5rem)' }}>
@@ -149,7 +149,7 @@ export default function CsatRocco({ onNavigate }: { onNavigate: (p: string) => v
           <p className="text-sm text-slate-600">Pesquisa de satisfação da ferramenta Rocco{dados?.carga ? ` · base atualizada em ${fmtDateTime(dados.carga.em)}` : ''}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center overflow-hidden rounded-lg border border-violet-200 bg-white text-xs font-semibold text-[#3A1C71] shadow-sm" role="group" aria-label="Zoom">
+          <div className="inline-flex items-center overflow-hidden rounded-lg border border-[#d9dce5] bg-white text-xs font-semibold text-slate-700 shadow-[0_1px_2px_rgba(16,24,40,0.04)]" role="group" aria-label="Zoom">
             <button className="px-2.5 py-1.5 hover:bg-violet-50" onClick={() => passoZoom(-1)} aria-label="Diminuir zoom">−</button>
             <button className={'border-x border-violet-100 px-2.5 py-1.5 hover:bg-violet-50 ' + (zoom === 'ajustar' ? 'bg-violet-50' : '')} onClick={() => setZoom('ajustar')} title="Tamanho padrão de cada aba">{zAtual ? Math.round(zAtual * 100) + '%' : 'Ajustar'}</button>
             <button className="px-2.5 py-1.5 hover:bg-violet-50" onClick={() => passoZoom(1)} aria-label="Aumentar zoom">+</button>
@@ -161,13 +161,13 @@ export default function CsatRocco({ onNavigate }: { onNavigate: (p: string) => v
         </div>
       </div>
       {pronto && (
-        <div className="mb-3 flex gap-1 overflow-x-auto rounded-xl bg-violet-50/70 p-1" role="tablist">
+        <div className="mb-3 flex gap-1 overflow-x-auto rounded-xl border border-[#e3e6ee] bg-white p-1" role="tablist">
           {ABAS.map((a) => (
-            <button key={a} role="tab" aria-selected={aba === a} onClick={() => setAba(a)} className={'whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ' + (aba === a ? 'bg-white text-[#3A1C71] shadow-sm ring-1 ring-violet-200' : 'text-slate-500 hover:bg-white/70 hover:text-[#3A1C71]')}>{ROTULO[a] ?? a}</button>
+            <button key={a} role="tab" aria-selected={aba === a} onClick={() => setAba(a)} className={'botao whitespace-nowrap rounded-lg px-3.5 py-1.5 text-[13px] font-medium ' + (aba === a ? 'bg-[#171a30] text-white' : 'text-slate-500 hover:bg-papel hover:text-ink')}>{ROTULO[a] ?? a}</button>
           ))}
           {admin && <span className="mx-1 self-center text-[10px] text-slate-400">comparação:</span>}
           {admin && ANTIGAS.map((a) => (
-            <button key={a} role="tab" aria-selected={aba === a} onClick={() => setAba(a)} className={'whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium transition ' + (aba === a ? 'bg-white text-[#3A1C71] shadow-sm ring-1 ring-violet-200' : 'text-slate-400 hover:bg-white/70 hover:text-[#3A1C71]')}>{ROTULO[a] ?? a}</button>
+            <button key={a} role="tab" aria-selected={aba === a} onClick={() => setAba(a)} className={'botao whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium ' + (aba === a ? 'bg-[#171a30] text-white' : 'text-slate-400 hover:bg-papel hover:text-ink')}>{ROTULO[a] ?? a}</button>
           ))}
         </div>
       )}
@@ -194,7 +194,7 @@ export default function CsatRocco({ onNavigate }: { onNavigate: (p: string) => v
       {!err && !pronto && <div className="flex flex-1 items-center justify-center gap-3 text-sm text-slate-500"><span className="h-4 w-4 animate-spin rounded-full border-2 border-violet-300 border-t-[#6A2FC9]" />{calc}</div>}
       {!err && pronto && dados && !dados.base.length && <Msg kind="aviso">A base ainda está vazia. {admin ? 'Em Importar bases → C-SAT Rocco, carregue a planilha Rocco_CSAT_Dashboard.xlsx (primeira carga) ou uma exportação do Rocco.' : 'O Analista Sr carrega a base em Importar bases.'}</Msg>}
       {!err && pronto && !apres && (
-        <div className="relative min-h-0 flex-1 overflow-hidden rounded-xl border border-violet-100 bg-white shadow-sm">
+        <div className="relative min-h-0 flex-1 overflow-hidden rounded-2xl border border-[#e3e6ee] bg-papel">
           {conteudo(false)}
           {calc && <div className="pointer-events-none absolute right-3 top-3 rounded-lg bg-white/95 px-3 py-1.5 text-xs text-slate-600 shadow">{calc}</div>}
         </div>

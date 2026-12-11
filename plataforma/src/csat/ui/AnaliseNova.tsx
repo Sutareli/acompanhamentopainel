@@ -6,7 +6,7 @@ import { analiseDetalhada, Grupo } from '../nativo/analise'
 import { dataDe } from '../motor/valores'
 
 /** Análise detalhada nativa do C-SAT Rocco (sem motor de planilha). Usa os mesmos filtros do Painel (novo). */
-const COR = { texto: '#1E1B3A', suave: '#6B6785', roxo: '#6A2FC9', verm: '#DC2626', verde: '#16A34A', borda: '#E6E1F2' }
+const COR = { texto: '#1d2230', suave: '#6b7185', roxo: '#4f46b5', verm: '#DC2626', verde: '#16A34A', borda: '#e3e6ee' }
 const pct = (v: Esc, d = 1) => (typeof v === 'number' ? (v * 100).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d }) + '%' : '')
 const num = (v: Esc, d = 0) => (typeof v === 'number' ? v.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d }) : '')
 const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
