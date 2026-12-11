@@ -23,6 +23,8 @@ import ImportarBases from './pages/ImportarBases'
 import Lixeira from './pages/Lixeira'
 import Seguranca from './pages/Seguranca'
 import Atencao from './pages/Atencao'
+/** Atenção: retirado do menu (pouco útil). Código mantido; para voltar, troque para true. */
+const MOSTRAR_ATENCAO = false
 import Semanal from './pages/Semanal'
 import ValidacaoMetas from './pages/ValidacaoMetas'
 /** Validação de metas: oculta do menu até o diretor decidir se sai de vez. Código e dados continuam intactos; para voltar, troque para true. */
@@ -104,9 +106,9 @@ export default function App() {
   const soMetas = !!profile.so_metas   // conta só do Cadastro de metas: entra direto nele e não vê o resto
   const veMetas = viewer || soMetas || !!profile.edita_metas
   const ITEM_METAS: [string, string, string] = ['cadmetas', '', 'Cadastro de metas']
-  const page = soMetas ? 'cadmetas' : pg ?? (diretor ? 'projetos' : viewer ? 'atencao' : 'painel')
+  const page = soMetas ? 'cadmetas' : pg ?? (diretor ? 'projetos' : viewer && MOSTRAR_ATENCAO ? 'atencao' : 'painel')
   const todos: [string, string, string][] = soMetas ? [ITEM_METAS] : viewer
-    ? [['atencao', '', 'Atenção'], ...ITEMS, ['equipe', '', canSeeAdmin(profile.perfil) ? 'Gestão da equipe' : 'Visão consolidada'], ['cockpit', '', 'Cockpit'], ...(gestor1a1 ? [['umaum', '', 'Jornada 1:1'] as [string, string, string]] : []), ...(canSeeAdmin(profile.perfil) ? [['acessos', '', 'Acesso da equipe'] as [string, string, string]] : []), ...(canSeeAdmin(profile.perfil) ? [['semanal', '', 'Status Rocco'] as [string, string, string]] : []), ...(canViewAll(profile.perfil) ? [...(MOSTRAR_VALIDACAO_METAS ? [['metas', '', 'Validação de metas'] as [string, string, string]] : []), ITEM_METAS] : []), ['csat', '', 'C-SAT Rocco'], ...BACKLOG_ITEMS, ...(canSeeAdmin(profile.perfil) ? IMPORT_ITEM : [])]
+    ? [...(MOSTRAR_ATENCAO ? [['atencao', '', 'Atenção'] as [string, string, string]] : []), ...ITEMS, ['equipe', '', canSeeAdmin(profile.perfil) ? 'Gestão da equipe' : 'Visão consolidada'], ['cockpit', '', 'Cockpit'], ...(gestor1a1 ? [['umaum', '', 'Jornada 1:1'] as [string, string, string]] : []), ...(canSeeAdmin(profile.perfil) ? [['acessos', '', 'Acesso da equipe'] as [string, string, string]] : []), ...(canSeeAdmin(profile.perfil) ? [['semanal', '', 'Status Rocco'] as [string, string, string]] : []), ...(canViewAll(profile.perfil) ? [...(MOSTRAR_VALIDACAO_METAS ? [['metas', '', 'Validação de metas'] as [string, string, string]] : []), ITEM_METAS] : []), ['csat', '', 'C-SAT Rocco'], ...BACKLOG_ITEMS, ...(canSeeAdmin(profile.perfil) ? IMPORT_ITEM : [])]
     : [...ITEMS.filter(([k]) => k !== 'config'), ...(profile.perfil === 'analista' ? [['cockpit', '', profile.lidera_guardioes ? 'Cockpit e guardiões' : 'Meu cockpit'] as [string, string, string], ...(lider ? [['fixas', '', 'Atividades dos guardiões'] as [string, string, string]] : []), ['minhajornada', '', 'Minha jornada 1:1'] as [string, string, string], ['csat', '', 'C-SAT Rocco'] as [string, string, string]] : []), ...(profile.edita_metas ? [ITEM_METAS] : []), ...BACKLOG_ITEMS]   // Analistas e Guardiões não veem Configurações
   const PRINCIPAIS_DIRETOR = ['projetos', 'projetos_rocco', 'micro', 'melhorias', 'backlog', 'pareto', 'csat']
   const principais = diretor ? PRINCIPAIS_DIRETOR.map((k) => todos.find(([x]) => x === k)!).filter(Boolean) : todos
@@ -126,7 +128,7 @@ export default function App() {
     { k: 'chamados', t: 'Chamados e melhorias', keys: ['projetos', 'projetos_rocco', 'melhorias', 'backlog', 'pareto'] },
   ]).map((g) => ({ ...g, itens: g.keys.map((k) => todos.find(([x]) => x === k)!).filter(Boolean) })).filter((g) => g.itens.length && !soMetas)
   const pag = page === 'jornadas' ? 'equipe' : page   // 'Jornadas da equipe' agora é um gatilho de análise dentro de Equipe
-  const view = soMetas ? 'cadmetas' : (pag === 'metas' && !MOSTRAR_VALIDACAO_METAS) || (pag === 'cadmetas' && !veMetas) || (pag === 'fixas' && !lider) || ((pag === 'equipe' || (pag === 'cockpit' && profile.perfil !== 'analista') || pag === 'metas' || pag === 'umaum' || (pag === 'csat' && profile.perfil !== 'analista') || pag === 'config' || pag === 'imprevistos') && !viewer) || (pag === 'umaum' && !gestor1a1) || (pag === 'minhajornada' && profile.perfil !== 'analista') || ((pag === 'importar' || pag === 'seguranca' || pag === 'semanal' || pag === 'acessos') && !canAdmin(profile.perfil)) ? 'painel' : pag
+  const view = soMetas ? 'cadmetas' : (pag === 'atencao' && !MOSTRAR_ATENCAO) || (pag === 'metas' && !MOSTRAR_VALIDACAO_METAS) || (pag === 'cadmetas' && !veMetas) || (pag === 'fixas' && !lider) || ((pag === 'equipe' || (pag === 'cockpit' && profile.perfil !== 'analista') || pag === 'metas' || pag === 'umaum' || (pag === 'csat' && profile.perfil !== 'analista') || pag === 'config' || pag === 'imprevistos') && !viewer) || (pag === 'umaum' && !gestor1a1) || (pag === 'minhajornada' && profile.perfil !== 'analista') || ((pag === 'importar' || pag === 'seguranca' || pag === 'semanal' || pag === 'acessos') && !canAdmin(profile.perfil)) ? 'painel' : pag
 
   return (
     <div className="min-h-screen">
@@ -205,7 +207,7 @@ export default function App() {
 
       <main className="app-main px-3 pb-24 pt-4 md:ml-56 md:px-8 md:pb-10 md:pt-6"><div>
         {canAdmin(profile.perfil) && <AvisoCapacidade />}
-        {view === 'atencao' && viewer && <Atencao onNavigate={setPage} />}
+        {view === 'atencao' && viewer && MOSTRAR_ATENCAO && <Atencao onNavigate={setPage} />}
         {view === 'painel' && <Painel onNavigate={setPage} />}
         {view === 'atas' && <Atas />}
         {view === 'imprevistos' && <Imprevistos />}
