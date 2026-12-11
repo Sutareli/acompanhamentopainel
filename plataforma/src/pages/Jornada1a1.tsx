@@ -1,5 +1,6 @@
 import { ClipboardEvent, DragEvent, KeyboardEvent, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { useAuth } from '../auth/AuthContext'
 import { todayStr } from '../lib/rules'
 import { Msg, btnG, btnP, btnSm, inp } from '../components/ui'
 import UmAUmAntigo from './UmAUm'
@@ -16,12 +17,12 @@ import {
  */
 type Pessoa = { id: string; nome: string }
 type Ciclo = { id: string; analista_id: string; mes: string; datas: Datas; etapas_ok: number[]; resultado: Resultado | null }
-type Item = { id: string; ciclo_id: string; etapa: EtapaN; tipo: TipoItem; texto: string; imagem: string | null; feito: boolean; ordem: number; criado_em: string }
+type Item = { id: string; ciclo_id: string; etapa: EtapaN; tipo: TipoItem; texto: string; imagem: string | null; feito: boolean; ordem: number; criado_em: string; criado_por: string | null }
 type CsatRes = { clientes: CsatCliente[] }
 
 const BUCKET = 'jornada-1a1'
 const CICLO_COLS = 'id,analista_id,mes,datas,etapas_ok,resultado'
-const ITEM_COLS = 'id,ciclo_id,etapa,tipo,texto,imagem,feito,ordem,criado_em'
+const ITEM_COLS = 'id,ciclo_id,etapa,tipo,texto,imagem,feito,ordem,criado_em,criado_por'
 const iniciais = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase()
 const primeiroNome = (n: string) => n.split(/\s+/)[0]
 
@@ -38,7 +39,10 @@ async function prepararImagem(f: File): Promise<Blob> {
   } finally { URL.revokeObjectURL(url) }
 }
 
-export default function Jornada1a1() {
+/** proprio: visão do analista — só a jornada dele; datas, conclusão de etapas e resultado ficam com o gestor. */
+export default function Jornada1a1({ proprio = false }: { proprio?: boolean }) {
+  const { profile } = useAuth()
+  const eu = profile?.id || ''
   const hoje = todayStr()
   const [mes, setMes] = useState(inicioMes(hoje))
   const [pessoas, setPessoas] = useState<Pessoa[]>([])
@@ -60,17 +64,20 @@ export default function Jornada1a1() {
   const mesAnt = somarMeses(mes, -1)
 
   useEffect(() => {
+    if (proprio) { setPessoas(profile ? [{ id: profile.id, nome: profile.nome }] : []); setAnalista(eu); return }
     supabase.from('profiles').select('id,nome').eq('perfil', 'analista').eq('ativo', true).or('so_metas.is.null,so_metas.eq.false').order('nome') /* fora quem só usa o Cadastro de metas */.then(({ data, error }) => {
       if (error) { setErro(error.message); return }
       setPessoas((data || []) as Pessoa[]); if (data?.length) setAnalista((a) => a || data[0].id)
     })
-  }, [])
+  }, [proprio, eu]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const carregarMes = useCallback(async () => {
-    const { data, error } = await supabase.from('ciclos_1a1').select(CICLO_COLS).eq('mes', mes)
+    let q = supabase.from('ciclos_1a1').select(CICLO_COLS).eq('mes', mes)
+    if (proprio) q = q.eq('analista_id', eu)
+    const { data, error } = await q
     if (error) { setErro(error.message + ' (a migração 060 foi executada?)'); return }
     setCiclosMes((data || []) as Ciclo[])
-  }, [mes])
+  }, [mes, proprio, eu])
   useEffect(() => { carregarMes() }, [carregarMes])
 
   // itens do ciclo + focos herdados do mês anterior
@@ -198,11 +205,11 @@ export default function Jornada1a1() {
       <div className="flex flex-wrap items-end gap-3">
         <div className="mr-auto">
           <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-turq">Metodologia mensal</div>
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">Jornada 1:1</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-ink">{proprio ? 'Minha jornada 1:1' : 'Jornada 1:1'}</h1>
           <p className="text-sm text-slate-500">Um ciclo PDCA por mês: Planejar, Executar, Checar e Ajustar. O que se define no Ajustar abre o mês seguinte.</p>
         </div>
         <button className={btnG + ' ' + btnSm} onClick={() => setMetodo((v) => !v)}>{metodo ? 'Ocultar metodologia' : 'Como funciona'}</button>
-        <button className={btnG + ' ' + btnSm} onClick={() => setAntigos(true)}>Registros antigos</button>
+        {!proprio && <button className={btnG + ' ' + btnSm} onClick={() => setAntigos(true)}>Registros antigos</button>}
         <div className="flex items-center rounded-xl border border-linha bg-white p-1 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
           <button className="botao rounded-lg px-2.5 py-1.5 text-slate-500 hover:bg-papel" onClick={() => setMes(somarMeses(mes, -1))} aria-label="Mês anterior">‹</button>
           <div className="min-w-[150px] text-center text-sm font-semibold capitalize text-ink">{nomeMes(mes)}</div>
@@ -213,9 +220,10 @@ export default function Jornada1a1() {
       {erro && <div onClick={() => setErro('')}><Msg kind="erro">{erro}</Msg></div>}
 
       {metodo && <Metodologia />}
+      {proprio && <div className="rounded-xl border border-linha bg-white px-4 py-3 text-sm text-slate-600">Aqui você registra a sua parte de cada etapa: anotações, ações, insights e prints. Só você e seus gestores veem esta jornada. Datas, conclusão das etapas e resultado são definidos com o gestor.</div>}
 
       {/* Time */}
-      <div className="flex gap-3 overflow-x-auto pb-1">
+      {!proprio && <div className="flex gap-3 overflow-x-auto pb-1">
         {pessoas.map((p) => {
           const c = ciclosMes.find((x) => x.analista_id === p.id)
           const eh = etapaDoDia(mes, c?.datas, hoje)
@@ -239,7 +247,7 @@ export default function Jornada1a1() {
             </button>
           )
         })}
-      </div>
+      </div>}
 
       {/* Linha do tempo */}
       <div className="j-palco relative overflow-hidden rounded-3xl bg-[#171a30] px-6 pb-7 pt-6 text-white md:px-10">
@@ -256,11 +264,11 @@ export default function Jornada1a1() {
         {!ciclo ? (
           <div className="relative mt-8 flex flex-col items-center rounded-2xl border border-dashed border-white/20 px-6 py-10 text-center">
             <div className="text-lg font-semibold">O ciclo de <span className="capitalize">{nomeMes(mes)}</span> ainda não começou</div>
-            <p className="mt-1 max-w-lg text-sm text-white/60">Ao iniciar, as datas das 4 etapas seguem as semanas do mês e você pode ajustar depois.{herdados.length ? ` ${herdados.length} foco(s) do mês anterior já estão esperando no Planejar.` : ''}</p>
+            <p className="mt-1 max-w-lg text-sm text-white/60">Ao iniciar, as datas das 4 etapas seguem as semanas do mês{proprio ? ' (o gestor ajusta se precisar).' : ' e você pode ajustar depois.'}{herdados.length ? ` ${herdados.length} foco(s) do mês anterior já estão esperando no Planejar.` : ''}</p>
             {analista && <button className={btnP + ' mt-5 !bg-white !text-[#171a30] hover:!bg-white/90'} onClick={iniciarCiclo}>Iniciar ciclo de {nomeMesCurto(mes)}</button>}
           </div>
         ) : (
-          <Trilho key={ciclo.id} datas={datas} ciclo={ciclo} etapaHoje={etapaHoje} pos={pos} mostrarHoje={mesCorrente} hoje={hoje} itens={itens}
+          <Trilho key={ciclo.id} gestor={!proprio} datas={datas} ciclo={ciclo} etapaHoje={etapaHoje} pos={pos} mostrarHoje={mesCorrente} hoje={hoje} itens={itens}
             onIr={irPara} onConcluir={alternarEtapa}
             onDatas={(n, p) => { const novo = { ...datas, [n]: p }; const e = validarDatas(novo); if (e) { setErro(e); return false } salvarCiclo({ datas: novo }); return true }} />
         )}
@@ -271,13 +279,13 @@ export default function Jornada1a1() {
         <div className="grid items-start gap-4 lg:grid-cols-2 2xl:grid-cols-4">
           {ETAPAS_1A1.map((e) => (
             <div key={e.n} ref={(el) => { colRefs.current[e.n] = el }}>
-              <Coluna etapa={e} itens={porEtapa(e.n)} urls={urls} destaque={foco === e.n}
+              <Coluna etapa={e} itens={porEtapa(e.n)} urls={urls} destaque={foco === e.n} eu={eu} proprio={proprio} analistaId={ciclo.analista_id} nomeAnalista={pessoa?.nome || ''}
                 concluida={ciclo.etapas_ok.includes(e.n)} atual={etapaHoje === e.n}
                 onAdd={(tipo, texto) => adicionar(e.n, tipo, texto)} onImg={(f, leg) => subirImagem(e.n, f, leg)}
                 onUpd={atualizar} onDel={excluir} onZoom={setZoom}
-                onSoltar={(id) => { const it = itens.find((i) => i.id === id); if (it && it.etapa !== e.n) atualizar(id, { etapa: e.n, ordem: Date.now() / 1000 }) }}
+                onSoltar={(id) => { const it = itens.find((i) => i.id === id); if (it && it.etapa !== e.n && (!proprio || it.criado_por === eu)) atualizar(id, { etapa: e.n, ordem: Date.now() / 1000 }) }}
                 topo={e.n === 1 ? <PreJogo herdados={herdados} mesAnt={mesAnt} csat={cs.ant} csatAntes={cs.ant2} onMarcar={marcarHerdado} />
-                  : e.n === 4 ? <FimDeJogo ciclo={ciclo} antes={cs.ant} agora={cs.atual} parcial={mesCorrente} onResultado={(r) => salvarCiclo({ resultado: r })} />
+                  : e.n === 4 ? <FimDeJogo gestor={!proprio} ciclo={ciclo} antes={cs.ant} agora={cs.atual} parcial={mesCorrente} onResultado={(r) => salvarCiclo({ resultado: r })} />
                   : null} />
             </div>
           ))}
@@ -294,8 +302,8 @@ export default function Jornada1a1() {
 }
 
 /* ---------- Linha do tempo ---------- */
-function Trilho({ datas, ciclo, etapaHoje, pos, mostrarHoje, hoje, itens, onIr, onConcluir, onDatas }: {
-  datas: Required<Datas>; ciclo: Ciclo; etapaHoje: number; pos: number; mostrarHoje: boolean; hoje: string; itens: Item[]
+function Trilho({ gestor, datas, ciclo, etapaHoje, pos, mostrarHoje, hoje, itens, onIr, onConcluir, onDatas }: {
+  gestor: boolean; datas: Required<Datas>; ciclo: Ciclo; etapaHoje: number; pos: number; mostrarHoje: boolean; hoje: string; itens: Item[]
   onIr: (n: EtapaN) => void; onConcluir: (n: EtapaN) => void; onDatas: (n: EtapaN, p: { ini: string; fim: string }) => boolean
 }) {
   const [pronto, setPronto] = useState(false)
@@ -332,20 +340,20 @@ function Trilho({ datas, ciclo, etapaHoje, pos, mostrarHoje, hoje, itens, onIr, 
               <div className="text-xs text-white/55">{e.titulo}</div>
               {editando === e.n ? (
                 <EditarDatas p={p} onCancel={() => setEditando(null)} onOk={(np) => { if (onDatas(e.n, np)) setEditando(null) }} />
-              ) : (
+              ) : gestor ? (
                 <button className="botao mt-2 rounded-full bg-white/[0.07] px-3 py-1 text-xs text-white/80 hover:bg-white/15" onClick={() => setEditando(e.n)} title="Alterar datas">
                   {dataBR(p.ini)} – {dataBR(p.fim)}
                 </button>
-              )}
+              ) : <span className="mt-2 rounded-full bg-white/[0.07] px-3 py-1 text-xs text-white/80">{dataBR(p.ini)} – {dataBR(p.fim)}</span>}
               <div className="mt-2 flex items-center gap-2 text-[11px]">
                 <span className={'rounded-full px-2 py-0.5 font-semibold ' + (st === 'concluida' ? 'bg-[#5cc58a]/20 text-[#8fe0b0]' : st === 'atual' ? 'bg-white/15 text-white' : st === 'atrasada' ? 'bg-[#f08c7e]/20 text-[#f6b2a8]' : 'bg-white/5 text-white/45')}>
                   {st === 'concluida' ? 'Concluída' : st === 'atual' ? 'Em andamento' : st === 'atrasada' ? 'Pendente' : 'Próxima'}
                 </span>
                 <span className="text-white/45">{qtd} {qtd === 1 ? 'registro' : 'registros'}</span>
               </div>
-              <button className="botao mt-2 text-[11px] font-medium text-white/50 underline-offset-2 hover:text-white hover:underline" onClick={() => onConcluir(e.n)}>
+              {gestor && <button className="botao mt-2 text-[11px] font-medium text-white/50 underline-offset-2 hover:text-white hover:underline" onClick={() => onConcluir(e.n)}>
                 {st === 'concluida' ? 'Reabrir etapa' : 'Concluir etapa'}
-              </button>
+              </button>}
             </div>
           )
         })}
@@ -377,8 +385,8 @@ function ResultadoChip({ ciclo }: { ciclo: Ciclo }) {
 }
 
 /* ---------- Colunas ---------- */
-function Coluna({ etapa, itens, urls, destaque, concluida, atual, topo, onAdd, onImg, onUpd, onDel, onZoom, onSoltar }: {
-  etapa: EtapaDef; itens: Item[]; urls: Record<string, string>; destaque: boolean; concluida: boolean; atual: boolean; topo: ReactNode
+function Coluna({ etapa, itens, urls, destaque, concluida, atual, topo, eu, proprio, analistaId, nomeAnalista, onAdd, onImg, onUpd, onDel, onZoom, onSoltar }: {
+  eu: string; proprio: boolean; analistaId: string; nomeAnalista: string; etapa: EtapaDef; itens: Item[]; urls: Record<string, string>; destaque: boolean; concluida: boolean; atual: boolean; topo: ReactNode
   onAdd: (tipo: TipoItem, texto: string) => void; onImg: (f: File, legenda: string) => void
   onUpd: (id: string, patch: Partial<Item>) => void; onDel: (it: Item) => void; onZoom: (u: string) => void; onSoltar: (id: string) => void
 }) {
@@ -416,7 +424,8 @@ function Coluna({ etapa, itens, urls, destaque, concluida, atual, topo, onAdd, o
       </header>
       <div className="flex flex-1 flex-col gap-2.5 p-3">
         {topo}
-        {itens.map((it) => <Cartao key={it.id} it={it} url={it.imagem ? urls[it.imagem] : undefined} onUpd={onUpd} onDel={onDel} onZoom={onZoom} />)}
+        {itens.map((it) => <Cartao key={it.id} it={it} url={it.imagem ? urls[it.imagem] : undefined} podeEditar={!proprio || it.criado_por === eu}
+          autor={it.criado_por === analistaId ? (proprio ? 'Você' : primeiroNome(nomeAnalista)) : it.criado_por ? 'Gestor' : ''} onUpd={onUpd} onDel={onDel} onZoom={onZoom} />)}
         {!itens.length && !topo && <div className="rounded-xl border border-dashed border-linha px-3 py-6 text-center text-xs text-slate-400">Nada registrado ainda. Escreva abaixo, cole um print ou arraste uma imagem.</div>}
         <div className="mt-auto pt-1"><Compositor etapa={etapa} onAdd={onAdd} onImg={onImg} /></div>
       </div>
@@ -424,7 +433,7 @@ function Coluna({ etapa, itens, urls, destaque, concluida, atual, topo, onAdd, o
   )
 }
 
-function Cartao({ it, url, onUpd, onDel, onZoom }: { it: Item; url?: string; onUpd: (id: string, p: Partial<Item>) => void; onDel: (it: Item) => void; onZoom: (u: string) => void }) {
+function Cartao({ it, url, podeEditar, autor, onUpd, onDel, onZoom }: { it: Item; url?: string; podeEditar: boolean; autor: string; onUpd: (id: string, p: Partial<Item>) => void; onDel: (it: Item) => void; onZoom: (u: string) => void }) {
   const [edit, setEdit] = useState(false)
   const [txt, setTxt] = useState(it.texto)
   useEffect(() => setTxt(it.texto), [it.texto])
@@ -432,15 +441,15 @@ function Cartao({ it, url, onUpd, onDel, onZoom }: { it: Item; url?: string; onU
   const salvar = () => { setEdit(false); if (txt.trim() !== it.texto) onUpd(it.id, { texto: txt.trim() }) }
   const marcavel = it.tipo === 'acao' || it.tipo === 'foco' || it.tipo === 'oportunidade'
   return (
-    <article draggable={!edit} onDragStart={(ev) => { ev.dataTransfer.setData('text/j1a1', it.id); ev.dataTransfer.effectAllowed = 'move' }}
+    <article draggable={!edit && podeEditar} onDragStart={(ev) => { ev.dataTransfer.setData('text/j1a1', it.id); ev.dataTransfer.effectAllowed = 'move' }}
       className={'j-cartao group relative rounded-xl border border-linha bg-white p-3 shadow-[0_1px_2px_rgba(16,24,40,0.04)] ' + (it.feito ? 'opacity-70' : '')}>
       <div className="flex items-center gap-2">
         <span className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide" style={{ color: t.cor, background: t.fundo }}>{t.label}</span>
-        <span className="text-[10px] text-slate-400">{dataBR(it.criado_em.slice(0, 10))}</span>
-        <div className="j-acoes ml-auto flex gap-0.5">
+        <span className="text-[10px] text-slate-400">{dataBR(it.criado_em.slice(0, 10))}{autor ? ' · ' + autor : ''}</span>
+        {podeEditar && <div className="j-acoes ml-auto flex gap-0.5">
           {!edit && <button className="botao rounded-md px-1.5 py-0.5 text-[11px] text-slate-500 hover:bg-papel hover:text-ink" onClick={() => setEdit(true)}>Editar</button>}
           <button className="botao rounded-md px-1.5 py-0.5 text-[11px] text-slate-500 hover:bg-red-50 hover:text-red-600" onClick={() => onDel(it)}>Excluir</button>
-        </div>
+        </div>}
       </div>
       {it.imagem && (
         url ? <img src={url} alt="" onClick={() => onZoom(url)} className="mt-2 max-h-56 w-full cursor-zoom-in rounded-lg border border-linha object-cover" />
@@ -457,7 +466,7 @@ function Cartao({ it, url, onUpd, onDel, onZoom }: { it: Item; url?: string; onU
               {it.feito && <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4"><path d="M5 12l5 5 9-10" /></svg>}
             </button>
           )}
-          <p onDoubleClick={() => setEdit(true)} className={'whitespace-pre-wrap text-sm leading-relaxed text-ink ' + (it.feito ? 'line-through decoration-slate-400' : '')}>{it.texto || <span className="text-slate-400">Sem texto</span>}</p>
+          <p onDoubleClick={() => podeEditar && setEdit(true)} className={'whitespace-pre-wrap text-sm leading-relaxed text-ink ' + (it.feito ? 'line-through decoration-slate-400' : '')}>{it.texto || <span className="text-slate-400">Sem texto</span>}</p>
         </div>
       )}
     </article>
@@ -543,7 +552,7 @@ function PreJogo({ herdados, mesAnt, csat, csatAntes, onMarcar }: { herdados: It
   )
 }
 
-function FimDeJogo({ ciclo, antes, agora, parcial, onResultado }: { ciclo: Ciclo; antes: CsatCarteira; agora: CsatCarteira; parcial: boolean; onResultado: (r: Resultado | null) => void }) {
+function FimDeJogo({ gestor, ciclo, antes, agora, parcial, onResultado }: { gestor: boolean; ciclo: Ciclo; antes: CsatCarteira; agora: CsatCarteira; parcial: boolean; onResultado: (r: Resultado | null) => void }) {
   const sug = sugerirResultado(antes.pct, agora.pct)
   return (
     <div className="rounded-xl border border-[#cfe5d7] bg-gradient-to-br from-white to-[#f1f8f3] p-3">
@@ -556,14 +565,14 @@ function FimDeJogo({ ciclo, antes, agora, parcial, onResultado }: { ciclo: Ciclo
         {(Object.keys(RESULTADO_INFO) as Resultado[]).map((r) => {
           const on = ciclo.resultado === r, info = RESULTADO_INFO[r]
           return (
-            <button key={r} onClick={() => onResultado(on ? null : r)} className="etapa-chip rounded-lg px-2 py-1.5 text-xs font-semibold"
+            <button key={r} disabled={!gestor} onClick={() => gestor && onResultado(on ? null : r)} className="disabled:cursor-default etapa-chip rounded-lg px-2 py-1.5 text-xs font-semibold"
               style={on ? { background: info.cor, color: '#fff' } : { background: '#fff', color: info.cor, boxShadow: `inset 0 0 0 ${!ciclo.resultado && sug === r ? 2 : 1}px ${info.cor}${!ciclo.resultado && sug === r ? '' : '55'}` }}>
               {info.label}
             </button>
           )
         })}
       </div>
-      {sug && !ciclo.resultado && <div className="mt-1.5 text-[11px] text-slate-500">Pelo C-SAT, a sugestão é <b style={{ color: RESULTADO_INFO[sug].cor }}>{RESULTADO_INFO[sug].label.toLowerCase()}</b>.</div>}
+      {gestor && sug && !ciclo.resultado && <div className="mt-1.5 text-[11px] text-slate-500">Pelo C-SAT, a sugestão é <b style={{ color: RESULTADO_INFO[sug].cor }}>{RESULTADO_INFO[sug].label.toLowerCase()}</b>.</div>}
       <div className="mt-1.5 text-[11px] text-slate-500">Registre abaixo os <b>focos do próximo mês</b>: eles entram no Planejar do próximo mês.</div>
     </div>
   )
