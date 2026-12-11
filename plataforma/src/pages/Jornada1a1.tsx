@@ -4,10 +4,11 @@ import { useAuth } from '../auth/AuthContext'
 import { todayStr } from '../lib/rules'
 import { Msg, btnG, btnP, btnSm, inp } from '../components/ui'
 import UmAUmAntigo from './UmAUm'
+import ApresentacaoJornada from '../components/ApresentacaoJornada'
 import {
   CsatCarteira, CsatCliente, Datas, ETAPAS_1A1, EtapaDef, EtapaN, RESULTADO_INFO, Resultado, TIPO_INFO, TipoItem,
   csatDaCarteira, dataBR, datasDoCiclo, datasPadrao, etapaDoDia, fimMes, fmtPct, inicioMes, nomeMes, nomeMesCurto,
-  posicaoHoje, somarMeses, statusEtapa, sugerirResultado, validarDatas,
+  posicaoHoje, somarMeses, statusEtapa, sugerirOperacao, sugerirResultado, validarDatas,
 } from '../lib/jornada1a1'
 
 /**
@@ -17,12 +18,12 @@ import {
  */
 type Pessoa = { id: string; nome: string }
 type Ciclo = { id: string; analista_id: string; mes: string; datas: Datas; etapas_ok: number[]; resultado: Resultado | null }
-type Item = { id: string; ciclo_id: string; etapa: EtapaN; tipo: TipoItem; texto: string; imagem: string | null; feito: boolean; ordem: number; criado_em: string; criado_por: string | null }
+type Item = { id: string; ciclo_id: string; etapa: EtapaN; tipo: TipoItem; texto: string; imagem: string | null; feito: boolean; ordem: number; criado_em: string; criado_por: string | null; cliente: string | null }
 type CsatRes = { clientes: CsatCliente[] }
 
 const BUCKET = 'jornada-1a1'
 const CICLO_COLS = 'id,analista_id,mes,datas,etapas_ok,resultado'
-const ITEM_COLS = 'id,ciclo_id,etapa,tipo,texto,imagem,feito,ordem,criado_em,criado_por'
+const ITEM_COLS = 'id,ciclo_id,etapa,tipo,texto,imagem,feito,ordem,criado_em,criado_por,cliente'
 const iniciais = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase()
 const primeiroNome = (n: string) => n.split(/\s+/)[0]
 
@@ -57,6 +58,8 @@ export default function Jornada1a1({ proprio = false }: { proprio?: boolean }) {
   const [metodo, setMetodo] = useState(false)
   const [antigos, setAntigos] = useState(false)
   const [zoom, setZoom] = useState<string | null>(null)
+  const [carteira, setCarteira] = useState<string[]>([])
+  const [apresentar, setApresentar] = useState(false)
   const colRefs = useRef<Record<number, HTMLDivElement | null>>({})
 
   const ciclo = ciclosMes.find((c) => c.analista_id === analista) || null
@@ -70,6 +73,12 @@ export default function Jornada1a1({ proprio = false }: { proprio?: boolean }) {
       setPessoas((data || []) as Pessoa[]); if (data?.length) setAnalista((a) => a || data[0].id)
     })
   }, [proprio, eu]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    setCarteira([]); if (!analista) return
+    supabase.from('analista_clientes').select('cliente').eq('analista_id', analista).order('cliente')
+      .then(({ data }) => setCarteira([...new Set(((data || []) as { cliente: string }[]).map((c) => c.cliente.trim()))]))
+  }, [analista])
 
   const carregarMes = useCallback(async () => {
     let q = supabase.from('ciclos_1a1').select(CICLO_COLS).eq('mes', mes)
@@ -146,13 +155,13 @@ export default function Jornada1a1({ proprio = false }: { proprio?: boolean }) {
     const ok = ciclo.etapas_ok.includes(n) ? ciclo.etapas_ok.filter((x) => x !== n) : [...ciclo.etapas_ok, n].sort()
     salvarCiclo({ etapas_ok: ok })
   }
-  const adicionar = async (etapa: EtapaN, tipo: TipoItem, texto: string, imagem: string | null = null) => {
+  const adicionar = async (etapa: EtapaN, tipo: TipoItem, texto: string, imagem: string | null = null, cliente: string | null = null) => {
     if (!ciclo) return
-    const { data, error } = await supabase.from('ciclos_1a1_itens').insert({ ciclo_id: ciclo.id, etapa, tipo, texto, imagem, ordem: Date.now() / 1000 }).select(ITEM_COLS).single()
+    const { data, error } = await supabase.from('ciclos_1a1_itens').insert({ ciclo_id: ciclo.id, etapa, tipo, texto, imagem, cliente, ordem: Date.now() / 1000 }).select(ITEM_COLS).single()
     if (error) { setErro(error.message); return }
     setItens((l) => [...l, data as Item])
   }
-  const subirImagem = async (etapa: EtapaN, f: File, legenda = '') => {
+  const subirImagem = async (etapa: EtapaN, f: File, legenda = '', cliente: string | null = null) => {
     if (!ciclo) return
     if (!f.type.startsWith('image/')) { setErro('Só imagens (JPG, PNG, WEBP ou GIF).'); return }
     const blob = await prepararImagem(f)
@@ -160,7 +169,7 @@ export default function Jornada1a1({ proprio = false }: { proprio?: boolean }) {
     const caminho = `${ciclo.id}/${crypto.randomUUID()}.${ext}`
     const { error } = await supabase.storage.from(BUCKET).upload(caminho, blob, { contentType: blob.type, upsert: false })
     if (error) { setErro('Não consegui subir a imagem: ' + error.message); return }
-    await adicionar(etapa, 'imagem', legenda, caminho)
+    await adicionar(etapa, 'imagem', legenda, caminho, cliente)
   }
   const atualizar = async (id: string, patch: Partial<Item>) => {
     setItens((l) => l.map((i) => (i.id === id ? { ...i, ...patch } : i)))
@@ -208,6 +217,7 @@ export default function Jornada1a1({ proprio = false }: { proprio?: boolean }) {
           <h1 className="text-2xl font-semibold tracking-tight text-ink">{proprio ? 'Minha jornada 1:1' : 'Jornada 1:1'}</h1>
           <p className="text-sm text-slate-500">Um ciclo PDCA por mês: Planejar, Executar, Checar e Ajustar. O que se define no Ajustar abre o mês seguinte.</p>
         </div>
+        {analista && <button className={btnP + ' ' + btnSm} onClick={() => setApresentar(true)} title="Monta slides com o C-SAT de uma operação e o trabalho registrado sobre ela">Apresentar trabalho</button>}
         <button className={btnG + ' ' + btnSm} onClick={() => setMetodo((v) => !v)}>{metodo ? 'Ocultar metodologia' : 'Como funciona'}</button>
         {!proprio && <button className={btnG + ' ' + btnSm} onClick={() => setAntigos(true)}>Registros antigos</button>}
         <div className="flex items-center rounded-xl border border-linha bg-white p-1 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
@@ -281,7 +291,7 @@ export default function Jornada1a1({ proprio = false }: { proprio?: boolean }) {
             <div key={e.n} ref={(el) => { colRefs.current[e.n] = el }}>
               <Coluna etapa={e} itens={porEtapa(e.n)} urls={urls} destaque={foco === e.n} eu={eu} proprio={proprio} analistaId={ciclo.analista_id} nomeAnalista={pessoa?.nome || ''}
                 concluida={ciclo.etapas_ok.includes(e.n)} atual={etapaHoje === e.n}
-                onAdd={(tipo, texto) => adicionar(e.n, tipo, texto)} onImg={(f, leg) => subirImagem(e.n, f, leg)}
+                carteira={carteira} onAdd={(tipo, texto, cli) => adicionar(e.n, tipo, texto, null, cli)} onImg={(f, leg, cli) => subirImagem(e.n, f, leg, cli)}
                 onUpd={atualizar} onDel={excluir} onZoom={setZoom}
                 onSoltar={(id) => { const it = itens.find((i) => i.id === id); if (it && it.etapa !== e.n && (!proprio || it.criado_por === eu)) atualizar(id, { etapa: e.n, ordem: Date.now() / 1000 }) }}
                 topo={e.n === 1 ? <PreJogo herdados={herdados} mesAnt={mesAnt} csat={cs.ant} csatAntes={cs.ant2} onMarcar={marcarHerdado} />
@@ -292,6 +302,7 @@ export default function Jornada1a1({ proprio = false }: { proprio?: boolean }) {
         </div>
       )}
 
+      {apresentar && analista && <ApresentacaoJornada analistaId={analista} nome={pessoa?.nome || ''} carteira={carteira} onFechar={() => setApresentar(false)} />}
       {zoom && (
         <div className="janela-fundo fixed inset-0 z-[60] flex items-center justify-center bg-[#0b0d1a]/80 p-6" onClick={() => setZoom(null)}>
           <img src={zoom} alt="" className="janela max-h-full max-w-full rounded-xl shadow-2xl" />
@@ -385,9 +396,9 @@ function ResultadoChip({ ciclo }: { ciclo: Ciclo }) {
 }
 
 /* ---------- Colunas ---------- */
-function Coluna({ etapa, itens, urls, destaque, concluida, atual, topo, eu, proprio, analistaId, nomeAnalista, onAdd, onImg, onUpd, onDel, onZoom, onSoltar }: {
-  eu: string; proprio: boolean; analistaId: string; nomeAnalista: string; etapa: EtapaDef; itens: Item[]; urls: Record<string, string>; destaque: boolean; concluida: boolean; atual: boolean; topo: ReactNode
-  onAdd: (tipo: TipoItem, texto: string) => void; onImg: (f: File, legenda: string) => void
+function Coluna({ etapa, itens, urls, destaque, concluida, atual, topo, eu, proprio, analistaId, nomeAnalista, carteira, onAdd, onImg, onUpd, onDel, onZoom, onSoltar }: {
+  carteira: string[]; eu: string; proprio: boolean; analistaId: string; nomeAnalista: string; etapa: EtapaDef; itens: Item[]; urls: Record<string, string>; destaque: boolean; concluida: boolean; atual: boolean; topo: ReactNode
+  onAdd: (tipo: TipoItem, texto: string, cliente: string | null) => void; onImg: (f: File, legenda: string, cliente: string | null) => void
   onUpd: (id: string, patch: Partial<Item>) => void; onDel: (it: Item) => void; onZoom: (u: string) => void; onSoltar: (id: string) => void
 }) {
   const [sobre, setSobre] = useState(false)
@@ -396,7 +407,7 @@ function Coluna({ etapa, itens, urls, destaque, concluida, atual, topo, eu, prop
     ev.preventDefault(); setSobre(false)
     const id = ev.dataTransfer.getData('text/j1a1')
     if (id) { onSoltar(id); return }
-    const f = ev.dataTransfer.files?.[0]; if (f) onImg(f, '')
+    const f = ev.dataTransfer.files?.[0]; if (f) onImg(f, '', null)
   }
   return (
     <section onDragOver={(ev) => { ev.preventDefault(); setSobre(true) }} onDragLeave={() => setSobre(false)} onDrop={drop}
@@ -424,16 +435,16 @@ function Coluna({ etapa, itens, urls, destaque, concluida, atual, topo, eu, prop
       </header>
       <div className="flex flex-1 flex-col gap-2.5 p-3">
         {topo}
-        {itens.map((it) => <Cartao key={it.id} it={it} url={it.imagem ? urls[it.imagem] : undefined} podeEditar={!proprio || it.criado_por === eu}
+        {itens.map((it) => <Cartao key={it.id} it={it} carteira={carteira} url={it.imagem ? urls[it.imagem] : undefined} podeEditar={!proprio || it.criado_por === eu}
           autor={it.criado_por === analistaId ? (proprio ? 'Você' : primeiroNome(nomeAnalista)) : it.criado_por ? 'Gestor' : ''} onUpd={onUpd} onDel={onDel} onZoom={onZoom} />)}
         {!itens.length && !topo && <div className="rounded-xl border border-dashed border-linha px-3 py-6 text-center text-xs text-slate-400">Nada registrado ainda. Escreva abaixo, cole um print ou arraste uma imagem.</div>}
-        <div className="mt-auto pt-1"><Compositor etapa={etapa} onAdd={onAdd} onImg={onImg} /></div>
+        <div className="mt-auto pt-1"><Compositor etapa={etapa} carteira={carteira} onAdd={onAdd} onImg={onImg} /></div>
       </div>
     </section>
   )
 }
 
-function Cartao({ it, url, podeEditar, autor, onUpd, onDel, onZoom }: { it: Item; url?: string; podeEditar: boolean; autor: string; onUpd: (id: string, p: Partial<Item>) => void; onDel: (it: Item) => void; onZoom: (u: string) => void }) {
+function Cartao({ it, url, podeEditar, autor, carteira, onUpd, onDel, onZoom }: { it: Item; url?: string; carteira: string[]; podeEditar: boolean; autor: string; onUpd: (id: string, p: Partial<Item>) => void; onDel: (it: Item) => void; onZoom: (u: string) => void }) {
   const [edit, setEdit] = useState(false)
   const [txt, setTxt] = useState(it.texto)
   useEffect(() => setTxt(it.texto), [it.texto])
@@ -446,6 +457,7 @@ function Cartao({ it, url, podeEditar, autor, onUpd, onDel, onZoom }: { it: Item
       <div className="flex items-center gap-2">
         <span className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide" style={{ color: t.cor, background: t.fundo }}>{t.label}</span>
         <span className="text-[10px] text-slate-400">{dataBR(it.criado_em.slice(0, 10))}{autor ? ' · ' + autor : ''}</span>
+        {it.cliente && !edit && <span className="truncate rounded-full bg-[#f1f2f7] px-2 py-0.5 text-[10px] font-semibold text-slate-600" title="Operação">{it.cliente}</span>}
         {podeEditar && <div className="j-acoes ml-auto flex gap-0.5">
           {!edit && <button className="botao rounded-md px-1.5 py-0.5 text-[11px] text-slate-500 hover:bg-papel hover:text-ink" onClick={() => setEdit(true)}>Editar</button>}
           <button className="botao rounded-md px-1.5 py-0.5 text-[11px] text-slate-500 hover:bg-red-50 hover:text-red-600" onClick={() => onDel(it)}>Excluir</button>
@@ -456,9 +468,11 @@ function Cartao({ it, url, podeEditar, autor, onUpd, onDel, onZoom }: { it: Item
           : <div className="mt-2 h-32 animate-pulse rounded-lg bg-papel" />
       )}
       {edit ? (
-        <textarea autoFocus className={inp + ' mt-2 min-h-[72px] !text-sm'} value={txt} onChange={(e) => setTxt(e.target.value)} onBlur={salvar}
+        <textarea autoFocus className={inp + ' mt-2 min-h-[72px] !text-sm'} value={txt} onChange={(e) => setTxt(e.target.value)} onBlur={(e) => { if (e.currentTarget.closest('article')?.contains(e.relatedTarget as Node)) return; salvar() }}
           onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) salvar(); if (e.key === 'Escape') { setTxt(it.texto); setEdit(false) } }} />
-      ) : (it.texto || !it.imagem) && (
+      ) : null}
+      {edit && <SeletorOperacao carteira={carteira} valor={it.cliente} onChange={(c) => { onUpd(it.id, { cliente: c }); salvar() }} />}
+      {edit ? null : (it.texto || !it.imagem) && (
         <div className="mt-2 flex items-start gap-2">
           {marcavel && (
             <button onClick={() => onUpd(it.id, { feito: !it.feito })} title={it.feito ? 'Desmarcar' : 'Marcar como feito'}
@@ -473,19 +487,23 @@ function Cartao({ it, url, podeEditar, autor, onUpd, onDel, onZoom }: { it: Item
   )
 }
 
-function Compositor({ etapa, onAdd, onImg }: { etapa: EtapaDef; onAdd: (tipo: TipoItem, texto: string) => void; onImg: (f: File, legenda: string) => void }) {
+function Compositor({ etapa, carteira, onAdd, onImg }: { etapa: EtapaDef; carteira: string[]; onAdd: (tipo: TipoItem, texto: string, cliente: string | null) => void; onImg: (f: File, legenda: string, cliente: string | null) => void }) {
   const tiposTexto = etapa.tipos.filter((t) => t !== 'imagem')
   const [tipo, setTipo] = useState<TipoItem>(tiposTexto[0])
   const [txt, setTxt] = useState('')
   const [enviando, setEnviando] = useState(false)
+  const [op, setOp] = useState<string | null>(null)
+  const [opManual, setOpManual] = useState(false)
   const arquivo = useRef<HTMLInputElement>(null)
-  const enviar = () => { const v = txt.trim(); if (!v) return; onAdd(tipo, v); setTxt('') }
+  useEffect(() => { if (!opManual) setOp(sugerirOperacao(txt, carteira)) }, [txt, carteira, opManual])
+  const limpar = () => { setTxt(''); setOpManual(false); setOp(null) }
+  const enviar = () => { const v = txt.trim(); if (!v) return; onAdd(tipo, v, op); limpar() }
   const tecla = (e: KeyboardEvent) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviar() } }
   const colar = async (e: ClipboardEvent) => {
     const f = (Array.from(e.clipboardData.files) as File[]).find((x) => x.type.startsWith('image/'))
     if (!f) return
     e.preventDefault(); setEnviando(true)
-    try { await onImg(f, txt.trim()); setTxt('') } finally { setEnviando(false) }
+    try { await onImg(f, txt.trim(), op); limpar() } finally { setEnviando(false) }
   }
   return (
     <div className="rounded-xl border border-linha bg-papel/60 p-2">
@@ -498,12 +516,28 @@ function Compositor({ etapa, onAdd, onImg }: { etapa: EtapaDef; onAdd: (tipo: Ti
       <textarea rows={2} value={txt} onChange={(e) => setTxt(e.target.value)} onKeyDown={tecla} onPaste={colar}
         placeholder={enviando ? 'Enviando imagem…' : `Escreva e tecle Enter · cole um print com Ctrl+V`}
         className="w-full resize-none rounded-lg border border-transparent bg-white px-2.5 py-2 text-sm text-ink placeholder:text-slate-400 focus:border-turq focus:outline-none focus:ring-[3px] focus:ring-turq/15" />
+      {carteira.length > 0 && <SeletorOperacao carteira={carteira} valor={op} sugerido={!opManual && !!op} onChange={(c) => { setOp(c); setOpManual(true) }} />}
       <div className="mt-1.5 flex items-center gap-2">
         <button className="botao rounded-lg px-2 py-1 text-xs font-medium text-slate-600 hover:bg-white" onClick={() => arquivo.current?.click()}>+ Imagem</button>
-        <input ref={arquivo} type="file" accept="image/*" hidden onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) { setEnviando(true); try { await onImg(f, txt.trim()); setTxt('') } finally { setEnviando(false) } } }} />
+        <input ref={arquivo} type="file" accept="image/*" hidden onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) { setEnviando(true); try { await onImg(f, txt.trim(), op); limpar() } finally { setEnviando(false) } } }} />
         <button className={btnP + ' ' + btnSm + ' ml-auto'} disabled={!txt.trim()} onClick={enviar} style={{ background: etapa.cor }}>Adicionar</button>
       </div>
     </div>
+  )
+}
+
+function SeletorOperacao({ carteira, valor, sugerido, onChange }: { carteira: string[]; valor: string | null; sugerido?: boolean; onChange: (c: string | null) => void }) {
+  return (
+    <label className="mt-1.5 flex items-center gap-2 text-[11px] text-slate-500">
+      <span className="font-semibold">Operação</span>
+      <select value={valor ?? ''} onChange={(e) => onChange(e.target.value || null)}
+        className="min-w-0 flex-1 truncate rounded-md border border-[#d9dce5] bg-white px-1.5 py-1 text-[11px] text-ink focus:border-turq focus:outline-none">
+        <option value="">Nenhuma</option>
+        {carteira.map((c) => <option key={c} value={c}>{c}</option>)}
+        {valor && !carteira.includes(valor) && <option value={valor}>{valor}</option>}
+      </select>
+      {sugerido && <span className="text-[10px] text-turq" title="Sugerida pelo texto">sugerida</span>}
+    </label>
   )
 }
 

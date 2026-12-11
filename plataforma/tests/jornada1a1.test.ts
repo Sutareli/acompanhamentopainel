@@ -34,3 +34,16 @@ test('C-SAT da carteira e sugestão de resultado', () => {
   assert.equal(c.n, 200); assert.equal(c.pct, 80); assert.equal(c.clientes[0].cliente, 'B')
   assert.equal(sugerirResultado(80, 82), 'melhorou'); assert.equal(sugerirResultado(80, 80.5), 'manteve'); assert.equal(sugerirResultado(80, 77), 'piorou'); assert.equal(sugerirResultado(null, 80), null)
 })
+
+import { csatOperacoes, daOperacao, mesesEntre, periodoExtenso, sugerirOperacao } from '../src/lib/jornada1a1'
+test('apresentação: sugestão de operação, meses, C-SAT por operação', () => {
+  const cart = ['Claro', 'Claro Móvel', 'SKY SAC', 'Sky']
+  assert.equal(sugerirOperacao('Visitei a claro movel ontem', cart), 'Claro Móvel')
+  assert.equal(sugerirOperacao('Reunião com a Sky sobre fila', cart), 'Sky')
+  assert.equal(sugerirOperacao('Esclarecer a fila', cart), null)
+  assert.deepEqual(mesesEntre('2026-11-15', '2027-01-03'), ['2026-11-01', '2026-12-01', '2027-01-01'])
+  const c = csatOperacoes([{ cliente: 'CLARO MÓVEL', analista_id: 'x', n: 100, prom: 80 }, { cliente: 'Sky', analista_id: 'x', n: 50, prom: 10 }], ['Claro Movel'])
+  assert.equal(c.pct, 80)
+  assert.ok(daOperacao('claro móvel', ['Claro Móvel'])); assert.ok(!daOperacao(null, ['Claro']))
+  assert.equal(periodoExtenso('2026-10-01', '2026-12-01'), 'outubro a dezembro 2026')
+})

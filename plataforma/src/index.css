@@ -110,3 +110,8 @@ html.tela-cheia.menu-flutuante aside.menu-lateral { display: flex !important; z-
 .cs-troca { animation: cs-troca 220ms var(--ease-out); }
 @keyframes cs-troca { from { opacity: 0; transform: translateY(4px); } }
 @media (prefers-reduced-motion: reduce) { .cs-indicador { transition: none; } .cs-troca { animation: none; } }
+
+/* Apresentação da Jornada 1:1 */
+.ap-slide { animation: ap-entra 260ms var(--ease-out); }
+@keyframes ap-entra { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .ap-slide { animation: none; } }

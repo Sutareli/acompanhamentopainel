@@ -145,3 +145,42 @@ export function sugerirResultado(antes: number | null, depois: number | null): R
   return d >= 1 ? 'melhorou' : d <= -1 ? 'piorou' : 'manteve'
 }
 export const fmtPct = (v: number | null | undefined) => (v == null ? '—' : v.toFixed(1).replace('.', ',') + '%')
+
+/* ---------- Apresentação do trabalho numa operação ---------- */
+export const normalizar = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim()
+
+/** Sugere a operação citada no texto (o nome mais longo da carteira que aparece como palavra inteira). */
+export function sugerirOperacao(texto: string, carteira: string[]): string | null {
+  const t = ' ' + normalizar(texto).replace(/[^a-z0-9]+/g, ' ') + ' '
+  let melhor: string | null = null
+  for (const c of carteira) {
+    const n = normalizar(c).replace(/[^a-z0-9]+/g, ' ').trim()
+    if (n.length >= 2 && t.includes(' ' + n + ' ') && (!melhor || n.length > normalizar(melhor).length)) melhor = c
+  }
+  return melhor
+}
+
+/** Meses (1º dia) de ini até fim, inclusive. */
+export function mesesEntre(ini: string, fim: string): string[] {
+  const r: string[] = []
+  for (let m = inicioMes(ini); m <= inicioMes(fim) && r.length < 36; m = somarMeses(m, 1)) r.push(m)
+  return r
+}
+
+/** C-SAT somado das operações escolhidas (comparação sem acento/maiúsculas). */
+export function csatOperacoes(clientes: CsatCliente[] | null | undefined, ops: string[]) {
+  const alvo = new Set(ops.map(normalizar))
+  const sel = (clientes || []).filter((c) => alvo.has(normalizar(c.cliente)))
+  const n = sel.reduce((s, c) => s + c.n, 0), prom = sel.reduce((s, c) => s + c.prom, 0)
+  return { n, prom, pct: n ? (prom / n) * 100 : null }
+}
+
+/** O registro é de alguma das operações escolhidas? */
+export const daOperacao = (cliente: string | null | undefined, ops: string[]) => !!cliente && ops.some((o) => normalizar(o) === normalizar(cliente))
+
+/** Período por extenso: "outubro a dezembro de 2026" / "novembro de 2026 a janeiro de 2027". */
+export function periodoExtenso(ini: string, fim: string) {
+  const a = nomeMes(ini), b = nomeMes(fim)
+  if (ini === fim) return a
+  return ini.slice(0, 4) === fim.slice(0, 4) ? `${a.split(' ')[0]} a ${b}` : `${a} a ${b}`
+}
