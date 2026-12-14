@@ -191,6 +191,19 @@ export function calcularBase(base: EntradaBase[], quadros: { colab: Quadro; staf
     o['Perfil'] = m === 'executive' ? 'Executiva (gestores)' : m === 'performance' ? 'Performance (operadores)' : m === '' ? '(sem módulo)' : proper(txt(g('Módulo')))
     out.push(o)
   })
+  /* Comentário repetido (mesmo usuário e mesmo texto): fica visível a resposta MAIS RECENTE; as anteriores é que são marcadas como repetidas.
+     (Diverge da planilha original, que marcava a mais nova como repetida.) */
+  const ultimo = new Map<string, number>()
+  out.forEach((o, i) => {
+    if (txt(o['Comentario_Repetido']) === '' || trim(txt(o['Coment_Chave']).split('|').slice(1).join('|')) === '') return
+    const k = txt(o['Coment_Chave']).toLowerCase(), j = ultimo.get(k)
+    const dh = (r: Calculada) => (typeof r['DataHora'] === 'number' ? (r['DataHora'] as number) : -1)
+    if (j === undefined || dh(o) >= dh(out[j])) ultimo.set(k, i)
+  })
+  out.forEach((o, i) => {
+    if (trim(txt(o['Coment_Chave']).split('|').slice(1).join('|')) === '') { o['Comentario_Repetido'] = 'Não'; return }
+    o['Comentario_Repetido'] = ultimo.get(txt(o['Coment_Chave']).toLowerCase()) === i ? 'Não' : 'Sim'
+  })
   return out
 }
 
