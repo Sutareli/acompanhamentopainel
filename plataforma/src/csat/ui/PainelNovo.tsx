@@ -1,4 +1,4 @@
-import { ReactNode, useMemo, useState } from 'react'
+import { ReactNode, useEffect, useMemo, useState } from 'react'
 import type { Esc } from '../motor/valores'
 import type { Calculada } from '../nativo/base'
 import { BarrasMesMes, ColunasMesMes, Evolucao, LinhasMeses, Motivos, Notas, Pareto } from './GraficosNovos'
@@ -12,6 +12,16 @@ const pct = (v: Esc) => (typeof v === 'number' ? (v * 100).toLocaleString('pt-BR
 const dmy = (s: number) => { const d = dataDe(s); return String(d.d).padStart(2, '0') + '/' + String(d.m).padStart(2, '0') + '/' + d.y }
 const isoParaSerial = (iso: string) => (iso ? serialDe(+iso.slice(0, 4), +iso.slice(5, 7), +iso.slice(8, 10)) : null)
 const serialParaIso = (s: number | null) => { if (s === null) return ''; const d = dataDe(s); return d.y + '-' + String(d.m).padStart(2, '0') + '-' + String(d.d).padStart(2, '0') }
+/** Campo de data que aceita digitar o ano: enquanto o ano está incompleto (ex.: "0002", "0020") o valor fica só no campo e o filtro não é alterado. */
+function CampoData({ iso, className, onCommit }: { iso: string; className: string; onCommit: (iso: string) => void }) {
+  const [local, setLocal] = useState(iso)
+  useEffect(() => { setLocal(iso) }, [iso])
+  return <input type="date" value={local} className={className} min="2000-01-01" max="2099-12-31" onChange={(e) => {
+    const v = e.target.value; setLocal(v)
+    if (v === '') onCommit('')
+    else if (+v.slice(0, 4) >= 2000 && +v.slice(0, 4) <= 2099) onCommit(v)
+  }} />
+}
 const dmy2 = (s: number) => { const d = dataDe(s); return String(d.d).padStart(2, '0') + '/' + String(d.m).padStart(2, '0') }
 const unicos = (a: string[]) => [...new Set(a.filter((x) => x !== ''))]
 const ptSort = (a: string[]) => [...a].sort((x, y) => x.localeCompare(y, 'pt-BR'))
@@ -136,7 +146,7 @@ export default function PainelNovo({ base, calc, params, categorias, onVoltar, f
   )
   const dt = (r: string, k: 'dataIni' | 'dataFim') => (
     <label className={rot}>{r}
-      <input type="date" value={serialParaIso(F[k])} className={campo} onChange={(e) => setF({ ...F, [k]: isoParaSerial(e.target.value) })} />
+      <CampoData iso={serialParaIso(F[k])} className={campo} onCommit={(iso) => setF({ ...F, [k]: isoParaSerial(iso) })} />
     </label>
   )
   const filtrado = JSON.stringify({ ...F, perfil: '' }) !== JSON.stringify({ ...FILTROS_VAZIOS, perfil: '' })
