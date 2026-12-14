@@ -9,7 +9,7 @@ import type { Linha } from './painel'
 export const TODAS = '(Todas)'
 export interface FiltroComentarios { categoria: string; sentimento: string; repetidos: 'Sim' | 'Não' }
 export const FILTRO_COMENTARIOS_PADRAO: FiltroComentarios = { categoria: TODAS, sentimento: '(Todos)', repetidos: 'Não' }
-export interface Comentario { ordem: number; data: Esc; nota: Esc; sentimento: Esc; site: Esc; operacao: Esc; categoria: Esc; comentario: string; leitura: Esc; classif: 'Manual' | 'Regra' }
+export interface Comentario { ordem: number; data: Esc; nome: string; nota: Esc; sentimento: Esc; site: Esc; operacao: Esc; categoria: Esc; comentario: string; leitura: Esc; classif: 'Manual' | 'Regra' }
 export interface ComentariosResultado { celulas: Record<string, Esc>; itens: Comentario[]; total: number }
 
 const txt = (v: Esc | undefined) => (v === null || v === undefined ? '' : String(v))
@@ -27,7 +27,7 @@ export function comentarios(L: Linha[], F: FiltroComentarios, limite = 60): Come
     if (!x) { for (let c = 3; c <= 11; c++) C[r + ',' + c] = ''; continue }
     const c = x.l.c
     const classif: 'Manual' | 'Regra' = txt(c['Origem_Classificacao']).charAt(0).toUpperCase() === 'M' ? 'Manual' : 'Regra'
-    const it: Comentario = { ordem: k + 1, data: c['Data'] ?? '', nota: c['Nota_Num'] ?? '', sentimento: c['Sentimento'] ?? '', site: c['NomeSite'] ?? '', operacao: c['Cliente'] ?? '', categoria: c['Categoria'] ?? '', comentario: x.l.comentario, leitura: c['Leitura_Nota_Comentario'] ?? '', classif }
+    const it: Comentario = { ordem: k + 1, data: c['Data'] ?? '', nome: txt(c['Nome'] ?? c['Nome_Completo']).trim(), nota: c['Nota_Num'] ?? '', sentimento: c['Sentimento'] ?? '', site: c['NomeSite'] ?? '', operacao: c['Cliente'] ?? '', categoria: c['Categoria'] ?? '', comentario: x.l.comentario, leitura: c['Leitura_Nota_Comentario'] ?? '', classif }
     itens.push(it)
     const vals: Esc[] = [it.data, it.nota, it.sentimento, it.site, it.operacao, it.categoria, it.comentario, it.leitura, classif]
     vals.forEach((v, j) => { C[r + ',' + (3 + j)] = v })

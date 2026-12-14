@@ -34,10 +34,10 @@ export default function ComentariosNova({ base, calc, categorias, filtros, onVol
       <div className="overflow-x-auto rounded-2xl border bg-white" style={{ borderColor: COR.borda }}>
         {R.itens.length === 0 ? <p className="p-4 text-[12px] text-slate-500">Nenhum comentário com esses filtros.</p> : (
           <table className="w-full border-collapse text-[12px]">
-            <thead><tr className="border-b border-violet-100 bg-violet-50/60 text-left text-[11px] font-bold text-slate-600">{['#', 'Data', 'Nota', 'Sentimento', 'Site', 'Operação', 'Categoria', 'Comentário', 'Leitura nota × comentário', 'Classif.'].map((h) => <th key={h} className="whitespace-nowrap px-2 py-1.5">{h}</th>)}</tr></thead>
+            <thead><tr className="border-b border-violet-100 bg-violet-50/60 text-left text-[11px] font-bold text-slate-600">{['#', 'Data', 'Respondente', 'Nota', 'Sentimento', 'Site', 'Operação', 'Categoria', 'Comentário', 'Leitura nota × comentário', 'Classif.'].map((h) => <th key={h} className="whitespace-nowrap px-2 py-1.5">{h}</th>)}</tr></thead>
             <tbody>{R.itens.map((c) => (
               <tr key={c.ordem} className="border-b border-slate-100 align-top last:border-0">
-                <td className="px-2 py-1.5 text-slate-500">{c.ordem}</td><td className="whitespace-nowrap px-2 py-1.5">{dmy(c.data)}</td><td className="px-2 py-1.5 text-center font-bold">{String(c.nota)}</td>
+                <td className="px-2 py-1.5 text-slate-500">{c.ordem}</td><td className="whitespace-nowrap px-2 py-1.5">{dmy(c.data)}</td><td className="whitespace-nowrap px-2 py-1.5">{c.nome}</td><td className="px-2 py-1.5 text-center font-bold">{String(c.nota)}</td>
                 <td className="px-2 py-1.5 font-semibold" style={{ color: corSent(c.sentimento) }}>{String(c.sentimento)}</td><td className="px-2 py-1.5">{String(c.site)}</td><td className="px-2 py-1.5">{String(c.operacao)}</td><td className="px-2 py-1.5">{String(c.categoria)}</td>
                 <td className="min-w-[320px] px-2 py-1.5">{c.comentario}</td><td className="px-2 py-1.5">{String(c.leitura)}</td><td className="px-2 py-1.5"><span className={'rounded-full px-2 py-0.5 text-[10px] font-bold ' + (c.classif === 'Manual' ? 'bg-violet-100 text-violet-800' : 'bg-slate-100 text-slate-600')}>{c.classif}</span></td>
               </tr>
