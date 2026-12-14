@@ -9,6 +9,7 @@ import {
   CsatCarteira, CsatCliente, Datas, ETAPAS_1A1, EtapaDef, EtapaN, RESULTADO_INFO, Resultado, TIPO_INFO, TipoItem,
   csatDaCarteira, dataBR, datasDoCiclo, datasPadrao, etapaDoDia, fimMes, fmtPct, inicioMes, nomeMes, nomeMesCurto,
   posicaoHoje, somarMeses, statusEtapa, sugerirOperacao, sugerirResultado, validarDatas,
+  OPERACAO_TODAS,
 } from '../lib/jornada1a1'
 
 /**
@@ -533,8 +534,9 @@ function SeletorOperacao({ carteira, valor, sugerido, onChange }: { carteira: st
       <select value={valor ?? ''} onChange={(e) => onChange(e.target.value || null)}
         className="min-w-0 flex-1 truncate rounded-md border border-[#d9dce5] bg-white px-1.5 py-1 text-[11px] text-ink focus:border-turq focus:outline-none">
         <option value="">Nenhuma</option>
+        <option value={OPERACAO_TODAS}>Todos</option>
         {carteira.map((c) => <option key={c} value={c}>{c}</option>)}
-        {valor && !carteira.includes(valor) && <option value={valor}>{valor}</option>}
+        {valor && valor !== OPERACAO_TODAS && !carteira.includes(valor) && <option value={valor}>{valor}</option>}
       </select>
       {sugerido && <span className="text-[10px] text-turq" title="Sugerida pelo texto">sugerida</span>}
     </label>

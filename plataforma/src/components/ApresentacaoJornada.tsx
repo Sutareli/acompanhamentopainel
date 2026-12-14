@@ -5,6 +5,7 @@ import { btnG, btnP } from './ui'
 import {
   CsatCliente, ETAPAS_1A1, EtapaN, RESULTADO_INFO, Resultado, TIPO_INFO, TipoItem,
   csatOperacoes, daOperacao, fimMes, fmtPct, inicioMes, mesesEntre, nomeMes, nomeMesCurto, periodoExtenso, somarMeses,
+  OPERACAO_TODAS,
 } from '../lib/jornada1a1'
 
 /**
@@ -133,7 +134,7 @@ export default function ApresentacaoJornada({ analistaId, nome, carteira, onFech
                   ) : <span className="mt-2.5 h-2 w-2 flex-none rounded-full" style={{ background: TIPO_INFO[x.tipo].cor === '#4a5078' ? '#9aa0c4' : TIPO_INFO[x.tipo].cor }} />}
                   <div className="min-w-0">
                     <p className="text-xl leading-relaxed">{x.texto}</p>
-                    <p className="mt-1 text-sm text-white/45">{cap(nomeMesCurto(x.mes))} · {TIPO_INFO[x.tipo].label}{x.tipo === 'acao' ? (x.feito ? ' · concluída' : ' · em andamento') : ''}{ops.length > 1 && x.cliente ? ' · ' + x.cliente : ''}</p>
+                    <p className="mt-1 text-sm text-white/45">{cap(nomeMesCurto(x.mes))} · {TIPO_INFO[x.tipo].label}{x.tipo === 'acao' ? (x.feito ? ' · concluída' : ' · em andamento') : ''}{ops.length > 1 && x.cliente && x.cliente !== OPERACAO_TODAS ? ' · ' + x.cliente : x.cliente === OPERACAO_TODAS ? ' · todas as operações' : ''}</p>
                   </div>
                 </li>
               ))}

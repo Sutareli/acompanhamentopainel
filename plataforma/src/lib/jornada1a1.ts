@@ -176,7 +176,9 @@ export function csatOperacoes(clientes: CsatCliente[] | null | undefined, ops: s
 }
 
 /** O registro é de alguma das operações escolhidas? */
-export const daOperacao = (cliente: string | null | undefined, ops: string[]) => !!cliente && ops.some((o) => normalizar(o) === normalizar(cliente))
+/** Marca de registro que vale para todas as operações da carteira (aparece na apresentação de qualquer operação). */
+export const OPERACAO_TODAS = 'Todos'
+export const daOperacao = (cliente: string | null | undefined, ops: string[]) => !!cliente && (cliente === OPERACAO_TODAS || ops.some((o) => normalizar(o) === normalizar(cliente)))
 
 /** Período por extenso: "outubro a dezembro de 2026" / "novembro de 2026 a janeiro de 2027". */
 export function periodoExtenso(ini: string, fim: string) {
