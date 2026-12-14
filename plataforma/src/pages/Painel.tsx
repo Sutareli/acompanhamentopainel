@@ -9,6 +9,7 @@ import { Bar, btnG, btnP, btnS, btnSm, Card, Chip, inp, Kpi, Msg } from '../comp
 import Resumo from '../components/Resumo'
 import EnviarProjetos from '../components/EnviarProjetos'
 import CaixaIdeias from '../components/CaixaIdeias'
+import CalendarioAtividades from '../components/CalendarioAtividades'
 
 interface Task { id: string; block_id: string; descricao: string; grupo: string | null; ordem: number; concluida: boolean; concluida_em: string | null; idea_id: string | null; fixa_id?: string | null; pontual?: boolean; recorrente_id?: string | null }
 export interface Recorrente { id: string; bloco_numero: number; descricao: string; dias: number[] }
@@ -108,6 +109,7 @@ export default function Painel({ onNavigate }: { onNavigate?: (p: string) => voi
     <div className="space-y-4">
       {err && <Msg kind="erro">{err} <button className="underline" onClick={load}>Tentar novamente</button></Msg>}
       <MencoesCard onNavigate={onNavigate} />
+      <CalendarioAtividades futuras={futuras} blocos={blocks} act={act} />
       {date !== todayStr() && <Msg kind="aviso">O dia em exibição é {fmtDate(date)}.</Msg>}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
