@@ -17,3 +17,9 @@ Revisão de uso (11/11 a 16/12/2026) e limpeza do que ninguém usava. Só a tela
 - **Telas juntadas em abas:** *Projetos* (abas Time e Rocco), *Chamados* (abas Lista e Análise, antes Correção/manutenção e Análise de chamados) e *Histórico* (abas Histórico e Lixeira). O menu do analista passou de 13 para 10 itens.
 - **Na Gestão da equipe**, o quadro de projetos agrupa a carga pelo responsável.
 - Tabelas sem uso (`block_templates`, `task_templates`, `app_settings`, `csat_quadro`, `backlog_chamados_anterior`, `activity_archive`, além de `agenda`, `imprevistos` e `ideas`) ficam para apagar depois de um backup.
+
+### Índice de Saúde do ROCCO (dez/2026)
+Nova tela **Índice de Saúde** (grupo Equipe; gestão vê todas as operações, o analista vê e registra as da carteira dele). Migração `063_indice_saude.sql` (já aplicada).
+- Nota mensal de 0 a 100 por operação: Qualidade/assertividade 35%, Aderência 15%, C-SAT 20%, Chamados 20%, Engajamento 10%. Faixas verde ≥ 85, amarelo 70–84, vermelho < 70; componente abaixo de 50 limita ao amarelo; assertividade ≤ 85% é vermelho direto.
+- C-SAT (Performance e Executiva, mínimo de 20 respostas por visão) e chamados (no prazo e reincidentes, sem expurgados, cancelados e improcedentes) vêm das bases da plataforma. Assertividade, aderência, engajamento, fase e observação são registrados pelo analista no botão **Registrar**.
+- Mostra os últimos 3 meses, sinaliza operações candidatas à sustentação e sinais de volta ao Laboratório. Pesos e limites ficam em `src/lib/saude.ts` (testes em `tests/saude.test.ts`).

@@ -32,6 +32,7 @@ import Acessos from './pages/Acessos'
 import CsatRocco from './pages/CsatRocco'
 import Cockpit from './pages/Cockpit'
 import Jornada1a1 from './pages/Jornada1a1'
+import Saude from './pages/Saude'
 import { useRegistrarAcesso } from './lib/registrarAcesso'
 import { AvisoCapacidade } from './components/AvisoCapacidade'
 import PostIt from './components/PostIt'
@@ -57,7 +58,7 @@ const PRINCIPAL_DA_ABA: Record<string, string> = { projetos_rocco: 'projetos', p
 const itemDoMenu = (k: string) => PRINCIPAL_DA_ABA[k] || k
 
 /** Agrupa o menu: uma folga entre grupos (rotina pessoal · equipe · chamados e melhorias · administração). */
-const grupoMenu = (k: string) => (['atencao'].includes(k) ? 0 : ['equipe', 'cockpit', 'fixas', 'umaum', 'minhajornada', 'acessos', 'semanal', 'metas', 'cadmetas', 'csat'].includes(k) ? 2 : ['projetos', 'melhorias', 'backlog'].includes(k) ? 3 : k === 'importar' ? 4 : 1)
+const grupoMenu = (k: string) => (['atencao'].includes(k) ? 0 : ['equipe', 'cockpit', 'fixas', 'umaum', 'minhajornada', 'acessos', 'semanal', 'metas', 'cadmetas', 'csat', 'saude'].includes(k) ? 2 : ['projetos', 'melhorias', 'backlog'].includes(k) ? 3 : k === 'importar' ? 4 : 1)
 
 export default function App() {
   const { session, profile, realProfile, verComo, loading, authError, needsPassword, pendingLink, signOut } = useAuth()
@@ -118,9 +119,9 @@ export default function App() {
   const ITEM_METAS: [string, string, string] = ['cadmetas', '', 'Cadastro de metas']
   const page = soMetas ? 'cadmetas' : pg ?? (diretor ? 'projetos' : viewer && MOSTRAR_ATENCAO ? 'atencao' : 'painel')
   const todos: [string, string, string][] = soMetas ? [ITEM_METAS] : viewer
-    ? [...(MOSTRAR_ATENCAO ? [['atencao', '', 'Atenção'] as [string, string, string]] : []), ...ITEMS, ['equipe', '', canSeeAdmin(profile.perfil) ? 'Gestão da equipe' : 'Visão consolidada'], ['cockpit', '', 'Cockpit'], ...(gestor1a1 ? [['umaum', '', 'Jornada 1:1'] as [string, string, string]] : []), ...(canSeeAdmin(profile.perfil) ? [['acessos', '', 'Acesso da equipe'] as [string, string, string]] : []), ...(canSeeAdmin(profile.perfil) ? [['semanal', '', 'Status Rocco'] as [string, string, string]] : []), ...(canViewAll(profile.perfil) ? [...(MOSTRAR_VALIDACAO_METAS ? [['metas', '', 'Validação de metas'] as [string, string, string]] : []), ITEM_METAS] : []), ['csat', '', 'C-SAT Rocco'], ...BACKLOG_ITEMS, ...(canSeeAdmin(profile.perfil) ? IMPORT_ITEM : [])]
-    : [...ITEMS.filter(([k]) => k !== 'config'), ...(profile.perfil === 'analista' ? [['cockpit', '', profile.lidera_guardioes ? 'Cockpit e guardiões' : 'Meu cockpit'] as [string, string, string], ...(lider ? [['fixas', '', 'Atividades dos guardiões'] as [string, string, string]] : []), ['minhajornada', '', 'Minha jornada 1:1'] as [string, string, string], ['csat', '', 'C-SAT Rocco'] as [string, string, string]] : []), ...(profile.edita_metas ? [ITEM_METAS] : []), ...BACKLOG_ITEMS]   // Analistas e Guardiões não veem Configurações
-  const PRINCIPAIS_DIRETOR = ['projetos', 'micro', 'melhorias', 'backlog', 'csat']
+    ? [...(MOSTRAR_ATENCAO ? [['atencao', '', 'Atenção'] as [string, string, string]] : []), ...ITEMS, ['equipe', '', canSeeAdmin(profile.perfil) ? 'Gestão da equipe' : 'Visão consolidada'], ['cockpit', '', 'Cockpit'], ...(gestor1a1 ? [['umaum', '', 'Jornada 1:1'] as [string, string, string]] : []), ...(canSeeAdmin(profile.perfil) ? [['acessos', '', 'Acesso da equipe'] as [string, string, string]] : []), ...(canSeeAdmin(profile.perfil) ? [['semanal', '', 'Status Rocco'] as [string, string, string]] : []), ...(canViewAll(profile.perfil) ? [...(MOSTRAR_VALIDACAO_METAS ? [['metas', '', 'Validação de metas'] as [string, string, string]] : []), ITEM_METAS] : []), ['csat', '', 'C-SAT Rocco'], ['saude', '', 'Índice de Saúde'], ...BACKLOG_ITEMS, ...(canSeeAdmin(profile.perfil) ? IMPORT_ITEM : [])]
+    : [...ITEMS.filter(([k]) => k !== 'config'), ...(profile.perfil === 'analista' ? [['cockpit', '', profile.lidera_guardioes ? 'Cockpit e guardiões' : 'Meu cockpit'] as [string, string, string], ...(lider ? [['fixas', '', 'Atividades dos guardiões'] as [string, string, string]] : []), ['minhajornada', '', 'Minha jornada 1:1'] as [string, string, string], ['csat', '', 'C-SAT Rocco'] as [string, string, string], ['saude', '', 'Índice de Saúde'] as [string, string, string]] : []), ...(profile.edita_metas ? [ITEM_METAS] : []), ...BACKLOG_ITEMS]   // Analistas e Guardiões não veem Configurações
+  const PRINCIPAIS_DIRETOR = ['projetos', 'micro', 'melhorias', 'backlog', 'csat', 'saude']
   const principais = diretor ? PRINCIPAIS_DIRETOR.map((k) => todos.find(([x]) => x === k)!).filter(Boolean) : todos
   const demais: [string, string, string][] = diretor ? [...todos.filter(([k]) => !PRINCIPAIS_DIRETOR.includes(k)), ['seguranca', '', 'Segurança']] : []
   const demaisAberto = diretor && (abreDemais || demais.some(([k]) => k === itemDoMenu(pg || '')))
@@ -134,11 +135,11 @@ export default function App() {
   )
   const submenus = ([
     { k: 'rotina', t: 'Minha rotina', keys: ['painel', 'micro', 'historico', 'atas', 'config'] },
-    { k: 'equipe', t: 'Equipe', keys: ['equipe', 'cockpit', 'fixas', 'umaum', 'minhajornada', 'acessos', 'semanal', 'metas', 'cadmetas', 'csat'] },
+    { k: 'equipe', t: 'Equipe', keys: ['equipe', 'cockpit', 'fixas', 'umaum', 'minhajornada', 'acessos', 'semanal', 'metas', 'cadmetas', 'csat', 'saude'] },
     { k: 'chamados', t: 'Chamados e melhorias', keys: ['projetos', 'melhorias', 'backlog'] },
   ]).map((g) => ({ ...g, itens: g.keys.map((k) => todos.find(([x]) => x === k)!).filter(Boolean) })).filter((g) => g.itens.length && !soMetas)
   const pag = page === 'jornadas' ? 'equipe' : page   // 'Jornadas da equipe' agora é um gatilho de análise dentro de Equipe
-  const view = soMetas ? 'cadmetas' : (pag === 'atencao' && !MOSTRAR_ATENCAO) || (pag === 'metas' && !MOSTRAR_VALIDACAO_METAS) || (pag === 'cadmetas' && !veMetas) || (pag === 'fixas' && !lider) || ((pag === 'equipe' || (pag === 'cockpit' && profile.perfil !== 'analista') || pag === 'metas' || pag === 'umaum' || (pag === 'csat' && profile.perfil !== 'analista') || pag === 'config') && !viewer) || (pag === 'umaum' && !gestor1a1) || (pag === 'minhajornada' && profile.perfil !== 'analista') || ((pag === 'importar' || pag === 'seguranca' || pag === 'semanal' || pag === 'acessos') && !canAdmin(profile.perfil)) ? 'painel' : pag
+  const view = soMetas ? 'cadmetas' : (pag === 'atencao' && !MOSTRAR_ATENCAO) || (pag === 'metas' && !MOSTRAR_VALIDACAO_METAS) || (pag === 'cadmetas' && !veMetas) || (pag === 'fixas' && !lider) || ((pag === 'equipe' || (pag === 'cockpit' && profile.perfil !== 'analista') || pag === 'metas' || pag === 'umaum' || (pag === 'csat' && profile.perfil !== 'analista') || (pag === 'saude' && profile.perfil !== 'analista') || pag === 'config') && !viewer) || (pag === 'umaum' && !gestor1a1) || (pag === 'minhajornada' && profile.perfil !== 'analista') || ((pag === 'importar' || pag === 'seguranca' || pag === 'semanal' || pag === 'acessos') && !canAdmin(profile.perfil)) ? 'painel' : pag
 
   return (
     <div className="min-h-screen">
@@ -254,6 +255,7 @@ export default function App() {
         {view === 'minhajornada' && profile.perfil === 'analista' && <Jornada1a1 proprio />}
         {view === 'cockpit' && (viewer || profile.perfil === 'analista') && <Cockpit proprio={!viewer} />}
         {view === 'csat' && (viewer || profile.perfil === 'analista') && <CsatRocco onNavigate={setPage} />}
+        {view === 'saude' && (viewer || profile.perfil === 'analista') && <Saude />}
         {view === 'semanal' && canSeeAdmin(profile.perfil) && <Semanal somenteLeitura={!canAdmin(profile.perfil)} />}
       </div></main>
 
@@ -263,7 +265,7 @@ export default function App() {
       <nav className="app-menu fixed inset-x-0 bottom-0 z-40 flex overflow-x-auto border-t border-[#e4e7ee] bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
         {items.map(([k, , l]) => (
           <button key={k} onClick={() => setPage(k)} className={'flex min-w-[76px] flex-1 flex-col items-center justify-center border-t-2 py-3 text-[11px] ' + (itemDoMenu(view) === k ? 'border-turq font-semibold text-ink' : 'border-transparent text-slate-500')}>
-            {l.replace('Acesso da equipe', 'Acessos').replace('Gestão da equipe', 'Equipe').replace('Visão consolidada', 'Equipe').replace('Importar bases', 'Importar').replace('Status Rocco', 'Semanal').replace('C-SAT Rocco', 'C-SAT').replace('Atividades dos guardiões', 'Guardiões')}
+            {l.replace('Acesso da equipe', 'Acessos').replace('Gestão da equipe', 'Equipe').replace('Visão consolidada', 'Equipe').replace('Importar bases', 'Importar').replace('Status Rocco', 'Semanal').replace('C-SAT Rocco', 'C-SAT').replace('Índice de Saúde', 'Saúde').replace('Atividades dos guardiões', 'Guardiões')}
           </button>
         ))}
       </nav>
