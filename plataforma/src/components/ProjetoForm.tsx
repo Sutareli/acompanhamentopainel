@@ -69,8 +69,7 @@ export default function ProjetoForm({ projeto, escopoPadrao, ativos, uid, onClos
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <Field label="Projeto *" className="col-span-2 md:col-span-4"><input className={inp} value={v.demanda} maxLength={200} autoFocus={!projeto} onChange={(e) => setV({ ...v, demanda: e.target.value })} placeholder="Ex.: Novo formato notepad" /></Field>
           <Field label="Resumo" className="col-span-2 md:col-span-4"><textarea className={inp + ' min-h-[64px]'} value={v.resumo} onChange={(e) => setV({ ...v, resumo: e.target.value })} /></Field>
-          <Field label="Responsável *" className="col-span-2"><select className={inp} value={v.responsavel_id} onChange={(e) => setV({ ...v, responsavel_id: e.target.value })}><option value="">Selecione…</option>{ativos.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></Field>
-          <Field label="Com quem está agora" className="col-span-2"><select className={inp} value={v.com_quem_id} onChange={(e) => setV({ ...v, com_quem_id: e.target.value })}><option value="">— ninguém / não definido —</option>{ativos.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></Field>
+          <Field label="Responsável *" className="col-span-2 md:col-span-3"><select className={inp} value={v.responsavel_id} onChange={(e) => setV({ ...v, responsavel_id: e.target.value })}><option value="">Selecione…</option>{ativos.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></Field>
           <Field label="Criticidade"><select className={inp} value={v.criticidade} onChange={(e) => setV({ ...v, criticidade: e.target.value as Crit })}>{Object.entries(CRIT_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
           <div className="col-span-2 text-sm">
             <span className="mb-1.5 block text-[13px] font-medium text-slate-600">Data target</span>

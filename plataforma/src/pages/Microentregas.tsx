@@ -107,7 +107,7 @@ export default function Microentregas({ presetResp, presetTipo, somenteAtividade
                   <tr key={r.id} className="border-t border-slate-100 align-top hover:bg-slate-50">
                     <td className="px-3 py-2.5"><Chip color={TIPO_COLOR[r.tipo_projeto]}>{(r.tipo_projeto === 'macro' ? (escopoDe(r.escopo) === 'rocco' ? 'Projeto Rocco' : 'Projeto do time') : TIPO_LABEL[r.tipo_projeto])}</Chip></td>
                     <td className="px-3 py-2.5"><Chip color={CRIT_COLOR[r.criticidade]}>{CRIT_LABEL[r.criticidade]}</Chip></td>
-                    <td className="px-3 py-2.5">{r.responsavel_nome}{r.tipo_projeto === 'macro' && r.com_quem_nome && <div className="text-xs text-slate-500">com {r.com_quem_nome}</div>}</td>
+                    <td className="px-3 py-2.5">{r.responsavel_nome}</td>
                     <td className="max-w-xs px-3 py-2.5"><b>{r.demanda}</b><div className="text-xs text-slate-500">{r.quantidade} unidade(s)</div></td>
                     <td className={'whitespace-nowrap px-3 py-2.5 ' + (r.atrasada ? 'font-bold text-red-600' : '')}>{fmtDate(r.data_target)}{r.atrasada && <div className="text-xs">atrasada</div>}</td>
                     <td className="px-3 py-2.5"><Chip color={STATUS_COLOR[r.status_geral]}>{STATUS_LABEL[r.status_geral]}</Chip>
@@ -174,9 +174,6 @@ export function FormModal({ init, ativos, uid, tipoFixo, onClose, onSaved }: { i
         <Field label="Resumo" className="col-span-2 md:col-span-4"><textarea className={inp + ' min-h-[70px]'} value={v.resumo} onChange={(e) => setV({ ...v, resumo: e.target.value })} /></Field>
         <Field label="Criticidade" className="col-span-1"><select className={inp} value={v.criticidade} onChange={(e) => setV({ ...v, criticidade: e.target.value as Crit })}>{Object.entries(CRIT_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
         <Field label="Responsável *" className="col-span-1 md:col-span-2"><select className={inp} value={v.responsavel_id} onChange={(e) => setV({ ...v, responsavel_id: e.target.value })}><option value="">Selecione…</option>{ativos.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></Field>
-        {v.tipo_projeto === 'macro' && (
-          <Field label="Com quem está agora" className="col-span-2 md:col-span-4"><select className={inp} value={v.com_quem_id} onChange={(e) => setV({ ...v, com_quem_id: e.target.value })}><option value="">— ninguém / não definido —</option>{ativos.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></Field>
-        )}
         <Field label="Data Target *" className="col-span-2 md:col-span-1"><input type="date" className={inp} value={v.data_target} onChange={(e) => setV({ ...v, data_target: e.target.value })} /></Field>
         <Field label="Quantidade total *"><input type="number" min={1} className={inp} value={v.quantidade} onChange={(e) => { const q = num(e.target.value); setV({ ...v, quantidade: q, ...(touched ? {} : { a_iniciar: q }) }) }} /></Field>
         {FIELDS.map(([k, l]) => (
@@ -222,7 +219,6 @@ export function Detail({ m, ativos, onClose, onChanged, onEditarProjeto }: { m: 
       <div className="mb-3 flex flex-wrap gap-2"><Chip color={TIPO_COLOR[m.tipo_projeto]}>{(m.tipo_projeto === 'macro' ? (escopoDe(m.escopo) === 'rocco' ? 'Projeto Rocco' : 'Projeto do time') : TIPO_LABEL[m.tipo_projeto])}</Chip><Chip color={CRIT_COLOR[m.criticidade]}>{CRIT_LABEL[m.criticidade]}</Chip><Chip color={STATUS_COLOR[m.status_geral]}>{STATUS_LABEL[m.status_geral]}</Chip>{m.atrasada && <Chip color="#dc2626">Atrasada</Chip>}</div>
       <dl className="mb-3 grid grid-cols-2 gap-x-4 gap-y-1 text-sm md:grid-cols-3">
         <div><dt className="text-slate-500">Responsável</dt><dd>{m.responsavel_nome}</dd></div>
-        {m.tipo_projeto === 'macro' && <div><dt className="text-slate-500">Com quem está</dt><dd>{m.com_quem_nome || '—'}</dd></div>}
         <div><dt className="text-slate-500">Data Target</dt><dd>{m.data_target ? fmtDate(m.data_target) : 'Sem data prevista'}</dd></div>
         <div><dt className="text-slate-500">Mês de referência</dt><dd>{m.mes_referencia ? `${m.mes_referencia.slice(5, 7)}/${m.mes_referencia.slice(0, 4)}` : '—'}</dd></div>
         <div><dt className="text-slate-500">Criada em</dt><dd>{fmtDateTime(m.criado_em)}</dd></div>

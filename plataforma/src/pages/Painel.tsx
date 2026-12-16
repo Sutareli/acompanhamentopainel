@@ -2,7 +2,7 @@ import MencoesCard from '../components/MencoesCard'
 import { FormEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthContext'
-import { addDays, BLOCK_COLORS, BLOCK_ICONS, DEFAULT_BLOCKS, canViewAll, chk, fmtDate, fmtMin, hhmm, todayStr } from '../lib/rules'
+import { addDays, BLOCK_COLORS, BLOCK_ICONS, DEFAULT_BLOCKS, chk, fmtDate, fmtMin, hhmm, todayStr } from '../lib/rules'
 import { ensureDay } from '../lib/journal'
 import { DEFAULT_SETTINGS, loadSettings, Settings } from '../lib/settings'
 import { Bar, btnG, btnP, btnS, btnSm, Card, Chip, inp, Kpi, Msg } from '../components/ui'
@@ -25,12 +25,10 @@ export default function Painel({ onNavigate }: { onNavigate?: (p: string) => voi
   const [date, setDate] = useState(todayStr())
   const [rec, setRec] = useState<any>(null)
   const [blocks, setBlocks] = useState<Block[]>([])
-  const [impMin, setImpMin] = useState(0)
   const [cfg, setCfg] = useState<Settings>(DEFAULT_SETTINGS)
   const [err, setErr] = useState('')
   const [loading, setLoading] = useState(true)
   const [version, setVersion] = useState(0)
-  const [prep, setPrep] = useState('')
   const [clearing, setClearing] = useState(false)
   const [enviando, setEnviando] = useState(false)
   const [futuras, setFuturas] = useState<Futura[]>([])
@@ -46,10 +44,9 @@ export default function Painel({ onNavigate }: { onNavigate?: (p: string) => voi
         await supabase.rpc('fixas_incorporar', { p_data: date })   // atividades fixas definidas pelo gestor (se a migração 030 faltar, o painel segue normal)
         await supabase.rpc('recorrentes_incorporar', { p_data: date })   // tarefas de dias da semana (migração 049)
       }
-      setRec(r); setPrep(r.preparacao_proximo_dia || '')
-      const [b, i, s, fu, rc] = await Promise.all([
+      setRec(r)
+      const [b, s, fu, rc] = await Promise.all([
         supabase.from('daily_blocks').select('*, daily_tasks(*)').eq('daily_record_id', r.id).order('numero'),
-        supabase.from('imprevistos').select('estimativa_min').eq('user_id', uid).eq('data', date),
         loadSettings(uid),
         supabase.from('atividades_futuras').select('id,bloco_numero,data_alvo,descricao').eq('user_id', uid).is('incorporada_em', null).order('data_alvo'),
         supabase.from('atividades_recorrentes').select('id,bloco_numero,descricao,dias').eq('user_id', uid).order('criado_em'),
@@ -59,7 +56,6 @@ export default function Painel({ onNavigate }: { onNavigate?: (p: string) => voi
       const bd = chk(b) as Block[]
       bd.forEach((x) => x.daily_tasks.sort((p, q) => p.ordem - q.ordem))
       setBlocks(bd)
-      setImpMin(chk(i).reduce((s: number, x: any) => s + x.estimativa_min, 0))
       setCfg(s); setErr(''); setVersion((v) => v + 1)
       if (bd.length === 0) setTimeout(load, 1200) // outra aba pode estar criando os blocos agora
     } catch (e: any) { setErr(e.message || 'Falha ao carregar o painel.') }
@@ -90,7 +86,6 @@ export default function Painel({ onNavigate }: { onNavigate?: (p: string) => voi
   const done = all.filter((t) => t.concluida).length
   const pct = all.length ? Math.round((done / all.length) * 100) : 0
   const blocksDone = blocks.filter((b) => b.daily_tasks.length > 0 && b.daily_tasks.every((t) => t.concluida)).length
-  const margem = cfg.margem_min - impMin
   const hour = Number(new Date().toLocaleString('pt-BR', { timeZone: 'America/Fortaleza', hour: '2-digit', hour12: false }))
   const saud = hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite'
   const T = cfg.atuacao_min + cfg.pausa_min + cfg.reunioes_min + cfg.margem_min || 1
@@ -98,7 +93,7 @@ export default function Painel({ onNavigate }: { onNavigate?: (p: string) => voi
     { n: 'Atuação prática', v: cfg.atuacao_min, c: '#26294f', s: '' },
     { n: 'Pausa', v: cfg.pausa_min, c: '#64748b', s: '' },
     { n: 'Reuniões', v: cfg.reunioes_min, c: '#4f46b5', s: '' },
-    { n: 'Margem flexível', v: cfg.margem_min, c: '#f59e0b', s: fmtMin(impMin) + ' em imprevistos' },
+    { n: 'Margem flexível', v: cfg.margem_min, c: '#f59e0b', s: '' },
   ]
   let acc = 0
   const conic = seg.map((s) => { const a = acc; acc += (s.v / T) * 100; return `${s.c} ${a}% ${acc}%` }).join(',')
@@ -120,7 +115,6 @@ export default function Painel({ onNavigate }: { onNavigate?: (p: string) => voi
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {onNavigate && canViewAll(profile?.perfil) && <button className={btnG + ' ' + btnSm} onClick={() => onNavigate('imprevistos')}>Imprevistos</button>}
           <button className={btnS + ' ' + btnSm} onClick={() => setEnviando(true)} disabled={all.length === 0}>Enviar para Projetos</button>
           <button className={btnG + ' ' + btnSm} onClick={() => setClearing(true)} disabled={all.length === 0}>Limpar lista do dia</button>
         </div>
@@ -133,18 +127,17 @@ export default function Painel({ onNavigate }: { onNavigate?: (p: string) => voi
 
       {date === todayStr() && blocks.length > 0 && <CaixaIdeias uid={uid} blocos={blocks} onMudou={load} />}
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 2xl:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi icon="" label="Execução das tarefas" value={pct + '%'} pct={pct} color="#4f46b5" />
         <Kpi icon="" label="Tarefas concluídas" value={done} pct={pct} color="#16a34a" />
         <Kpi icon="" label="Tarefas pendentes" value={all.length - done} pct={all.length ? 100 - pct : 0} color="#f59e0b" />
         <Kpi icon="" label="Blocos concluídos" value={`${blocksDone}/${blocks.length || 5}`} pct={blocks.length ? (blocksDone / blocks.length) * 100 : 0} color="#26294f" sub="todas as tarefas do bloco marcadas" />
-        <Kpi icon="" label="Margem flexível restante" value={fmtMin(margem)} pct={cfg.margem_min ? (Math.max(0, margem) / cfg.margem_min) * 100 : 0} color={margem < 0 ? '#dc2626' : '#26294f'} sub={`de ${fmtMin(cfg.margem_min)}, menos imprevistos`} />
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 min-[1700px]:grid-cols-5">
         {blocks.map((b) => (
           <BlockCard key={b.id + b.nome + b.duracao_planejada_min} b={b} act={act} toggle={toggle}
-            prep={prep} setPrep={setPrep} recId={rec?.id} uid={uid} futuras={futuras.filter((f) => f.bloco_numero === b.numero)}
+            uid={uid} futuras={futuras.filter((f) => f.bloco_numero === b.numero)}
             recorrentes={recorrentes.filter((x) => x.bloco_numero === b.numero)} />
         ))}
       </div>
@@ -188,9 +181,9 @@ function TarefaTexto({ valor, riscado, onSalvar }: { valor: string; riscado: boo
   )
 }
 
-function BlockCard({ b, act, toggle, prep, setPrep, recId, uid, futuras, recorrentes }: {
+function BlockCard({ b, act, toggle, uid, futuras, recorrentes }: {
   b: Block; act: (f: () => PromiseLike<any>) => void; toggle: (t: Task) => void
-  prep: string; setPrep: (s: string) => void; recId: string; uid: string; futuras: Futura[]; recorrentes: Recorrente[]
+  uid: string; futuras: Futura[]; recorrentes: Recorrente[]
 }) {
   const color = BLOCK_COLORS[b.numero - 1]
   const [edit, setEdit] = useState(false)
@@ -203,7 +196,6 @@ function BlockCard({ b, act, toggle, prep, setPrep, recId, uid, futuras, recorre
   const stLabel = { c: 'Concluído', a: 'Em andamento', n: 'Não iniciado' }[st]
   const stColor = { c: '#16a34a', a: '#f59e0b', n: '#94a3b8' }[st]
   const objetivo = DEFAULT_BLOCKS[b.numero - 1]?.objetivo
-  let g = ''
 
   return (
     <Card className="flex flex-col gap-2 !p-5">
@@ -230,10 +222,8 @@ function BlockCard({ b, act, toggle, prep, setPrep, recId, uid, futuras, recorre
 
       <div className="max-h-[22rem] overflow-y-auto pr-1 [scrollbar-gutter:stable]" tabIndex={tasks.length > 8 ? 0 : undefined} aria-label={`Tarefas do bloco ${b.numero}`}>
         {tasks.map((t) => {
-          const h = t.grupo && t.grupo !== g ? (g = t.grupo, <div className="mt-2 text-xs font-semibold text-turq">{t.grupo}</div>) : null
           return (
             <div key={t.id}>
-              {h}
               <div className="flex items-start gap-2 border-b border-dashed border-slate-200 py-1.5">
                 <input type="checkbox" className="mt-0.5 h-5 w-5 accent-green-600" checked={t.concluida} onChange={() => toggle(t)} />
                 {t.fixa_id
@@ -253,13 +243,6 @@ function BlockCard({ b, act, toggle, prep, setPrep, recId, uid, futuras, recorre
       </div>
       <NovaTarefa b={b} tasks={tasks} uid={uid} act={act} />
 
-      {b.numero === 5 && (
-        <label className="block text-sm">
-          <span className="font-semibold text-turq">PREPARAÇÃO PARA O PRÓXIMO DIA</span>
-          <textarea className={inp + ' mt-1 min-h-[70px]'} placeholder="O que deixar pronto para amanhã?" value={prep} onChange={(e) => setPrep(e.target.value)}
-            onBlur={() => act(() => supabase.from('daily_records').update({ preparacao_proximo_dia: prep || null }).eq('id', recId))} />
-        </label>
-      )}
       <Recorrentes recorrentes={recorrentes} act={act} color={color} />
       <Agendadas b={b} futuras={futuras} act={act} uid={uid} color={color} />
       <Adiar b={b} tasks={tasks} act={act} uid={uid} color={color} />
@@ -398,7 +381,7 @@ function NovaTarefa({ b, tasks, uid, act }: { b: Block; tasks: Task[]; uid: stri
       return
     }
     setNt(''); setAviso('')
-    act(() => supabase.from('daily_tasks').insert({ user_id: uid, block_id: b.id, descricao: v, pontual: freq === 'pontual', grupo: tasks.length ? tasks[tasks.length - 1].grupo : null, ordem: proxOrdem }))
+    act(() => supabase.from('daily_tasks').insert({ user_id: uid, block_id: b.id, descricao: v, pontual: freq === 'pontual', ordem: proxOrdem }))
   }
   const opc: [Freq, string, string][] = [['diaria', 'Todo dia', 'Fica na lista e passa para os próximos dias'], ['pontual', 'Só hoje', 'Fica só na lista de hoje'], ['semana', 'Dias da semana', 'Entra sozinha nos dias escolhidos']]
   return (

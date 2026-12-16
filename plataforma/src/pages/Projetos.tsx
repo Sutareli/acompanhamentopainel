@@ -30,7 +30,7 @@ export default function Projetos({ escopo = 'time' }: { escopo?: Escopo }) {
 
   const ativos = profiles.filter((p) => p.ativo)
   const projetos = useMemo(() => rows.filter((r) => r.tipo_projeto === 'macro' && escopoDe(r.escopo) === escopo), [rows, escopo])
-  const filtrados = projetos.filter((r) => (!resp || r.responsavel_id === resp || r.com_quem_id === resp) && (!q || r.demanda.toLowerCase().includes(q.toLowerCase())))
+  const filtrados = projetos.filter((r) => (!resp || r.responsavel_id === resp) && (!q || r.demanda.toLowerCase().includes(q.toLowerCase())))
   const noFunil = filtrados.filter((r) => !cancelado(r))
   const cancelados = filtrados.filter(cancelado)
   const porEtapa = (k: Etapa) => noFunil.filter((r) => etapaIdx(r.fase) === etapaIdx(k)).sort((a, b) => (desde(a) || '9') < (desde(b) || '9') ? -1 : 1)
@@ -43,8 +43,8 @@ export default function Projetos({ escopo = 'time' }: { escopo?: Escopo }) {
 
   function exportCSV() {
     download(`${escopo === 'rocco' ? 'projetos-rocco' : 'projetos-time'}-${hoje}.csv`, toCSV([
-      ['Demanda', 'Etapa', 'Responsável', 'Com quem está', 'Criticidade', 'Data Target', 'Atrasado', 'Andamento (%)', ...ETAPA_INFO.map((f) => 'Data · ' + f.label), 'Resumo', 'Observações'],
-      ...filtrados.map((r) => [r.demanda, cancelado(r) ? 'Cancelado' : etapaInfo(r.fase).label, r.responsavel_nome, r.com_quem_nome, CRIT_LABEL[r.criticidade], fmtDate(r.data_target), atrasado(r) ? 'Sim' : 'Não', pctEtapa(r.fase), ...ETAPA_INFO.map((f) => fmtDate(r.fases_datas?.[f.k])), r.resumo, r.observacoes]),
+      ['Demanda', 'Etapa', 'Responsável', 'Criticidade', 'Data Target', 'Atrasado', 'Andamento (%)', ...ETAPA_INFO.map((f) => 'Data · ' + f.label), 'Resumo', 'Observações'],
+      ...filtrados.map((r) => [r.demanda, cancelado(r) ? 'Cancelado' : etapaInfo(r.fase).label, r.responsavel_nome, CRIT_LABEL[r.criticidade], fmtDate(r.data_target), atrasado(r) ? 'Sim' : 'Não', pctEtapa(r.fase), ...ETAPA_INFO.map((f) => fmtDate(r.fases_datas?.[f.k])), r.resumo, r.observacoes]),
     ]))
   }
 
@@ -55,7 +55,7 @@ export default function Projetos({ escopo = 'time' }: { escopo?: Escopo }) {
     return (
       <div key={r.id} className="rounded-lg border border-slate-200/80 bg-white p-3 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
         <button className="block w-full text-left text-sm font-semibold text-ink hover:underline" onClick={() => setDetail(r)}>{r.demanda}</button>
-        <div className="mt-0.5 text-xs text-slate-500">{r.responsavel_nome}{r.com_quem_nome ? ` · com ${r.com_quem_nome}` : ''}</div>
+        <div className="mt-0.5 text-xs text-slate-500">{r.responsavel_nome}</div>
         <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
           <Chip color={CRIT_COLOR[r.criticidade]}>{CRIT_LABEL[r.criticidade]}</Chip>
           <span className={atrasado(r) ? 'font-bold text-red-600' : 'text-slate-500'}>{r.data_target ? `Target ${fmtDate(r.data_target)}` : 'Sem data target'}{atrasado(r) ? ' · atrasado' : ''}</span>

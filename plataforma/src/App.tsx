@@ -9,7 +9,6 @@ import { btnG, Card, Msg } from './components/ui'
 import Painel from './pages/Painel'
 import Melhorias from './pages/Melhorias'
 import Atas from './pages/Atas'
-import Imprevistos from './pages/Imprevistos'
 import Microentregas from './pages/Microentregas'
 import Projetos from './pages/Projetos'
 import CadastroMetas from './pages/CadastroMetas'
@@ -43,14 +42,22 @@ import { canAdmin, canSeeAdmin, canViewAll, PERFIL_LABEL } from './lib/rules'
 
 const ITEMS: [string, string, string][] = [
   ['painel', '', 'To do diário'], ['micro', '', 'Atividades'], ['historico', '', 'Histórico'],
-  ['atas', '', 'Atas importantes'], ['lixeira', '', 'Lixeira'], ['config', '', 'Configurações'],
+  ['atas', '', 'Atas importantes'], ['config', '', 'Configurações'],
 ]
-/** Ordem do menu: itens pessoais → equipe → backlog → Importar bases (só Analista Sr). O botão Segurança fica sozinho no rodapé. Imprevistos abre por um botão no Painel. */
+/** Ordem do menu: itens pessoais → equipe → backlog → Importar bases (só Analista Sr). O botão Segurança fica sozinho no rodapé. */
 const IMPORT_ITEM: [string, string, string][] = [['importar', '', 'Importar bases']]   // só Analista Sr
-const BACKLOG_ITEMS: [string, string, string][] = [['projetos', '', 'Projetos do time'], ['projetos_rocco', '', 'Projetos Rocco'], ['melhorias', '', 'Melhorias'], ['backlog', '', 'Correção/manutenção'], ['pareto', '', 'Análise de chamados']]
+const BACKLOG_ITEMS: [string, string, string][] = [['projetos', '', 'Projetos'], ['melhorias', '', 'Melhorias'], ['backlog', '', 'Chamados']]
+/** Telas que viraram abas de outra (dez/2026): o item do menu é o da tela principal, e as abas trocam entre elas. */
+const ABAS: Record<string, [string, string][]> = {
+  projetos: [['projetos', 'Time'], ['projetos_rocco', 'Rocco']],
+  backlog: [['backlog', 'Lista'], ['pareto', 'Análise']],
+  historico: [['historico', 'Histórico'], ['lixeira', 'Lixeira']],
+}
+const PRINCIPAL_DA_ABA: Record<string, string> = { projetos_rocco: 'projetos', pareto: 'backlog', lixeira: 'historico' }
+const itemDoMenu = (k: string) => PRINCIPAL_DA_ABA[k] || k
 
 /** Agrupa o menu: uma folga entre grupos (rotina pessoal · equipe · chamados e melhorias · administração). */
-const grupoMenu = (k: string) => (['atencao'].includes(k) ? 0 : ['equipe', 'cockpit', 'fixas', 'umaum', 'minhajornada', 'acessos', 'semanal', 'metas', 'cadmetas', 'csat'].includes(k) ? 2 : ['projetos', 'projetos_rocco', 'melhorias', 'backlog', 'pareto'].includes(k) ? 3 : k === 'importar' ? 4 : 1)
+const grupoMenu = (k: string) => (['atencao'].includes(k) ? 0 : ['equipe', 'cockpit', 'fixas', 'umaum', 'minhajornada', 'acessos', 'semanal', 'metas', 'cadmetas', 'csat'].includes(k) ? 2 : ['projetos', 'melhorias', 'backlog'].includes(k) ? 3 : k === 'importar' ? 4 : 1)
 
 export default function App() {
   const { session, profile, realProfile, verComo, loading, authError, needsPassword, pendingLink, signOut } = useAuth()
@@ -113,25 +120,25 @@ export default function App() {
   const todos: [string, string, string][] = soMetas ? [ITEM_METAS] : viewer
     ? [...(MOSTRAR_ATENCAO ? [['atencao', '', 'Atenção'] as [string, string, string]] : []), ...ITEMS, ['equipe', '', canSeeAdmin(profile.perfil) ? 'Gestão da equipe' : 'Visão consolidada'], ['cockpit', '', 'Cockpit'], ...(gestor1a1 ? [['umaum', '', 'Jornada 1:1'] as [string, string, string]] : []), ...(canSeeAdmin(profile.perfil) ? [['acessos', '', 'Acesso da equipe'] as [string, string, string]] : []), ...(canSeeAdmin(profile.perfil) ? [['semanal', '', 'Status Rocco'] as [string, string, string]] : []), ...(canViewAll(profile.perfil) ? [...(MOSTRAR_VALIDACAO_METAS ? [['metas', '', 'Validação de metas'] as [string, string, string]] : []), ITEM_METAS] : []), ['csat', '', 'C-SAT Rocco'], ...BACKLOG_ITEMS, ...(canSeeAdmin(profile.perfil) ? IMPORT_ITEM : [])]
     : [...ITEMS.filter(([k]) => k !== 'config'), ...(profile.perfil === 'analista' ? [['cockpit', '', profile.lidera_guardioes ? 'Cockpit e guardiões' : 'Meu cockpit'] as [string, string, string], ...(lider ? [['fixas', '', 'Atividades dos guardiões'] as [string, string, string]] : []), ['minhajornada', '', 'Minha jornada 1:1'] as [string, string, string], ['csat', '', 'C-SAT Rocco'] as [string, string, string]] : []), ...(profile.edita_metas ? [ITEM_METAS] : []), ...BACKLOG_ITEMS]   // Analistas e Guardiões não veem Configurações
-  const PRINCIPAIS_DIRETOR = ['projetos', 'projetos_rocco', 'micro', 'melhorias', 'backlog', 'pareto', 'csat']
+  const PRINCIPAIS_DIRETOR = ['projetos', 'micro', 'melhorias', 'backlog', 'csat']
   const principais = diretor ? PRINCIPAIS_DIRETOR.map((k) => todos.find(([x]) => x === k)!).filter(Boolean) : todos
   const demais: [string, string, string][] = diretor ? [...todos.filter(([k]) => !PRINCIPAIS_DIRETOR.includes(k)), ['seguranca', '', 'Segurança']] : []
-  const demaisAberto = diretor && (abreDemais || demais.some(([k]) => k === pg))
+  const demaisAberto = diretor && (abreDemais || demais.some(([k]) => k === itemDoMenu(pg || '')))
   const items: [string, string, string][] = diretor ? [...principais, ...demais] : todos   // (celular: lista única)
   /** Botão de item do menu lateral (recuado quando está dentro de um submenu). */
   const botaoMenu = ([k, , l]: [string, string, string], recuo: boolean) => (
-    <button key={k} onClick={() => { setPage(k); setMenuFlutuante(false) }} aria-current={view === k ? 'page' : undefined}
-      className={'menu-item relative mt-px flex w-full items-center rounded-lg py-[7px] pr-3 text-left text-[13.5px] ' + (recuo ? 'pl-5 ' : 'pl-3 ') + (view === k ? 'menu-ativo bg-white/[0.08] font-medium text-white' : 'border-transparent text-[#a9aec4] hover:bg-white/[0.05] hover:text-white')}>
+    <button key={k} onClick={() => { setPage(k); setMenuFlutuante(false) }} aria-current={itemDoMenu(view) === k ? 'page' : undefined}
+      className={'menu-item relative mt-px flex w-full items-center rounded-lg py-[7px] pr-3 text-left text-[13.5px] ' + (recuo ? 'pl-5 ' : 'pl-3 ') + (itemDoMenu(view) === k ? 'menu-ativo bg-white/[0.08] font-medium text-white' : 'border-transparent text-[#a9aec4] hover:bg-white/[0.05] hover:text-white')}>
       {l}{k === 'painel' && ideias > 0 && <span className="ml-auto rounded-full bg-amber-300/90 px-1.5 text-[11px] font-semibold text-amber-950" title="Ideias esperando na Caixa de ideias">📝 {ideias}</span>}
     </button>
   )
   const submenus = ([
-    { k: 'rotina', t: 'Minha rotina', keys: ['painel', 'micro', 'historico', 'atas', 'lixeira', 'config'] },
+    { k: 'rotina', t: 'Minha rotina', keys: ['painel', 'micro', 'historico', 'atas', 'config'] },
     { k: 'equipe', t: 'Equipe', keys: ['equipe', 'cockpit', 'fixas', 'umaum', 'minhajornada', 'acessos', 'semanal', 'metas', 'cadmetas', 'csat'] },
-    { k: 'chamados', t: 'Chamados e melhorias', keys: ['projetos', 'projetos_rocco', 'melhorias', 'backlog', 'pareto'] },
+    { k: 'chamados', t: 'Chamados e melhorias', keys: ['projetos', 'melhorias', 'backlog'] },
   ]).map((g) => ({ ...g, itens: g.keys.map((k) => todos.find(([x]) => x === k)!).filter(Boolean) })).filter((g) => g.itens.length && !soMetas)
   const pag = page === 'jornadas' ? 'equipe' : page   // 'Jornadas da equipe' agora é um gatilho de análise dentro de Equipe
-  const view = soMetas ? 'cadmetas' : (pag === 'atencao' && !MOSTRAR_ATENCAO) || (pag === 'metas' && !MOSTRAR_VALIDACAO_METAS) || (pag === 'cadmetas' && !veMetas) || (pag === 'fixas' && !lider) || ((pag === 'equipe' || (pag === 'cockpit' && profile.perfil !== 'analista') || pag === 'metas' || pag === 'umaum' || (pag === 'csat' && profile.perfil !== 'analista') || pag === 'config' || pag === 'imprevistos') && !viewer) || (pag === 'umaum' && !gestor1a1) || (pag === 'minhajornada' && profile.perfil !== 'analista') || ((pag === 'importar' || pag === 'seguranca' || pag === 'semanal' || pag === 'acessos') && !canAdmin(profile.perfil)) ? 'painel' : pag
+  const view = soMetas ? 'cadmetas' : (pag === 'atencao' && !MOSTRAR_ATENCAO) || (pag === 'metas' && !MOSTRAR_VALIDACAO_METAS) || (pag === 'cadmetas' && !veMetas) || (pag === 'fixas' && !lider) || ((pag === 'equipe' || (pag === 'cockpit' && profile.perfil !== 'analista') || pag === 'metas' || pag === 'umaum' || (pag === 'csat' && profile.perfil !== 'analista') || pag === 'config') && !viewer) || (pag === 'umaum' && !gestor1a1) || (pag === 'minhajornada' && profile.perfil !== 'analista') || ((pag === 'importar' || pag === 'seguranca' || pag === 'semanal' || pag === 'acessos') && !canAdmin(profile.perfil)) ? 'painel' : pag
 
   return (
     <div className="min-h-screen">
@@ -158,15 +165,15 @@ export default function App() {
         </div>
         <nav className="menu-rolagem -mr-1 flex-1 overflow-y-auto pb-3 pr-1" aria-label="Menu principal">
           {diretor ? principais.map(([k, , l], n, arr) => (
-            <button key={k} onClick={() => { setPage(k); setMenuFlutuante(false) }} aria-current={view === k ? 'page' : undefined}
-              className={'menu-item relative flex w-full items-center rounded-lg px-3 py-[7px] text-left text-[13.5px] ' + (n > 0 && grupoMenu(arr[n - 1][0]) !== grupoMenu(k) ? 'mt-3 ' : 'mt-0.5 ') + (view === k ? 'menu-ativo bg-white/[0.08] font-medium text-white' : 'border-transparent text-[#a9aec4] hover:bg-white/[0.05] hover:text-white')}>
+            <button key={k} onClick={() => { setPage(k); setMenuFlutuante(false) }} aria-current={itemDoMenu(view) === k ? 'page' : undefined}
+              className={'menu-item relative flex w-full items-center rounded-lg px-3 py-[7px] text-left text-[13.5px] ' + (n > 0 && grupoMenu(arr[n - 1][0]) !== grupoMenu(k) ? 'mt-3 ' : 'mt-0.5 ') + (itemDoMenu(view) === k ? 'menu-ativo bg-white/[0.08] font-medium text-white' : 'border-transparent text-[#a9aec4] hover:bg-white/[0.05] hover:text-white')}>
               {l}
             </button>
           )) : (<>
             {soMetas && botaoMenu(ITEM_METAS, false)}
             {(['atencao'] as const).map((k) => { const it = todos.find(([x]) => x === k); return it ? botaoMenu(it, false) : null })}
             {submenus.map((g) => {
-              const aberto = g.k in manual ? manual[g.k] : g.itens.some(([k]) => k === view)
+              const aberto = g.k in manual ? manual[g.k] : g.itens.some(([k]) => k === itemDoMenu(view))
               return (
                 <div key={g.k} className="mt-4 first:mt-0">
                   <button onClick={() => setManual((m) => ({ ...m, [g.k]: !aberto }))} aria-expanded={aberto}
@@ -185,8 +192,8 @@ export default function App() {
                 <span>Demais itens</span><span aria-hidden className="text-xs">{demaisAberto ? '▾' : '▸'}</span>
               </button>
               {demaisAberto && demais.map(([k, , l]) => (
-                <button key={k} onClick={() => { setPage(k); setMenuFlutuante(false) }} aria-current={view === k ? 'page' : undefined}
-                  className={'menu-item relative mt-px flex w-full items-center rounded-lg py-[7px] pl-5 pr-3 text-left text-[13.5px] ' + (view === k ? 'menu-ativo bg-white/[0.08] font-medium text-white' : 'border-transparent text-[#a9aec4] hover:bg-white/[0.05] hover:text-white')}>
+                <button key={k} onClick={() => { setPage(k); setMenuFlutuante(false) }} aria-current={itemDoMenu(view) === k ? 'page' : undefined}
+                  className={'menu-item relative mt-px flex w-full items-center rounded-lg py-[7px] pl-5 pr-3 text-left text-[13.5px] ' + (itemDoMenu(view) === k ? 'menu-ativo bg-white/[0.08] font-medium text-white' : 'border-transparent text-[#a9aec4] hover:bg-white/[0.05] hover:text-white')}>
                   {l}
                 </button>
               ))}
@@ -219,9 +226,9 @@ export default function App() {
       <main className="app-main px-3 pb-24 pt-4 md:ml-56 md:px-8 md:pb-10 md:pt-6"><div>
         {canAdmin(profile.perfil) && <AvisoCapacidade />}
         {view === 'atencao' && viewer && MOSTRAR_ATENCAO && <Atencao onNavigate={setPage} />}
+        {ABAS[itemDoMenu(view)] && <AbasTela abas={ABAS[itemDoMenu(view)]} atual={view} onTrocar={setPage} />}
         {view === 'painel' && <Painel onNavigate={setPage} />}
         {view === 'atas' && <Atas />}
-        {view === 'imprevistos' && <Imprevistos />}
         {view === 'micro' && <Microentregas somenteAtividades />}
         {view === 'projetos' && <Projetos key="time" escopo="time" />}
         {view === 'projetos_rocco' && <Projetos key="rocco" escopo="rocco" />}
@@ -255,11 +262,23 @@ export default function App() {
 
       <nav className="app-menu fixed inset-x-0 bottom-0 z-40 flex overflow-x-auto border-t border-[#e4e7ee] bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
         {items.map(([k, , l]) => (
-          <button key={k} onClick={() => setPage(k)} className={'flex min-w-[76px] flex-1 flex-col items-center justify-center border-t-2 py-3 text-[11px] ' + (view === k ? 'border-turq font-semibold text-ink' : 'border-transparent text-slate-500')}>
-            {l.replace('Acesso da equipe', 'Acessos').replace('Gestão da equipe', 'Equipe').replace('Visão consolidada', 'Equipe').replace('Correção/manutenção', 'Correção').replace('Análise de chamados', 'Análise').replace('Importar bases', 'Importar').replace('Status Rocco', 'Semanal').replace('C-SAT Rocco', 'C-SAT').replace('Atividades dos guardiões', 'Guardiões')}
+          <button key={k} onClick={() => setPage(k)} className={'flex min-w-[76px] flex-1 flex-col items-center justify-center border-t-2 py-3 text-[11px] ' + (itemDoMenu(view) === k ? 'border-turq font-semibold text-ink' : 'border-transparent text-slate-500')}>
+            {l.replace('Acesso da equipe', 'Acessos').replace('Gestão da equipe', 'Equipe').replace('Visão consolidada', 'Equipe').replace('Importar bases', 'Importar').replace('Status Rocco', 'Semanal').replace('C-SAT Rocco', 'C-SAT').replace('Atividades dos guardiões', 'Guardiões')}
           </button>
         ))}
       </nav>
+    </div>
+  )
+}
+
+/** Abas no topo das telas que foram juntadas (Projetos: Time/Rocco · Chamados: Lista/Análise · Histórico: Histórico/Lixeira). */
+function AbasTela({ abas, atual, onTrocar }: { abas: [string, string][]; atual: string; onTrocar: (k: string) => void }) {
+  return (
+    <div className="mb-4 inline-flex rounded-lg bg-slate-100 p-1" role="tablist" aria-label="Visões desta tela">
+      {abas.map(([k, l]) => (
+        <button key={k} role="tab" aria-selected={atual === k} onClick={() => onTrocar(k)}
+          className={'rounded-md px-4 py-1.5 text-sm ' + (atual === k ? 'bg-white font-semibold text-ink shadow-sm' : 'text-slate-500 hover:text-ink')}>{l}</button>
+      ))}
     </div>
   )
 }

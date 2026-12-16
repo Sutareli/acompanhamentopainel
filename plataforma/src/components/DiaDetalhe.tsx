@@ -18,12 +18,8 @@ export default function DiaDetalhe({ userId, date }: { userId: string; date: str
       try {
         const rec = chk(await supabase.from('daily_records').select('*').eq('user_id', userId).eq('data', date).maybeSingle()) as any
         if (!rec) { if (!off) setDet({ none: true }); return }
-        const [b, a, i] = await Promise.all([
-          supabase.from('daily_blocks').select('*, daily_tasks(*)').eq('daily_record_id', rec.id).order('numero'),
-          supabase.from('agenda').select('*').eq('user_id', userId).eq('data', date).order('horario'),
-          supabase.from('imprevistos').select('*').eq('user_id', userId).eq('data', date),
-        ])
-        if (!off) setDet({ rec, blocks: chk(b), agenda: chk(a), imps: chk(i) })
+        const b = await supabase.from('daily_blocks').select('*, daily_tasks(*)').eq('daily_record_id', rec.id).order('numero')
+        if (!off) setDet({ rec, blocks: chk(b) })
       } catch (e: any) { if (!off) setErr(e.message) }
     })()
     return () => { off = true }
@@ -52,9 +48,6 @@ export default function DiaDetalhe({ userId, date }: { userId: string; date: str
           </div>
         )
       })}
-      <div><b>Reuniões:</b> {det.agenda.length ? det.agenda.map((a: any) => `${a.horario?.slice(0, 5) || '--:--'} ${a.assunto} (${fmtMin(a.duracao_min)})`).join(' · ') : 'nenhuma'}</div>
-      <div><b>Imprevistos:</b> {det.imps.length ? det.imps.map((a: any) => `${a.descricao} (${fmtMin(a.estimativa_min)}, ${a.status})`).join(' · ') : 'nenhum'}</div>
-      {det.rec.preparacao_proximo_dia && <div><b>Preparação para o próximo dia:</b> {det.rec.preparacao_proximo_dia}</div>}
       {det.rec.config?.origem === 'importacao_painel_antigo' && <p className="text-xs text-slate-500">Dia importado do painel antigo{det.rec.config.tempo_total_seg ? ` · tempo trabalhado original: ${fmtSec(det.rec.config.tempo_total_seg)} (não dividido por bloco)` : ''}.</p>}
     </div>
   )

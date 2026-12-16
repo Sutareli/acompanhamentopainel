@@ -306,10 +306,10 @@ function Comparativo({ todas }: { todas: Micro[] }) {
   )
 }
 
-/** Projetos: quadro com responsável e "com quem está", mais a carga atual de cada pessoa. */
+/** Projetos: quadro com o responsável, mais a carga atual de cada pessoa. */
 function QuadroMacro({ rows, profiles }: { rows: Micro[]; profiles: { id: string; nome: string; ativo: boolean }[] }) {
   const nome = (id: string | null) => (id ? profiles.find((p) => p.id === id)?.nome || '—' : '')
-  const comQuem = (r: Micro) => r.com_quem_id || r.responsavel_id        // sem "com quem está" definido, o projeto está com o próprio responsável
+  const comQuem = (r: Micro) => r.responsavel_id
   const pessoas = [...new Set(rows.map(comQuem))].map((id) => ({ id, itens: rows.filter((r) => comQuem(r) === id && r.status_geral !== 'concluido' && r.status_geral !== 'cancelado' && r.status_geral !== 'concluido_parcial') }))
     .sort((a, b) => b.itens.length - a.itens.length)
   if (rows.length === 0) return <Card><Empty>Nenhum projeto cadastrado no período. Em “Projetos e atividades”, use “Novo” e escolha Projeto.</Empty></Card>
@@ -319,13 +319,12 @@ function QuadroMacro({ rows, profiles }: { rows: Micro[]; profiles: { id: string
         <h3 className="p-4 pb-2 font-bold text-navy">Quadro de Projetos</h3>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-left text-sm">
-            <thead className="bg-slate-50 text-xs text-slate-500"><tr>{['Projeto', 'Responsável', 'Com quem está', 'Status', 'Progresso', 'Target'].map((h) => <th key={h} className="px-3 py-2">{h}</th>)}</tr></thead>
+            <thead className="bg-slate-50 text-xs text-slate-500"><tr>{['Projeto', 'Responsável', 'Status', 'Progresso', 'Target'].map((h) => <th key={h} className="px-3 py-2">{h}</th>)}</tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id} className="border-t border-slate-100 align-top">
                   <td className="px-3 py-2.5"><b>{r.demanda}</b>{r.resumo && <div className="max-w-xs truncate text-xs text-slate-500">{r.resumo}</div>}</td>
                   <td className="px-3 py-2.5">{r.responsavel_nome}</td>
-                  <td className="px-3 py-2.5">{r.com_quem_nome ? <Chip color="#7c3aed">{r.com_quem_nome}</Chip> : <span className="text-xs text-slate-400">com o responsável</span>}</td>
                   <td className="px-3 py-2.5"><Chip color={STATUS_COLOR[r.status_geral]}>{STATUS_LABEL[r.status_geral]}</Chip></td>
                   <td className="w-40 px-3 py-2.5"><StackBar parts={[{ v: r.concluido, c: STATUS_COLOR.concluido }, { v: r.em_andamento, c: STATUS_COLOR.em_andamento }, { v: r.cancelado, c: STATUS_COLOR.cancelado }, { v: r.a_iniciar, c: '#cbd5e1' }]} /><div className="mt-1 text-xs text-slate-500">{r.pct_conclusao === null ? '—' : r.pct_conclusao + '%'}</div></td>
                   <td className={'whitespace-nowrap px-3 py-2.5 ' + (r.atrasada ? 'font-bold text-red-600' : '')}>{fmtDate(r.data_target)}{r.atrasada && <div className="text-xs">atrasado</div>}</td>
@@ -336,14 +335,14 @@ function QuadroMacro({ rows, profiles }: { rows: Micro[]; profiles: { id: string
         </div>
       </Card>
       <Card>
-        <h3 className="mb-1 font-bold text-navy">Com quem estão os projetos em aberto</h3>
-        <p className="mb-3 text-xs text-slate-500">Projetos não concluídos, agrupados por quem está com eles agora.</p>
+        <h3 className="mb-1 font-bold text-navy">Projetos em aberto por responsável</h3>
+        <p className="mb-3 text-xs text-slate-500">Projetos não concluídos, agrupados pelo responsável.</p>
         <div className="space-y-3">
           {pessoas.map((p) => (
             <div key={p.id} className="rounded-xl border border-slate-200 p-3">
               <div className="flex items-center justify-between"><b className="text-navy">{nome(p.id)}</b><Chip color="#7c3aed">{p.itens.length} em aberto</Chip></div>
               {p.itens.length === 0 ? <p className="mt-1 text-xs text-slate-400">Nenhum projeto em aberto.</p> : (
-                <ul className="mt-1 space-y-0.5 text-sm">{p.itens.map((r) => <li key={r.id} className="flex justify-between gap-2"><span className="truncate">{r.demanda}</span><small className="shrink-0 text-slate-500">resp.: {r.com_quem_id && r.com_quem_id !== r.responsavel_id ? r.responsavel_nome.split(' ')[0] : 'própria'}</small></li>)}</ul>
+                <ul className="mt-1 space-y-0.5 text-sm">{p.itens.map((r) => <li key={r.id} className="truncate">{r.demanda}</li>)}</ul>
               )}
             </div>
           ))}

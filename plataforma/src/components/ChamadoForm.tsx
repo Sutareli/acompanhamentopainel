@@ -4,7 +4,6 @@ import { useAuth } from '../auth/AuthContext'
 import { todayStr } from '../lib/rules'
 import { Chamado, normNome, opcoesUnicas, STATUS_CHAMADO } from '../lib/chamados'
 import { btnG, btnP, Field, inp, Modal, Msg } from './ui'
-import AnexosChamado from './AnexosChamado'
 
 /** Formulário de chamado (mesmos campos do formulário de abertura). Grava em backlog_chamados — a mesma base da Análise de chamados. */
 export type ChamadoForm = Partial<Chamado>
@@ -123,7 +122,6 @@ export default function ChamadoFormModal({ init, base, usuarios, podeEditar, onC
         {f.expurgado && <Field label="Justificativa do expurgo *"><input className={inp} value={f.justificativa_expurgo || ''} disabled={dis} onChange={(e) => set('justificativa_expurgo', e.target.value)} /></Field>}
         {f.expurgado && <p className="sm:col-span-2 text-xs text-amber-700">Chamado expurgado deixa de aparecer na Análise de chamados e na lista de atividades.</p>}
 
-        {id ? <AnexosChamado id={id} podeAnexar={editavel} /> : <p className="sm:col-span-2 text-xs text-slate-500">Os anexos podem ser adicionados logo depois de salvar o chamado.</p>}
       </div>
       <div className="mt-4 flex justify-end gap-2">
         <button className={btnG} onClick={onClose}>Fechar</button>
