@@ -121,3 +121,31 @@ export function evolucao(L: Linha[], categorias: { categoria: Esc; tipo: Esc }[]
   semanasCab.forEach((v, k) => setE(44, 6 + k, v))
   return { celulas: E, calc: K, semanas, meses, tendencia: { validas, inclinacao: incl, r2, classificacao: classif }, semanasCab, categorias: cats }
 }
+
+/** Evolução diária (fora da conferência com a planilha, que não tem essa visão): últimos `dias` dias a partir da última resposta,
+ *  com a mesma população da tendência. `mm7` = C-SAT da janela móvel de 7 dias (respostas somadas), que suaviza o dia a dia. */
+export interface Dia extends Periodo { mm7: number | '' }
+export function diario(L: Linha[], dias: number): Dia[] {
+  const T = L.filter((l) => l.tendencia)
+  const porDia = new Map<number, Linha[]>()
+  T.forEach((l) => { const d = l.c['Data']; if (typeof d === 'number' && d > 0) { const k = Math.floor(d); porDia.set(k, [...(porDia.get(k) || []), l]) } })
+  if (porDia.size === 0) return []
+  const fim = Math.max(...porDia.keys()), ini = fim - dias + 1
+  const R: Dia[] = []
+  for (let d = ini; d <= fim; d++) {
+    const x = porDia.get(d) || [], n = x.length, f = (s: string) => x.filter((l) => l.c['Sentimento'] === s).length
+    const dt = dataDe(d)
+    R.push({
+      inicio: d, rotulo: String(dt.d).padStart(2, '0') + '/' + String(dt.m).padStart(2, '0'), aval: n, pos: f('Positiva'), neu: f('Neutra'), neg: f('Negativa'),
+      csat: n ? f('Positiva') / n : '', pctNeg: n ? f('Negativa') / n : '',
+      nota: n ? x.reduce((a, l) => a + (typeof l.c['Nota_Num'] === 'number' ? (l.c['Nota_Num'] as number) : 0), 0) / n : '', delta: '', signif: '', mm7: '',
+    })
+  }
+  R.forEach((p, i) => {
+    const j = R.slice(Math.max(0, i - 6), i + 1), n = j.reduce((a, q) => a + (q.aval as number), 0), pos = j.reduce((a, q) => a + (q.pos as number), 0)
+    p.mm7 = n ? pos / n : ''
+    const prev = R[i - 1]
+    if (prev && p.csat !== '' && prev.csat !== '') p.delta = ((p.csat as number) - (prev.csat as number)) * 100
+  })
+  return R
+}
