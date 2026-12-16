@@ -12,8 +12,27 @@ export async function ensureDay(uid: string, date: string) {
   const sel = () => supabase.from('daily_records').select('*').eq('user_id', uid).eq('data', date).maybeSingle()
   const cur = await sel()
   if (cur.error) throw new Error(cur.error.message)
-  if (cur.data) return cur.data
+  if (cur.data) {
+    // Auto-reparo: se a criação do dia foi interrompida entre o registro e os blocos (queda de conexão, aba fechada), o dia ficaria
+    // sem blocos para sempre e a pessoa não conseguiria cadastrar atividades. Nesse caso monta os blocos agora.
+    const nb = await supabase.from('daily_blocks').select('id', { count: 'exact', head: true }).eq('daily_record_id', cur.data.id)
+    if (!nb.error && (nb.count ?? 0) === 0) { try { await montarBlocos(uid, date, cur.data.id) } catch { /* outra aba pode ter montado no mesmo instante (blocos são únicos por dia) */ } }
+    return cur.data
+  }
 
+  const config = await loadSettings(uid)
+  const ins = await supabase.from('daily_records').insert({ user_id: uid, data: date, config }).select().single()
+  if (ins.error) {
+    const again = await sel() // outra aba pode ter criado o dia no mesmo instante
+    if (again.data) return again.data
+    throw new Error(ins.error.message)
+  }
+  await montarBlocos(uid, date, ins.data.id)
+  return ins.data
+}
+
+/** Cria os 5 blocos (e as tarefas "todo dia") do registro do dia, a partir do dia anterior mais recente que tenha tarefas. */
+async function montarBlocos(uid: string, date: string, recordId: string) {
   let tpl: { numero: number; nome: string; min: number; tasks: { descricao: string; grupo?: string | null }[] }[] =
     DEFAULT_BLOCKS.map((b, i) => ({ numero: i + 1, nome: b.nome, min: b.min, tasks: [] }))
 
@@ -33,15 +52,8 @@ export async function ensureDay(uid: string, date: string) {
     }
   }
 
-  const config = await loadSettings(uid)
-  const ins = await supabase.from('daily_records').insert({ user_id: uid, data: date, config }).select().single()
-  if (ins.error) {
-    const again = await sel() // outra aba pode ter criado o dia no mesmo instante
-    if (again.data) return again.data
-    throw new Error(ins.error.message)
-  }
   const rb = await supabase.from('daily_blocks')
-    .insert(tpl.map((b) => ({ user_id: uid, daily_record_id: ins.data.id, numero: b.numero, nome: b.nome, duracao_planejada_min: b.min })))
+    .insert(tpl.map((b) => ({ user_id: uid, daily_record_id: recordId, numero: b.numero, nome: b.nome, duracao_planejada_min: b.min })))
     .select('id,numero')
   if (rb.error) throw new Error(rb.error.message)
   const rows = tpl.flatMap((b) => {
@@ -52,5 +64,4 @@ export async function ensureDay(uid: string, date: string) {
     const rt = await supabase.from('daily_tasks').insert(rows)
     if (rt.error) throw new Error(rt.error.message)
   }
-  return ins.data
 }
