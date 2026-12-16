@@ -104,7 +104,7 @@ export default function Painel({ onNavigate }: { onNavigate?: (p: string) => voi
     <div className="space-y-4">
       {err && <Msg kind="erro">{err} <button className="underline" onClick={load}>Tentar novamente</button></Msg>}
       <MencoesCard onNavigate={onNavigate} />
-      <CalendarioAtividades futuras={futuras} blocos={blocks} act={act} />
+      <CalendarioAtividades futuras={futuras} recorrentes={recorrentes} blocos={blocks} act={act} />
       {date !== todayStr() && <Msg kind="aviso">O dia em exibição é {fmtDate(date)}.</Msg>}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
