@@ -12,13 +12,13 @@ import { Card, Empty, inp } from '../components/ui'
  */
 type Ind = { k: string; nome: string; dica: string; peso: number; min: number; minRot: string }
 const INDS: Ind[] = [
-  { k: 'csat', nome: 'C-SAT positivo da carteira', dica: 'Notas 4 e 5 ÷ avaliações dos clientes da carteira no período.', peso: 30, min: 10, minRot: 'avaliações mín.' },
-  { k: 'prazo', nome: 'Atividades no prazo', dica: '(Atividades com data-alvo no período − ainda abertas e vencidas) ÷ atividades com data-alvo no período (canceladas fora).', peso: 30, min: 5, minRot: 'atividades mín.' },
-  { k: 'chamados', nome: 'Chamados da carteira no prazo', dica: '1 − chamados fora do prazo ÷ chamados da carteira no período.', peso: 20, min: 5, minRot: 'chamados mín.' },
-  { k: 'jornada', nome: 'Jornada registrada', dica: 'Dias úteis com jornada registrada ÷ dias úteis do período.', peso: 20, min: 3, minRot: 'dias úteis mín.' },
+  { k: 'csat', nome: 'C-SAT positivo da carteira', dica: 'Notas 4 e 5 ÷ avaliações dos clientes da carteira no período.', peso: 50, min: 10, minRot: 'avaliações mín.' },
+  { k: 'prazo', nome: 'Atividades no prazo', dica: '(Atividades com data-alvo no período − ainda abertas e vencidas) ÷ atividades com data-alvo no período (canceladas fora).', peso: 20, min: 5, minRot: 'atividades mín.' },
+  { k: 'chamados', nome: 'Chamados da carteira no prazo', dica: '1 − chamados fora do prazo ÷ chamados da carteira no período.', peso: 15, min: 5, minRot: 'chamados mín.' },
+  { k: 'jornada', nome: 'Jornada registrada', dica: 'Dias úteis com jornada registrada ÷ dias úteis do período.', peso: 15, min: 3, minRot: 'dias úteis mín.' },
 ]
 type Cfg = { cobMin: number; peso: Record<string, number>; meta: Record<string, number | null>; piso: Record<string, number | null>; min: Record<string, number> }
-const CHAVE = 'ranking_analistas_cfg_v1'
+const CHAVE = 'ranking_analistas_cfg_v2'
 const padrao = (): Cfg => ({ cobMin: 75, peso: Object.fromEntries(INDS.map((i) => [i.k, i.peso])), meta: Object.fromEntries(INDS.map((i) => [i.k, null])), piso: Object.fromEntries(INDS.map((i) => [i.k, null])), min: Object.fromEntries(INDS.map((i) => [i.k, i.min])) })
 const ler = (): Cfg => { try { const s = localStorage.getItem(CHAVE); return s ? { ...padrao(), ...JSON.parse(s) } : padrao() } catch { return padrao() } }
 const gravar = (c: Cfg) => { try { localStorage.setItem(CHAVE, JSON.stringify(c)) } catch { /* sem armazenamento */ } }
