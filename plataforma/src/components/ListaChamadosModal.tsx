@@ -18,7 +18,7 @@ export default function ListaChamadosModal({ titulo, itens, onClose }: { titulo:
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <input className="min-w-[220px] flex-1 rounded-lg border border-violet-300 px-3 py-1.5 text-sm" placeholder="Buscar por ID, item, cliente, tipo…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar nos chamados" />
         <span className="text-xs text-slate-500">{vis.length} exibido(s)</span>
-        <button className={btnG + ' ' + btnSm} onClick={exporta} disabled={!vis.length}>Exportar (CSV)</button>
+        <button className={btnG + ' ' + btnSm} onClick={exporta} disabled={!vis.length}>Exportar (Excel)</button>
       </div>
       {vis.length === 0 ? <Empty>Nenhum chamado.</Empty> : (
         <div className="max-h-[60vh] overflow-auto">
@@ -38,7 +38,7 @@ export default function ListaChamadosModal({ titulo, itens, onClose }: { titulo:
               ))}
             </tbody>
           </table>
-          {vis.length > 300 && <p className="p-3 text-center text-xs text-slate-500">Mostrando os 300 primeiros. Use “Exportar (CSV)” para ver todos.</p>}
+          {vis.length > 300 && <p className="p-3 text-center text-xs text-slate-500">Mostrando os 300 primeiros. Use “Exportar (Excel)” para ver todos.</p>}
         </div>
       )}
     </Modal>

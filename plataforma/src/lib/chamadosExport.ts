@@ -1,6 +1,7 @@
 import { supabase } from './supabase'
 import { Chamado, MESES } from './chamados'
-import { download, fmtDate, toCSV } from './rules'
+import { fmtDate } from './rules'
+import { gerarXlsxChamados } from './xlsxChamados'
 
 /** Cabeçalho e ordem das 70 colunas da planilha original de chamados. */
 export const CABECALHO_BASE = ['ID', 'DATA IDENTIFICAÇÃO', 'RESPONSÁVEL ROCCO', 'SOLICITANTE', 'CATEGORIA', 'ITEM - SINTOMA', 'DESCRIÇÃO DO SINTOMA', 'AMBIENTES QUE DEVE APLICADO', 'TIPO', 'SISTEMA OFENSOR', 'VISÃO - IMPACTO', 'SITE', 'CAUSA', 'IMPACTO', 'PRIORIZAÇÃO', 'STATUS', 'FASE', 'RESPONSÁVEL', 'AÇÃO DE TRATATIVA', 'DATA INÍCIO', 'DATA FIM', 'DIAS TRATATIVA', 'PRÓXIMOS PASSOS', 'OBSERVAÇÃO', 'TICKET', 'TRATADO DENTRO DO PRAZO?', 'REINCIDENTE ?', 'CHAMADO ANTERIOR', 'EXPURGO', 'JUSTIFICATIVA', 'Tipo de Item', 'Caminho', 'SITE2', 'DATA_FIM', 'Status_Prazo', 'DIAS_TRATATIVA', 'SLA', 'QTD', 'EM ANDAMENTO', 'SUSPENSO', 'CANCELADO', 'A INICIAR', 'CONCLUÍDOS', 'CONCLUÍDO NO PRAZO', 'CONCLUÍDO FORA PRAZO', 'PENDENTE NO PRAZO', 'PENDENTE FORA PRAZO', 'REINCIDENTES', 'EXP', 'Empresa Responsável', 'Almaviva', 'Almawave', 'Outros', 'PRIORIDADE MÁXIMA', 'MÊS_REF', 'SEMANA_REF', 'DIA_SEMANA', 'ANO_REF', 'Laboratório Rocco', 'Data inicio LabRocco', 'STATUS REAL', 'Coluna12', 'Coluna13', 'Coluna14', 'Coluna15', 'Coluna16', 'CLIENTE', 'Coluna1', 'Coluna2', 'SYSAID']
@@ -46,8 +47,12 @@ function valor(c: Chamado, h: string): string | null | undefined {
 }
 export const linhaBase = (c: Chamado) => CABECALHO_BASE.map((h) => valor(c, h))
 
-/** Baixa a lista dada no formato da planilha original (24 colunas). */
-export const baixarChamados = (nome: string, lista: Chamado[]) => download(nome, toCSV([CABECALHO_BASE, ...lista.map(linhaBase)]))
+/** Baixa a lista dada em Excel (.xlsx), no formato visual e com as 70 colunas da planilha original. */
+export function baixarChamados(nome: string, lista: Chamado[]) {
+  const blob = gerarXlsxChamados(CABECALHO_BASE, lista.map(linhaBase))
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome.replace(/\.csv$/i, '') + '.xlsx'
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000)
+}
 
 /** Busca TODOS os chamados (inclusive expurgados) e baixa no formato da planilha original. */
 export async function exportarBaseCompleta(hoje: string): Promise<string | null> {

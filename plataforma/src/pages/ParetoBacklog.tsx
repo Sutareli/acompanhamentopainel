@@ -235,7 +235,7 @@ export default function ParetoBacklog({ onNavigate }: { onNavigate: (p: string) 
             <h3 className="font-bold text-navy">Chamados{sub ? ` · ${sub}` : ''} <span className="text-sm font-normal text-slate-500">({lista.length})</span></h3>
             <div className="flex gap-2">
               {sub && <button className={btnG + ' ' + btnSm} onClick={() => setSub(null)}>Limpar subcategoria</button>}
-              <button className={btnG + ' ' + btnSm} onClick={exporta} disabled={!lista.length}>Exportar lista (CSV)</button>
+              <button className={btnG + ' ' + btnSm} onClick={exporta} disabled={!lista.length}>Exportar lista (Excel)</button>
               <button className={btnG + ' ' + btnSm} onClick={async () => { const m = await exportarBaseCompleta(new Date().toISOString().slice(0, 10)); if (m) setErr(m) }} title="Todos os chamados da base (inclusive expurgados), sem filtro">Exportar base completa</button>
             </div>
           </div>
@@ -257,7 +257,7 @@ export default function ParetoBacklog({ onNavigate }: { onNavigate: (p: string) 
                   ))}
                 </tbody>
               </table>
-              {lista.length > 200 && <p className="p-3 text-center text-xs text-slate-500">Mostrando os 200 primeiros de {lista.length}. Use “Exportar (CSV)” para ver todos.</p>}
+              {lista.length > 200 && <p className="p-3 text-center text-xs text-slate-500">Mostrando os 200 primeiros de {lista.length}. Use “Exportar lista (Excel)” para ver todos.</p>}
             </div>
           )}
         </Card>
