@@ -97,6 +97,7 @@ export function lerBase(text: string): Leitura {
   if (t.length < 2) return { rows: [], ignoradas: 0, avisos: [], erro: 'O arquivo está vazio ou sem linhas de dados.' }
   const idx: Record<string, number> = {}
   t[0].forEach((h, i) => { const k = hnorm(h); if (k && !(k in idx)) idx[k] = i })
+  const cabecalho = t[0].map((h) => (h || '').trim())
   const g = (r: string[], k: string) => (k in idx ? r[idx[k]] : undefined)
   if (!('dataidentificacao' in idx) && !('mesref' in idx)) return { rows: [], ignoradas: 0, avisos: [], erro: 'Não encontrei as colunas "DATA IDENTIFICAÇÃO" ou "MÊS_REF". Exporte a aba "base" com a linha de cabeçalhos original.' }
   const faltam = ['categoria', 'subcategoria', 'tipo', 'tratadodentrodoprazo'].filter((k) => !(k in idx))
@@ -121,7 +122,7 @@ export function lerBase(text: string): Leitura {
       site: clean(g(r, 'site')), status: clean(g(r, 'status')),
       responsavel: clean(g(r, 'responsavel')), empresa_responsavel: clean(g(r, 'empresaresponsavel')), responsavel_rocco: clean(g(r, 'responsavelrocco')), fase: clean(g(r, 'fase')),
       prazo: prazoRaw === 'dentro do prazo' ? 'Dentro do prazo' : prazoRaw === 'fora do prazo' ? 'Fora do prazo' : null,
-      planilha: extrasPlanilha(r, g),
+      planilha: extrasPlanilha(r, cabecalho),
       reincidente: 'reincidente' in idx ? (reincRaw === '' ? null : reincRaw === 'sim') : null,
     })
   }
@@ -136,14 +137,10 @@ export function lerBase(text: string): Leitura {
   return { rows, ignoradas, avisos, erro: rows.length ? null : 'Nenhuma linha com data válida foi encontrada.' }
 }
 
-/** Colunas da planilha que o painel não usa nos gráficos; guardadas à parte para a exportação completa da base. */
-const EXTRAS: [string, string][] = [['solicitante', 'solicitante'], ['descricaodosintoma', 'descricao'], ['ambientesquedeveaplicado', 'ambientes'], ['priorizacao', 'priorizacao'], ['datainicio', 'data_inicio'], ['ticket', 'ticket'], ['expurgo', 'expurgo'], ['datafim', 'data_fim'], ['laboratoriorocco', 'laboratorio'], ['statusreal', 'status_real'], ['sysaidid', 'sysaid_id']]
-function extrasPlanilha(r: string[], g: (r: string[], k: string) => string | undefined): Record<string, string> | null {
+/** Guarda TODAS as colunas preenchidas da linha, pelo nome exato do cabeçalho, para a exportação completa da base (as 70 colunas da planilha). */
+function extrasPlanilha(r: string[], cab: string[]): Record<string, string> | null {
   const o: Record<string, string> = {}
-  for (const [col, chave] of EXTRAS) {
-    const v = clean(g(r, col)); if (!v) continue
-    o[chave] = chave === 'data_inicio' || chave === 'data_fim' ? parseData(v) || v : v
-  }
+  cab.forEach((h, i) => { if (!h || h in o) return; const v = clean(r[i]); if (v) o[h] = v })
   return Object.keys(o).length ? o : null
 }
 

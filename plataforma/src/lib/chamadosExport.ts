@@ -2,16 +2,50 @@ import { supabase } from './supabase'
 import { Chamado, MESES } from './chamados'
 import { download, fmtDate, toCSV } from './rules'
 
-/** Cabeçalho e ordem das colunas da planilha original de chamados. */
-export const CABECALHO_BASE = ['ID', 'DATA IDENTIFICAÇÃO', 'RESPONSÁVEL ROCCO', 'SOLICITANTE', 'CATEGORIA', 'ITEM-SINTOMA', 'DESCRIÇÃO DO SINTOMA', 'AMBIENTES QUE DEVE APLICADO', 'TIPO', 'SITE', 'PRIORIZAÇÃO', 'STATUS', 'RESPONSÁVEL', 'DATA INÍCIO', 'TICKET', 'REINCIDENTE ?', 'EXPURGO', 'DATA_FIM', 'Status_Prazo', 'MÊS_REF', 'Laboratório Rocco', 'STATUS REAL', 'CLIENTE', 'SYSAID ID']
+/** Cabeçalho e ordem das 70 colunas da planilha original de chamados. */
+export const CABECALHO_BASE = ['ID', 'DATA IDENTIFICAÇÃO', 'RESPONSÁVEL ROCCO', 'SOLICITANTE', 'CATEGORIA', 'ITEM - SINTOMA', 'DESCRIÇÃO DO SINTOMA', 'AMBIENTES QUE DEVE APLICADO', 'TIPO', 'SISTEMA OFENSOR', 'VISÃO - IMPACTO', 'SITE', 'CAUSA', 'IMPACTO', 'PRIORIZAÇÃO', 'STATUS', 'FASE', 'RESPONSÁVEL', 'AÇÃO DE TRATATIVA', 'DATA INÍCIO', 'DATA FIM', 'DIAS TRATATIVA', 'PRÓXIMOS PASSOS', 'OBSERVAÇÃO', 'TICKET', 'TRATADO DENTRO DO PRAZO?', 'REINCIDENTE ?', 'CHAMADO ANTERIOR', 'EXPURGO', 'JUSTIFICATIVA', 'Tipo de Item', 'Caminho', 'SITE2', 'DATA_FIM', 'Status_Prazo', 'DIAS_TRATATIVA', 'SLA', 'QTD', 'EM ANDAMENTO', 'SUSPENSO', 'CANCELADO', 'A INICIAR', 'CONCLUÍDOS', 'CONCLUÍDO NO PRAZO', 'CONCLUÍDO FORA PRAZO', 'PENDENTE NO PRAZO', 'PENDENTE FORA PRAZO', 'REINCIDENTES', 'EXP', 'Empresa Responsável', 'Almaviva', 'Almawave', 'Outros', 'PRIORIDADE MÁXIMA', 'MÊS_REF', 'SEMANA_REF', 'DIA_SEMANA', 'ANO_REF', 'Laboratório Rocco', 'Data inicio LabRocco', 'STATUS REAL', 'Coluna12', 'Coluna13', 'Coluna14', 'Coluna15', 'Coluna16', 'CLIENTE', 'Coluna1', 'Coluna2', 'SYSAID']
 
 const d = (v?: string | null) => (v ? fmtDate(v) : '')
-export function linhaBase(c: Chamado): (string | null | undefined)[] {
+/** Valor de cada coluna: o que veio da planilha (texto original) e, na falta, o campo equivalente guardado pela plataforma (chamados cadastrados nela). */
+function valor(c: Chamado, h: string): string | null | undefined {
   const p = c.planilha || {}
-  return [c.id_chamado, d(c.data_identificacao), c.responsavel_rocco, p.solicitante || c.responsavel_criacao, c.categoria, c.item_sintoma, c.descricao_sinalizacao || p.descricao, p.ambientes, c.tipo, c.site, p.priorizacao,
-    c.status, c.responsavel, d(c.data_inicio || p.data_inicio), c.ticket || p.ticket, c.reincidente === true ? 'SIM' : c.reincidente === false ? 'NÃO' : '',
-    c.expurgado ? 'SIM' : p.expurgo || '', d(c.data_fim || p.data_fim), c.prazo, c.data_ref ? MESES[+c.data_ref.slice(5, 7) - 1] : '', p.laboratorio, p.status_real || c.status, c.cliente, p.sysaid_id]
+  if (p[h]) return p[h]
+  switch (h) {
+    case 'ID': return c.id_chamado
+    case 'DATA IDENTIFICAÇÃO': return d(c.data_identificacao)
+    case 'RESPONSÁVEL ROCCO': return c.responsavel_rocco
+    case 'SOLICITANTE': return c.responsavel_criacao
+    case 'CATEGORIA': return c.categoria
+    case 'ITEM - SINTOMA': return c.item_sintoma
+    case 'DESCRIÇÃO DO SINTOMA': return c.descricao_sinalizacao
+    case 'TIPO': return c.tipo
+    case 'SISTEMA OFENSOR': return c.sistema_ofensor
+    case 'VISÃO - IMPACTO': return c.visao_impacto
+    case 'SITE': return c.site
+    case 'IMPACTO': return c.impacto_uso
+    case 'STATUS': case 'STATUS REAL': return c.status
+    case 'FASE': return c.fase
+    case 'RESPONSÁVEL': return c.responsavel
+    case 'AÇÃO DE TRATATIVA': return c.tratativa
+    case 'DATA INÍCIO': return d(c.data_inicio)
+    case 'DATA FIM': case 'DATA_FIM': return d(c.data_fim)
+    case 'DIAS TRATATIVA': case 'DIAS_TRATATIVA': return c.dias_tratativa == null ? '' : String(c.dias_tratativa)
+    case 'OBSERVAÇÃO': return c.observacao
+    case 'TICKET': return c.ticket
+    case 'REINCIDENTE ?': return c.reincidente === true ? 'SIM' : c.reincidente === false ? 'NÃO' : ''
+    case 'CHAMADO ANTERIOR': return c.chamado_anterior
+    case 'EXPURGO': return c.expurgado ? 'SIM' : ''
+    case 'JUSTIFICATIVA': return c.justificativa_expurgo
+    case 'Status_Prazo': return c.prazo
+    case 'SLA': return d(c.sla_gerado)
+    case 'Empresa Responsável': return c.empresa_responsavel
+    case 'MÊS_REF': return c.data_ref ? MESES[+c.data_ref.slice(5, 7) - 1] : ''
+    case 'CLIENTE': return c.cliente
+    default: return ''
+  }
 }
+export const linhaBase = (c: Chamado) => CABECALHO_BASE.map((h) => valor(c, h))
+
 /** Baixa a lista dada no formato da planilha original (24 colunas). */
 export const baixarChamados = (nome: string, lista: Chamado[]) => download(nome, toCSV([CABECALHO_BASE, ...lista.map(linhaBase)]))
 
