@@ -25,6 +25,8 @@ export default function ApresentacaoJornada({ analistaId, nome, carteira, onFech
   const [carregando, setCarregando] = useState(false)
   const [erro, setErro] = useState('')
   const [i, setI] = useState(0)
+  const [zoom, setZoom] = useState<{ url: string; legenda: string } | null>(null)
+  const [natural, setNatural] = useState(false)
   const [cheia, setCheia] = useState(!!document.fullscreenElement)
   useEffect(() => { const f = () => setCheia(!!document.fullscreenElement); document.addEventListener('fullscreenchange', f); return () => document.removeEventListener('fullscreenchange', f) }, [])
   const alternarTela = () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => undefined); else document.documentElement.requestFullscreen?.().catch(() => undefined) }
@@ -142,8 +144,9 @@ export default function ApresentacaoJornada({ analistaId, nome, carteira, onFech
             {imgs.length > 0 && (
               <div className="grid min-h-0 auto-rows-fr gap-3 overflow-hidden" style={{ gridTemplateColumns: imgs.length > 1 ? '1fr 1fr' : '1fr' }}>
                 {imgs.slice(0, 4).map((x) => (
-                  <figure key={x.id} className="relative min-h-0 overflow-hidden rounded-2xl bg-white/5">
-                    <img src={dados.urls[x.imagem!]} alt="" className="h-full w-full object-contain" />
+                  <figure key={x.id} className="group relative min-h-0 cursor-zoom-in overflow-hidden rounded-2xl bg-white/5" onClick={() => { setNatural(false); setZoom({ url: dados.urls[x.imagem!], legenda: x.texto }) }} title="Clique para ampliar">
+                    <img src={dados.urls[x.imagem!]} alt={x.texto} className="h-full w-full object-contain" />
+                    <span className="absolute right-2 top-2 rounded-md bg-black/60 px-2 py-0.5 text-xs text-white/80 opacity-0 transition-opacity group-hover:opacity-100">🔍 Ampliar</span>
                     {x.texto && <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 px-3 pb-2 pt-6 text-sm">{x.texto}</figcaption>}
                   </figure>
                 ))}
@@ -195,13 +198,14 @@ export default function ApresentacaoJornada({ analistaId, nome, carteira, onFech
   useEffect(() => {
     if (!dados) return
     const tecla = (e: KeyboardEvent) => {
+      if (zoom) { if (e.key === 'Escape' || e.key === ' ' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); setZoom(null) } return }
       if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); setI((x) => Math.min(slides.length - 1, x + 1)) }
       if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); setI((x) => Math.max(0, x - 1)) }
       if (e.key === 'Escape' && !document.fullscreenElement) sair()
       if (e.key === 'f' || e.key === 'F') alternarTela()
     }
     window.addEventListener('keydown', tecla); return () => window.removeEventListener('keydown', tecla)
-  }, [dados, slides.length, sair])
+  }, [dados, slides.length, sair, zoom])
 
   /* ---------- configuração ---------- */
   if (!dados) return (
@@ -257,6 +261,19 @@ export default function ApresentacaoJornada({ analistaId, nome, carteira, onFech
         <button className="botao rounded-lg bg-white/10 px-3 py-1.5 text-sm hover:bg-white/20" onClick={alternarTela} title="Tecla F">{cheia ? 'Sair da tela cheia' : 'Tela cheia'}</button>
         <button className="botao rounded-lg px-3 py-1.5 text-sm text-white/60 hover:bg-white/10 hover:text-white" onClick={sair}>Fechar</button>
       </div>
+      {zoom && (
+        <div className="absolute inset-0 z-10 flex flex-col bg-[#0b0d1a]/95" role="dialog" aria-label="Imagem ampliada" onClick={() => setZoom(null)}>
+          <div className={'min-h-0 flex-1 p-6 ' + (natural ? 'overflow-auto' : 'flex items-center justify-center')}>
+            <img src={zoom.url} alt={zoom.legenda} onClick={(e) => { e.stopPropagation(); setNatural((v) => !v) }}
+              className={'rounded-lg shadow-2xl ' + (natural ? 'max-w-none cursor-zoom-out' : 'max-h-full max-w-full cursor-zoom-in object-contain')} style={natural ? { width: '220%' } : undefined} />
+          </div>
+          <div className="flex items-center gap-3 px-6 pb-4 text-sm text-white/70">
+            <span className="min-w-0 flex-1 truncate">{zoom.legenda}</span>
+            <span className="text-white/40">Clique na imagem para {natural ? 'reduzir' : 'ampliar mais'} · Esc ou clique fora para voltar</span>
+            <button className="botao rounded-lg bg-white/10 px-3 py-1.5 hover:bg-white/20" onClick={(e) => { e.stopPropagation(); setZoom(null) }}>Fechar</button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
