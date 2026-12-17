@@ -162,15 +162,25 @@ export default function Jornada1a1({ proprio = false }: { proprio?: boolean }) {
     if (error) { setErro(error.message); return }
     setItens((l) => [...l, data as Item])
   }
-  const subirImagem = async (etapa: EtapaN, f: File, legenda = '', cliente: string | null = null) => {
-    if (!ciclo) return
-    if (!f.type.startsWith('image/')) { setErro('Só imagens (JPG, PNG, WEBP ou GIF).'); return }
-    const blob = await prepararImagem(f)
-    const ext = blob.type === 'image/gif' ? 'gif' : 'jpg'
-    const caminho = `${ciclo.id}/${crypto.randomUUID()}.${ext}`
-    const { error } = await supabase.storage.from(BUCKET).upload(caminho, blob, { contentType: blob.type, upsert: false })
-    if (error) { setErro('Não consegui subir a imagem: ' + error.message); return }
-    await adicionar(etapa, 'imagem', legenda, caminho, cliente)
+  /** Devolve a mensagem de erro (ou null se deu certo) — o compositor mostra junto do botão, onde a pessoa está olhando. */
+  const subirImagem = async (etapa: EtapaN, f: File, legenda = '', cliente: string | null = null): Promise<string | null> => {
+    const falha = (m: string) => { setErro(m); return m }
+    if (!ciclo) return falha('Abra ou crie o ciclo do mês antes de anexar imagens.')
+    if (!f.type.startsWith('image/') && !/\.(jpe?g|png|webp|gif)$/i.test(f.name)) return falha('Só imagens (JPG, PNG, WEBP ou GIF).')
+    try {
+      const blob = await prepararImagem(f)
+      if (blob.size > 5 * 1024 * 1024) return falha('A imagem tem mais de 5 MB. Reduza o tamanho ou envie um print.')
+      const ext = blob.type === 'image/gif' ? 'gif' : 'jpg'
+      const caminho = `${ciclo.id}/${crypto.randomUUID()}.${ext}`
+      const { error } = await supabase.storage.from(BUCKET).upload(caminho, blob, { contentType: blob.type, upsert: false })
+      if (error) return falha('Não consegui subir a imagem: ' + error.message)
+      const { data, error: e2 } = await supabase.from('ciclos_1a1_itens').insert({ ciclo_id: ciclo.id, etapa, tipo: 'imagem', texto: legenda, imagem: caminho, cliente, ordem: Date.now() / 1000 }).select(ITEM_COLS).single()
+      if (e2) { await supabase.storage.from(BUCKET).remove([caminho]); return falha('A imagem subiu, mas não consegui registrar: ' + e2.message) }
+      setItens((l) => [...l, data as Item])
+      return null
+    } catch (e) {
+      return falha('Não consegui ler essa imagem (' + ((e as Error)?.message || 'formato não suportado pelo navegador') + '). Use JPG, PNG, WEBP ou GIF; fotos HEIC precisam ser convertidas.')
+    }
   }
   const atualizar = async (id: string, patch: Partial<Item>) => {
     setItens((l) => l.map((i) => (i.id === id ? { ...i, ...patch } : i)))
@@ -488,11 +498,12 @@ function Cartao({ it, url, podeEditar, autor, carteira, onUpd, onDel, onZoom }: 
   )
 }
 
-function Compositor({ etapa, carteira, onAdd, onImg }: { etapa: EtapaDef; carteira: string[]; onAdd: (tipo: TipoItem, texto: string, cliente: string | null) => void; onImg: (f: File, legenda: string, cliente: string | null) => void }) {
+function Compositor({ etapa, carteira, onAdd, onImg }: { etapa: EtapaDef; carteira: string[]; onAdd: (tipo: TipoItem, texto: string, cliente: string | null) => void; onImg: (f: File, legenda: string, cliente: string | null) => Promise<string | null> }) {
   const tiposTexto = etapa.tipos.filter((t) => t !== 'imagem')
   const [tipo, setTipo] = useState<TipoItem>(tiposTexto[0])
   const [txt, setTxt] = useState('')
   const [enviando, setEnviando] = useState(false)
+  const [aviso, setAviso] = useState('')
   const [op, setOp] = useState<string | null>(null)
   const [opManual, setOpManual] = useState(false)
   const arquivo = useRef<HTMLInputElement>(null)
@@ -500,11 +511,14 @@ function Compositor({ etapa, carteira, onAdd, onImg }: { etapa: EtapaDef; cartei
   const limpar = () => { setTxt(''); setOpManual(false); setOp(null) }
   const enviar = () => { const v = txt.trim(); if (!v) return; onAdd(tipo, v, op); limpar() }
   const tecla = (e: KeyboardEvent) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviar() } }
+  const anexar = async (f: File) => {
+    setAviso(''); setEnviando(true)
+    try { const m = await onImg(f, txt.trim(), op); if (m) setAviso(m); else limpar() } catch (e) { setAviso((e as Error).message) } finally { setEnviando(false) }
+  }
   const colar = async (e: ClipboardEvent) => {
     const f = (Array.from(e.clipboardData.files) as File[]).find((x) => x.type.startsWith('image/'))
     if (!f) return
-    e.preventDefault(); setEnviando(true)
-    try { await onImg(f, txt.trim(), op); limpar() } finally { setEnviando(false) }
+    e.preventDefault(); await anexar(f)
   }
   return (
     <div className="rounded-xl border border-linha bg-papel/60 p-2">
@@ -518,9 +532,11 @@ function Compositor({ etapa, carteira, onAdd, onImg }: { etapa: EtapaDef; cartei
         placeholder={enviando ? 'Enviando imagem…' : `Escreva e tecle Enter · cole um print com Ctrl+V`}
         className="w-full resize-none rounded-lg border border-transparent bg-white px-2.5 py-2 text-sm text-ink placeholder:text-slate-400 focus:border-turq focus:outline-none focus:ring-[3px] focus:ring-turq/15" />
       {carteira.length > 0 && <SeletorOperacao carteira={carteira} valor={op} sugerido={!opManual && !!op} onChange={(c) => { setOp(c); setOpManual(true) }} />}
+      {aviso && <p className="mt-1.5 rounded-lg bg-red-50 px-2 py-1 text-xs text-red-700" role="alert" onClick={() => setAviso('')}>{aviso}</p>}
       <div className="mt-1.5 flex items-center gap-2">
         <button className="botao rounded-lg px-2 py-1 text-xs font-medium text-slate-600 hover:bg-white" onClick={() => arquivo.current?.click()}>+ Imagem</button>
-        <input ref={arquivo} type="file" accept="image/*" hidden onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) { setEnviando(true); try { await onImg(f, txt.trim(), op); limpar() } finally { setEnviando(false) } } }} />
+        <input ref={arquivo} type="file" accept="image/*" hidden onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) await anexar(f) }} />
+        {enviando && <span className="text-xs text-slate-500" role="status">Enviando imagem…</span>}
         <button className={btnP + ' ' + btnSm + ' ml-auto'} disabled={!txt.trim()} onClick={enviar} style={{ background: etapa.cor }}>Adicionar</button>
       </div>
     </div>
