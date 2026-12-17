@@ -1,7 +1,7 @@
 import { ReactNode, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthContext'
-import { canAdmin, download, fmtDate, fmtDateTime, toCSV, TZ } from '../lib/rules'
+import { canAdmin, fmtDate, fmtDateTime, TZ } from '../lib/rules'
 import { btnG, btnSm, Card, Empty, HBars, Msg } from '../components/ui'
 import ParetoChart from '../components/ParetoChart'
 import ParetoComparativo from '../components/ParetoComparativo'
@@ -10,6 +10,7 @@ import Responsaveis from '../components/Responsaveis'
 import ComparativoChamados, { Metas } from '../components/ComparativoChamados'
 import ResumoMes from '../components/ResumoMes'
 import { podeAjustarSla } from '../lib/sla'
+import { baixarChamados, exportarBaseCompleta } from '../lib/chamadosExport'
 import ListaChamadosModal from '../components/ListaChamadosModal'
 import { Chamado, SEM_RESP, empresaDe, contar, foraPrazo, improcedente, kpis, noPrazoPlan, pendente, mesAnterior, mesKey, mesLabel, noPrazo, quinzenaDe, semanaDe, semanasDoMes } from '../lib/chamados'
 
@@ -119,10 +120,7 @@ export default function ParetoBacklog({ onNavigate }: { onNavigate: (p: string) 
   const toggleTipo = (nome: string) => { const t = lc(nome); setSub(null); setTipos((p) => (p.includes(t) ? p.filter((x) => x !== t) : [...p, t])) }
   const escolheMes = (m: string) => { setMes(m); setSub(null); setQuinz(0); setSem(0) }
   const periodoTxt = (quinz ? `${quinz}ª quinzena` : '') + (quinz && sem ? ' · ' : '') + (sem ? `semana ${sem}` : '')
-  const exporta = () => download(`chamados-backlog-${mesSel || 'todos'}${quinz ? '-q' + quinz : ''}${sem ? '-s' + sem : ''}.csv`, toCSV([
-    ['ID', 'Data ref.', 'Item - sintoma', 'Cliente', 'Tipo', 'Categoria', 'Subcategoria', 'Sistema ofensor', 'Prazo', 'Status', 'Empresa responsável', 'Responsável', 'Responsável ROCCO'],
-    ...lista.map((c) => [c.id_chamado, fmtDate(c.data_ref), c.item_sintoma, c.cliente, c.tipo, c.categoria, c.subcategoria, c.sistema_ofensor, c.prazo, c.status, c.empresa_responsavel, c.responsavel, c.responsavel_rocco]),
-  ]))
+  const exporta = () => baixarChamados(`chamados-backlog-${mesSel || 'todos'}${quinz ? '-q' + quinz : ''}${sem ? '-s' + sem : ''}.csv`, lista)
   const pct = (v: number | null) => (v === null ? '—' : Math.round(v * 100) + '%')
 
   return (
@@ -237,7 +235,8 @@ export default function ParetoBacklog({ onNavigate }: { onNavigate: (p: string) 
             <h3 className="font-bold text-navy">Chamados{sub ? ` · ${sub}` : ''} <span className="text-sm font-normal text-slate-500">({lista.length})</span></h3>
             <div className="flex gap-2">
               {sub && <button className={btnG + ' ' + btnSm} onClick={() => setSub(null)}>Limpar subcategoria</button>}
-              <button className={btnG + ' ' + btnSm} onClick={exporta} disabled={!lista.length}>Exportar (CSV)</button>
+              <button className={btnG + ' ' + btnSm} onClick={exporta} disabled={!lista.length}>Exportar lista (CSV)</button>
+              <button className={btnG + ' ' + btnSm} onClick={async () => { const m = await exportarBaseCompleta(new Date().toISOString().slice(0, 10)); if (m) setErr(m) }} title="Todos os chamados da base (inclusive expurgados), sem filtro">Exportar base completa</button>
             </div>
           </div>
           {lista.length === 0 ? <div className="p-5"><Empty>Nenhum chamado.</Empty></div> : (

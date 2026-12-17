@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { btnG, btnSm, Empty, Modal } from './ui'
 import { Chamado, noPrazo, statusNome } from '../lib/chamados'
-import { download, fmtDate, toCSV } from '../lib/rules'
+import { baixarChamados } from '../lib/chamadosExport'
+import { fmtDate } from '../lib/rules'
 
 /** Lista de chamados que compõem um número do painel (clique num card ou numa barra). Com busca e exportação. */
 export default function ListaChamadosModal({ titulo, itens, onClose }: { titulo: string; itens: Chamado[]; onClose: () => void }) {
@@ -11,10 +12,7 @@ export default function ListaChamadosModal({ titulo, itens, onClose }: { titulo:
     const l = !t ? itens : itens.filter((c) => [c.id_chamado, c.item_sintoma, c.cliente, c.tipo, c.subcategoria, c.sistema_ofensor, c.responsavel, c.empresa_responsavel].some((v) => (v || '').toLowerCase().includes(t)))
     return [...l].sort((a, b) => (b.data_ref || '').localeCompare(a.data_ref || ''))
   }, [itens, q])
-  const exporta = () => download('chamados-' + titulo.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.csv', toCSV([
-    ['ID', 'Data ref.', 'Item - sintoma', 'Cliente', 'Tipo', 'Categoria', 'Subcategoria', 'Sistema ofensor', 'Status', 'Prazo', 'Reincidente', 'Empresa responsável', 'Responsável'],
-    ...vis.map((c) => [c.id_chamado, fmtDate(c.data_ref), c.item_sintoma, c.cliente, c.tipo, c.categoria, c.subcategoria, c.sistema_ofensor, c.status, c.prazo, c.reincidente === true ? 'Sim' : c.reincidente === false ? 'Não' : '', c.empresa_responsavel, c.responsavel]),
-  ]))
+  const exporta = () => baixarChamados('chamados-' + titulo.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.csv', vis)
   return (
     <Modal title={`${titulo} (${itens.length})`} onClose={onClose} xl>
       <div className="mb-3 flex flex-wrap items-center gap-2">

@@ -7,7 +7,8 @@ import { Bar, btnG, btnP, btnSm, Card, Chip, Empty, Field, HBars, inp, Msg } fro
 import PainelStatus from '../components/PainelStatus'
 import BacklogDetalhe from '../components/BacklogDetalhe'
 import { MelhoriaForm } from '../components/BacklogForms'
-import { Chamado, MESES, contar, mesKey, mesLabel, noPrazo, normNome, opcoesUnicas } from '../lib/chamados'
+import { Chamado, contar, mesKey, mesLabel, noPrazo, normNome, opcoesUnicas } from '../lib/chamados'
+import { exportarBaseCompleta } from '../lib/chamadosExport'
 import ChamadosLista from '../components/ChamadosLista'
 import ChamadoFormModal, { ChamadoForm } from '../components/ChamadoForm'
 import { Etapa, Hist, ItemStat, Melhoria, melhoriaVencida, planejadoEtapa, planejadoPct, STATUS, STATUS_COLOR, Status } from '../lib/backlog'
@@ -150,28 +151,7 @@ export default function Backlog({ onNavigate }: { onNavigate: (p: string) => voi
   }
   const [expBase, setExpBase] = useState(false)
   /** Base completa de chamados (inclusive expurgados), com as colunas e a ordem da planilha original. */
-  const exportarBaseChamados = async () => {
-    setExpBase(true); setErr('')
-    try {
-      const todos: Chamado[] = []
-      for (let from = 0; ; from += 1000) {
-        const r = await supabase.from('backlog_chamados').select('*').order('data_ref', { ascending: true }).order('id', { ascending: true }).range(from, from + 999)
-        if (r.error) throw new Error(r.error.message)
-        todos.push(...(r.data as Chamado[])); if ((r.data?.length || 0) < 1000) break
-      }
-      if (!todos.length) { setErr('A base de chamados está vazia.'); return }
-      const d = (v?: string | null) => (v ? fmtDate(v) : '')
-      download(`base-chamados-${hoje}.csv`, toCSV([
-        ['ID', 'DATA IDENTIFICAÇÃO', 'RESPONSÁVEL ROCCO', 'SOLICITANTE', 'CATEGORIA', 'ITEM-SINTOMA', 'DESCRIÇÃO DO SINTOMA', 'AMBIENTES QUE DEVE APLICADO', 'TIPO', 'SITE', 'PRIORIZAÇÃO', 'STATUS', 'RESPONSÁVEL', 'DATA INÍCIO', 'TICKET', 'REINCIDENTE ?', 'EXPURGO', 'DATA_FIM', 'Status_Prazo', 'MÊS_REF', 'Laboratório Rocco', 'STATUS REAL', 'CLIENTE', 'SYSAID ID'],
-        ...todos.map((c) => {
-          const p = c.planilha || {}
-          return [c.id_chamado, d(c.data_identificacao), c.responsavel_rocco, p.solicitante || c.responsavel_criacao, c.categoria, c.item_sintoma, c.descricao_sinalizacao || p.descricao, p.ambientes, c.tipo, c.site, p.priorizacao,
-            c.status, c.responsavel, d(c.data_inicio || p.data_inicio), c.ticket || p.ticket, c.reincidente === true ? 'SIM' : c.reincidente === false ? 'NÃO' : '',
-            c.expurgado ? 'SIM' : p.expurgo || '', d(c.data_fim || p.data_fim), c.prazo, c.data_ref ? MESES[+c.data_ref.slice(5, 7) - 1] : '', p.laboratorio, p.status_real || c.status, c.cliente, p.sysaid_id]
-        }),
-      ]))
-    } catch (e) { setErr('Não consegui exportar a base: ' + (e as Error).message) } finally { setExpBase(false) }
-  }
+  const exportarBaseChamados = async () => { setExpBase(true); setErr(''); const m = await exportarBaseCompleta(hoje); if (m) setErr(m); setExpBase(false) }
   const exportCsv = () => download(`correcao-manutencao-${hoje}.csv`, toCSV([
     ['Módulo', 'Melhoria', 'Descrição', 'Objetivo', 'AS IS', 'TO BE', 'Prioridade', 'Status', '% concluído', 'Etapas', 'Responsável', 'Início (criação)', 'Término (prazo)', 'Finalização', 'Observações'],
     ...filtered.map((r) => {
