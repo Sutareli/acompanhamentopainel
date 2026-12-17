@@ -7,7 +7,8 @@ import { Card, Empty, inp } from '../components/ui'
  * Ranking de analistas (somente perfil "analista" — guardiões ficam de fora).
  * Nota de 0 a 100 = média ponderada de indicadores normalizados entre piso (0 pontos) e meta (100 pontos).
  * Padrão: meta = média atual da equipe e piso = metade da meta; ambos, os pesos e as amostras mínimas são editáveis (ficam salvos neste navegador).
- * Indicador sem amostra suficiente sai da conta do analista e o peso é redistribuído entre os demais.
+ * Indicador sem amostra suficiente sai da conta do analista e o peso é redistribuído entre os demais, mas só se os indicadores medidos
+ * cobrirem a cobertura mínima dos pesos (padrão 75%); abaixo disso o analista fica "sem nota" (dados insuficientes) e não entra na posição.
  */
 type Ind = { k: string; nome: string; dica: string; peso: number; min: number; minRot: string }
 const INDS: Ind[] = [
@@ -16,9 +17,9 @@ const INDS: Ind[] = [
   { k: 'chamados', nome: 'Chamados da carteira no prazo', dica: '1 − chamados fora do prazo ÷ chamados da carteira no período.', peso: 20, min: 5, minRot: 'chamados mín.' },
   { k: 'jornada', nome: 'Jornada registrada', dica: 'Dias úteis com jornada registrada ÷ dias úteis do período.', peso: 20, min: 3, minRot: 'dias úteis mín.' },
 ]
-type Cfg = { peso: Record<string, number>; meta: Record<string, number | null>; piso: Record<string, number | null>; min: Record<string, number> }
+type Cfg = { cobMin: number; peso: Record<string, number>; meta: Record<string, number | null>; piso: Record<string, number | null>; min: Record<string, number> }
 const CHAVE = 'ranking_analistas_cfg_v1'
-const padrao = (): Cfg => ({ peso: Object.fromEntries(INDS.map((i) => [i.k, i.peso])), meta: Object.fromEntries(INDS.map((i) => [i.k, null])), piso: Object.fromEntries(INDS.map((i) => [i.k, null])), min: Object.fromEntries(INDS.map((i) => [i.k, i.min])) })
+const padrao = (): Cfg => ({ cobMin: 75, peso: Object.fromEntries(INDS.map((i) => [i.k, i.peso])), meta: Object.fromEntries(INDS.map((i) => [i.k, null])), piso: Object.fromEntries(INDS.map((i) => [i.k, null])), min: Object.fromEntries(INDS.map((i) => [i.k, i.min])) })
 const ler = (): Cfg => { try { const s = localStorage.getItem(CHAVE); return s ? { ...padrao(), ...JSON.parse(s) } : padrao() } catch { return padrao() } }
 const gravar = (c: Cfg) => { try { localStorage.setItem(CHAVE, JSON.stringify(c)) } catch { /* sem armazenamento */ } }
 
@@ -69,15 +70,18 @@ export default function CockpitRanking({ resumo, csat }: { resumo: Resumo[]; csa
       const soma = usados.reduce((a, i) => a + cfg.peso[i.k], 0)
       const nota = soma > 0 ? usados.reduce((a, i) => a + pts[i.k]! * cfg.peso[i.k], 0) / soma : null
       const cobertura = INDS.reduce((a, i) => a + cfg.peso[i.k], 0) ? soma / INDS.reduce((a, i) => a + cfg.peso[i.k], 0) : 0
-      return { ...d, pts, nota, cobertura }
+      const nota2 = nota !== null && cobertura * 100 + 1e-9 >= cfg.cobMin ? nota : null
+      return { ...d, pts, nota: nota2, notaBruta: nota, cobertura }
     })
     return lin.sort((a, b) => (b.nota ?? -1) - (a.nota ?? -1) || a.r.nome.localeCompare(b.r.nome))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dados, cfg, media])
 
+  const medidos = ranking.filter((l) => l.nota !== null)
   const somaPesos = INDS.reduce((a, i) => a + (cfg.peso[i.k] || 0), 0)
   const setPeso = (k: string, v: number) => salvar({ ...cfg, peso: { ...cfg.peso, [k]: Math.max(0, v || 0) } })
   const setLim = (t: 'meta' | 'piso', k: string, s: string) => salvar({ ...cfg, [t]: { ...cfg[t], [k]: s.trim() === '' ? null : Math.max(0, Math.min(100, +s.replace(',', '.') || 0)) } })
+  const setCob = (v: number) => salvar({ ...cfg, cobMin: Math.max(0, Math.min(100, v || 0)) })
   const setMin = (k: string, v: number) => salvar({ ...cfg, min: { ...cfg.min, [k]: Math.max(0, v || 0) } })
   const corNota = (n: number | null) => (n === null ? '#94a3b8' : n >= 80 ? '#16a34a' : n >= 50 ? '#d97706' : '#dc2626')
 
@@ -86,7 +90,7 @@ export default function CockpitRanking({ resumo, csat }: { resumo: Resumo[]; csa
     <div className="space-y-4">
       <Card>
         <h2 className="text-base font-bold" style={{ color: C.navy }}>Ranking de analistas</h2>
-        <p className="mt-1 text-sm text-slate-500">Nota de 0 a 100 no período selecionado. Cada indicador vale 0 no piso e 100 na meta; a nota é a média ponderada. Guardiões não entram. Por padrão a meta é a média atual da equipe, então quem está na média ou acima do indicador fecha 100 nele.</p>
+        <p className="mt-1 text-sm text-slate-500">Nota de 0 a 100 no período selecionado. Cada indicador vale 0 no piso e 100 na meta; a nota é a média ponderada. Guardiões não entram. Quem tem menos de {cfg.cobMin}% dos pesos medidos fica “sem nota” (dados insuficientes). Por padrão a meta é a média atual da equipe, então quem está na média ou acima do indicador fecha 100 nele.</p>
         <div className="mt-3 overflow-x-auto">
           <table className="w-full min-w-[720px] text-sm">
             <thead><tr className="border-b border-linha text-left text-xs text-slate-500">
@@ -97,8 +101,8 @@ export default function CockpitRanking({ resumo, csat }: { resumo: Resumo[]; csa
               {ranking.map((l, pos) => (
                 <tr key={l.r.id} className="border-b border-linha/60">
                   <td className="py-2 pr-2 tabular-nums text-slate-500">{l.nota === null ? '—' : pos + 1}</td>
-                  <td className="pr-2 font-medium" style={{ color: C.navy }}>{l.r.nome}{l.cobertura < 1 && l.nota !== null && <span className="ml-2 text-[11px] font-normal text-amber-600" title="Algum indicador ficou sem amostra mínima e saiu da conta; o peso foi redistribuído.">{Math.round(l.cobertura * 100)}% dos pesos</span>}</td>
-                  <td className="pr-2 text-right text-base font-bold tabular-nums" style={{ color: corNota(l.nota) }}>{l.nota === null ? '—' : Math.round(l.nota)}</td>
+                  <td className="pr-2 font-medium" style={{ color: C.navy }}>{l.r.nome}{l.cobertura < 1 && <span className={'ml-2 text-[11px] font-normal ' + (l.nota === null ? 'text-red-600' : 'text-amber-600')} title={l.nota === null ? `Só ${Math.round(l.cobertura * 100)}% dos pesos tinham dados; o mínimo para gerar nota é ${cfg.cobMin}%.` : 'Algum indicador ficou sem amostra mínima e saiu da conta; o peso foi redistribuído.'}>{Math.round(l.cobertura * 100)}% dos pesos</span>}</td>
+                  <td className="pr-2 text-right text-base font-bold tabular-nums" style={{ color: corNota(l.nota) }}>{l.nota === null ? <span className="text-xs font-normal" title="Dados insuficientes para gerar nota">sem nota</span> : Math.round(l.nota)}</td>
                   {INDS.map((i) => (
                     <td key={i.k} className="px-2 text-right tabular-nums" title={`${l.v[i.k].n} ${i.minRot.replace(' mín.', '')} no período`}>
                       {fp(l.v[i.k].valor)}<span className="block text-[11px] text-slate-400">{l.pts[i.k] === null ? 'sem amostra' : Math.round(l.pts[i.k]!) + ' pts'}</span>
@@ -132,6 +136,9 @@ export default function CockpitRanking({ resumo, csat }: { resumo: Resumo[]; csa
             </tbody>
           </table>
         </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-sm"><label htmlFor="cobmin" className="text-slate-700">Cobertura mínima para ter nota (% dos pesos medidos)</label>
+          <input id="cobmin" className={inp + ' !w-20'} type="number" min={0} max={100} value={cfg.cobMin} onChange={(e) => setCob(+e.target.value)} />
+          <span className="text-xs text-slate-500">{medidos.length} de {ranking.length} analistas com nota</span></div>
         <p className="mt-2 text-xs text-slate-500">Soma dos pesos: <b style={{ color: somaPesos === 100 ? '#16a34a' : '#d97706' }}>{somaPesos}</b>{somaPesos !== 100 && ' (a nota usa os pesos proporcionalmente, mesmo que não somem 100)'} · campos de meta e piso em branco usam o padrão (valor em cinza). </p>
         <button className="mt-2 text-xs text-slate-500 underline" onClick={() => salvar(padrao())}>Voltar ao padrão</button>
       </Card>
