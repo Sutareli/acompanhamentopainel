@@ -18,7 +18,7 @@ const INDS: Ind[] = [
   { k: 'jornada', nome: 'Jornada registrada', dica: 'Dias úteis com jornada registrada ÷ dias úteis do período.', peso: 15, min: 3, minRot: 'dias úteis mín.' },
 ]
 type Cfg = { cobMin: number; peso: Record<string, number>; meta: Record<string, number | null>; piso: Record<string, number | null>; min: Record<string, number> }
-const CHAVE = 'ranking_analistas_cfg_v2'
+const CHAVE = 'ranking_analistas_cfg_v3'
 const padrao = (): Cfg => ({ cobMin: 75, peso: Object.fromEntries(INDS.map((i) => [i.k, i.peso])), meta: Object.fromEntries(INDS.map((i) => [i.k, null])), piso: Object.fromEntries(INDS.map((i) => [i.k, null])), min: Object.fromEntries(INDS.map((i) => [i.k, i.min])) })
 const ler = (): Cfg => { try { const s = localStorage.getItem(CHAVE); return s ? { ...padrao(), ...JSON.parse(s) } : padrao() } catch { return padrao() } }
 const gravar = (c: Cfg) => { try { localStorage.setItem(CHAVE, JSON.stringify(c)) } catch { /* sem armazenamento */ } }
