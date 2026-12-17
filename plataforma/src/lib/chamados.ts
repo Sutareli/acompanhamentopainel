@@ -7,6 +7,7 @@ export interface Chamado {
   // Campos do cadastro pela plataforma (migração 046); ficam vazios nos chamados importados da planilha
   origem?: 'importado' | 'app'; responsavel_criacao?: string | null; descricao_sinalizacao?: string | null; visao_impacto?: string | null; impacto_uso?: string | null
   tratativa?: string | null; ticket?: string | null; observacao?: string | null; data_inicio?: string | null; sla_gerado?: string | null; data_fim?: string | null
+  planilha?: Record<string, string> | null
   dias_tratativa?: number | null; chamado_anterior?: string | null; expurgado?: boolean; justificativa_expurgo?: string | null; criado_por?: string | null
 }
 export const STATUS_CHAMADO = ['1 - A iniciar', '2 - Em andamento', '3 - Concluído', '4 - Suspenso', '5 - Cancelado', '6 - Improcedente']
@@ -120,6 +121,7 @@ export function lerBase(text: string): Leitura {
       site: clean(g(r, 'site')), status: clean(g(r, 'status')),
       responsavel: clean(g(r, 'responsavel')), empresa_responsavel: clean(g(r, 'empresaresponsavel')), responsavel_rocco: clean(g(r, 'responsavelrocco')), fase: clean(g(r, 'fase')),
       prazo: prazoRaw === 'dentro do prazo' ? 'Dentro do prazo' : prazoRaw === 'fora do prazo' ? 'Fora do prazo' : null,
+      planilha: extrasPlanilha(r, g),
       reincidente: 'reincidente' in idx ? (reincRaw === '' ? null : reincRaw === 'sim') : null,
     })
   }
@@ -132,6 +134,17 @@ export function lerBase(text: string): Leitura {
   if (ignoradas) avisos.push(`${ignoradas} linha(s) sem data válida foram ignoradas.`)
   if (semRef) avisos.push(`${semRef} linha(s) com MÊS_REF/DIA inválidos usaram a data de identificação.`)
   return { rows, ignoradas, avisos, erro: rows.length ? null : 'Nenhuma linha com data válida foi encontrada.' }
+}
+
+/** Colunas da planilha que o painel não usa nos gráficos; guardadas à parte para a exportação completa da base. */
+const EXTRAS: [string, string][] = [['solicitante', 'solicitante'], ['descricaodosintoma', 'descricao'], ['ambientesquedeveaplicado', 'ambientes'], ['priorizacao', 'priorizacao'], ['datainicio', 'data_inicio'], ['ticket', 'ticket'], ['expurgo', 'expurgo'], ['datafim', 'data_fim'], ['laboratoriorocco', 'laboratorio'], ['statusreal', 'status_real'], ['sysaidid', 'sysaid_id']]
+function extrasPlanilha(r: string[], g: (r: string[], k: string) => string | undefined): Record<string, string> | null {
+  const o: Record<string, string> = {}
+  for (const [col, chave] of EXTRAS) {
+    const v = clean(g(r, col)); if (!v) continue
+    o[chave] = chave === 'data_inicio' || chave === 'data_fim' ? parseData(v) || v : v
+  }
+  return Object.keys(o).length ? o : null
 }
 
 // ---------------- agregações ----------------
