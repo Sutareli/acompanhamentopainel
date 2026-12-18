@@ -1,3 +1,4 @@
+import { lerTudo } from '../lib/paginar'
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { Melhoria, melhoriaVencida, vencida } from '../lib/backlog'
@@ -19,8 +20,8 @@ export default function Atencao({ onNavigate }: { onNavigate: (p: string) => voi
   useEffect(() => {
     ;(async () => {
       const [a, b, c] = await Promise.all([
-        supabase.from('backlog_melhorias').select('*'),
-        supabase.from('microdeliveries').select('id,demanda,tipo_projeto,data_target,quantidade,concluido,cancelado,responsavel_id').lt('data_target', hoje),
+        lerTudo<Melhoria>((de, ate) => supabase.from('backlog_melhorias').select('*').order('id').range(de, ate)),
+        lerTudo<Micro>((de, ate) => supabase.from('microdeliveries').select('id,demanda,tipo_projeto,data_target,quantidade,concluido,cancelado,responsavel_id').lt('data_target', hoje).order('id').range(de, ate)),
         supabase.from('profiles').select('id,nome'),
       ])
       if (a.error || b.error) return setErr('Não foi possível carregar: ' + (a.error?.message || b.error?.message))
