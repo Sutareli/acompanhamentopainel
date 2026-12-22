@@ -13,10 +13,10 @@ import '../ranking/ranking.css'
  */
 const R = Math.round
 const f1 = (v: number) => String(R(v * 10) / 10).replace('.', ',')
-const sinal = (v: number) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v)
-const pt = (v: number) => (Math.abs(v) === 1 ? 'ponto' : 'pontos')
-const img = (n: string) => `/ranking/${n}.webp`
-const cap = (s: string) => s[0].toUpperCase() + s.slice(1)
+export const sinal = (v: number) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v)
+export const pt = (v: number) => (Math.abs(v) === 1 ? 'ponto' : 'pontos')
+export const img = (n: string) => `/ranking/${n}.webp`
+export const cap = (s: string) => s[0].toUpperCase() + s.slice(1)
 /** Quem lidera segura o troféu; os demais, a pose do próprio nível. */
 const pose = (l: Linha, i: number) => img(i === 0 ? 'trofeu' : l.nota === null ? 'feliz' : nivel(l.nota).img)
 
@@ -159,7 +159,8 @@ export default function CockpitRanking() {
       {fora.map((l) => (
         <article className="li" key={l.id}><div className="ln">
           <span className="pos">–</span><span className="av"><img src={img('feliz')} alt="" /></span>
-          <span className="nm"><b>{l.nome}</b><span>Ainda sem nota</span></span><span className="sn">{faltas(l, regra, por).join(' ')}</span>
+          <span className="nm"><b>{l.nome}</b><span>{l.nota === null ? 'Sem nota geral' : nivel(l.nota).nome}</span></span><span className="sn">{faltas(l, regra, por).join(' ')}</span>
+          <span className="nt off">–</span><span className="dl">{por ? 'Sem medição' : 'Sem nota'}</span>
         </div></article>))}
 
       <div className="nv">{NIVEIS.map((n) => <div key={n.nome}><img src={img(n.img)} alt="" /><p><b>{n.nome}</b><span>{n.faixa}</span></p></div>)}</div>
@@ -168,7 +169,7 @@ export default function CockpitRanking() {
   )
 }
 
-function Detalhe({ l, a, linhas, regra, fechado }: { l: Linha; a?: Linha; linhas: Linha[]; regra: Regra; fechado: boolean }) {
+export function Detalhe({ l, a, linhas, regra, fechado }: { l: Linha; a?: Linha; linhas: Linha[]; regra: Regra; fechado: boolean }) {
   const passos = fechado ? [] : proximosPassos(l, linhas, regra)
   return (
     <div className="dt">
