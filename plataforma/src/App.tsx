@@ -7,6 +7,7 @@ import { ConfirmarLink, Login, SetPassword } from './auth/Login'
 import { configured } from './lib/supabase'
 import { btnG, Card, Msg } from './components/ui'
 import Painel from './pages/Painel'
+import TodoUnificado from './pages/TodoUnificado'
 import Melhorias from './pages/Melhorias'
 import Atas from './pages/Atas'
 import Microentregas from './pages/Microentregas'
@@ -38,6 +39,7 @@ import { AvisoCapacidade } from './components/AvisoCapacidade'
 import PostIt from './components/PostIt'
 import Novidades, { abrirNovidades } from './components/Novidades'
 import { EscolherVerComo, FaixaVerComo } from './components/VerComo'
+import { useCarregarChave } from './lib/chaveTodo'
 import { useContagemIdeias } from './lib/caixaIdeias'
 import { canAdmin, canSeeAdmin, canViewAll, PERFIL_LABEL } from './lib/rules'
 
@@ -55,7 +57,6 @@ const ABAS: Record<string, [string, string][]> = {
   historico: [['historico', 'Histórico'], ['lixeira', 'Lixeira']],
 }
 const PRINCIPAL_DA_ABA: Record<string, string> = { projetos_rocco: 'projetos', pareto: 'backlog', lixeira: 'historico' }
-const itemDoMenu = (k: string) => PRINCIPAL_DA_ABA[k] || k
 
 /** Agrupa o menu: uma folga entre grupos (rotina pessoal · equipe · chamados e melhorias · administração). */
 const grupoMenu = (k: string) => (['atencao'].includes(k) ? 0 : ['equipe', 'cockpit', 'fixas', 'umaum', 'minhajornada', 'acessos', 'semanal', 'metas', 'cadmetas', 'csat', 'saude'].includes(k) ? 2 : ['projetos', 'melhorias', 'backlog'].includes(k) ? 3 : k === 'importar' ? 4 : 1)
@@ -69,6 +70,7 @@ export default function App() {
   useRegistrarAcesso(!!profile)   // marca o dia como "acessou" (visão Acesso da equipe)
   useFeriados(!!profile)   // carrega os feriados do SLA e re-renderiza quando chegam
   const ideias = useContagemIdeias(!!profile)   // Caixa de ideias (post-it): contador no menu To do diário
+  const chave = useCarregarChave(profile?.id)   // To do unificado (migração 066): liga a lista única ou volta para To do + Atividades
   // Tela cheia (Status Rocco, Validação de metas…): o menu lateral some; o botão "☰ Menu" abre o menu por cima sem sair da tela cheia,
   // para navegar a outro módulo e voltar (o Status Rocco reabre na mesma reunião e no mesmo tópico).
   const [telaCheia, setTelaCheia] = useState(false); const [menuFlutuante, setMenuFlutuante] = useState(false)
@@ -92,7 +94,7 @@ export default function App() {
       </div>
     )
   }
-  if (loading) return <div className="flex min-h-screen items-center justify-center text-slate-500">Carregando…</div>
+  if (loading || (profile && !chave.pronto)) return <div className="flex min-h-screen items-center justify-center text-slate-500">Carregando…</div>
   if (pendingLink) return <ConfirmarLink />
   if (!session) return <Login />
   if (needsPassword) return <SetPassword />
@@ -118,10 +120,13 @@ export default function App() {
   const veMetas = viewer || soMetas || !!profile.edita_metas
   const ITEM_METAS: [string, string, string] = ['cadmetas', '', 'Cadastro de metas']
   const page = soMetas ? 'cadmetas' : pg ?? (diretor ? 'projetos' : viewer && MOSTRAR_ATENCAO ? 'atencao' : 'painel')
+  const unificado = chave.ativo && !soMetas
+  const itemDoMenu = (k: string) => (unificado && k === 'micro' ? 'painel' : PRINCIPAL_DA_ABA[k] || k)   // na lista única, "Atividades" é a Visão geral do To do
+  const doMenu = unificado ? ITEMS.filter(([k]) => k !== 'micro').map((i): [string, string, string] => (i[0] === 'painel' ? ['painel', '', 'To do'] : i)) : ITEMS
   const todos: [string, string, string][] = soMetas ? [ITEM_METAS] : viewer
-    ? [...(MOSTRAR_ATENCAO ? [['atencao', '', 'Atenção'] as [string, string, string]] : []), ...ITEMS, ['equipe', '', canSeeAdmin(profile.perfil) ? 'Gestão da equipe' : 'Visão consolidada'], ['cockpit', '', 'Cockpit'], ...(gestor1a1 ? [['umaum', '', 'Jornada 1:1'] as [string, string, string]] : []), ...(canSeeAdmin(profile.perfil) ? [['acessos', '', 'Acesso da equipe'] as [string, string, string]] : []), ...(canSeeAdmin(profile.perfil) ? [['semanal', '', 'Status Rocco'] as [string, string, string]] : []), ...(canViewAll(profile.perfil) ? [...(MOSTRAR_VALIDACAO_METAS ? [['metas', '', 'Validação de metas'] as [string, string, string]] : []), ITEM_METAS] : []), ['csat', '', 'C-SAT Rocco'], ['saude', '', 'Índice de Saúde'], ...BACKLOG_ITEMS, ...(canSeeAdmin(profile.perfil) ? IMPORT_ITEM : [])]
-    : [...ITEMS.filter(([k]) => k !== 'config'), ...(profile.perfil === 'analista' ? [['cockpit', '', profile.lidera_guardioes ? 'Cockpit e guardiões' : 'Meu cockpit'] as [string, string, string], ...(lider ? [['fixas', '', 'Atividades dos guardiões'] as [string, string, string]] : []), ['minhajornada', '', 'Minha jornada 1:1'] as [string, string, string], ['csat', '', 'C-SAT Rocco'] as [string, string, string], ['saude', '', 'Índice de Saúde'] as [string, string, string]] : []), ...(profile.edita_metas ? [ITEM_METAS] : []), ...BACKLOG_ITEMS]   // Analistas e Guardiões não veem Configurações
-  const PRINCIPAIS_DIRETOR = ['projetos', 'micro', 'melhorias', 'backlog', 'csat', 'saude']
+    ? [...(MOSTRAR_ATENCAO ? [['atencao', '', 'Atenção'] as [string, string, string]] : []), ...doMenu, ['equipe', '', canSeeAdmin(profile.perfil) ? 'Gestão da equipe' : 'Visão consolidada'], ['cockpit', '', 'Cockpit'], ...(gestor1a1 ? [['umaum', '', 'Jornada 1:1'] as [string, string, string]] : []), ...(canSeeAdmin(profile.perfil) ? [['acessos', '', 'Acesso da equipe'] as [string, string, string]] : []), ...(canSeeAdmin(profile.perfil) ? [['semanal', '', 'Status Rocco'] as [string, string, string]] : []), ...(canViewAll(profile.perfil) ? [...(MOSTRAR_VALIDACAO_METAS ? [['metas', '', 'Validação de metas'] as [string, string, string]] : []), ITEM_METAS] : []), ['csat', '', 'C-SAT Rocco'], ['saude', '', 'Índice de Saúde'], ...BACKLOG_ITEMS, ...(canSeeAdmin(profile.perfil) ? IMPORT_ITEM : [])]
+    : [...doMenu.filter(([k]) => k !== 'config'), ...(profile.perfil === 'analista' ? [['cockpit', '', profile.lidera_guardioes ? 'Cockpit e guardiões' : 'Meu cockpit'] as [string, string, string], ...(lider ? [['fixas', '', 'Atividades dos guardiões'] as [string, string, string]] : []), ['minhajornada', '', 'Minha jornada 1:1'] as [string, string, string], ['csat', '', 'C-SAT Rocco'] as [string, string, string], ['saude', '', 'Índice de Saúde'] as [string, string, string]] : []), ...(profile.edita_metas ? [ITEM_METAS] : []), ...BACKLOG_ITEMS]   // Analistas e Guardiões não veem Configurações
+  const PRINCIPAIS_DIRETOR = ['projetos', unificado ? 'painel' : 'micro', 'melhorias', 'backlog', 'csat', 'saude']
   const principais = diretor ? PRINCIPAIS_DIRETOR.map((k) => todos.find(([x]) => x === k)!).filter(Boolean) : todos
   const demais: [string, string, string][] = diretor ? [...todos.filter(([k]) => !PRINCIPAIS_DIRETOR.includes(k)), ['seguranca', '', 'Segurança']] : []
   const demaisAberto = diretor && (abreDemais || demais.some(([k]) => k === itemDoMenu(pg || '')))
@@ -228,9 +233,9 @@ export default function App() {
         {canAdmin(profile.perfil) && <AvisoCapacidade />}
         {view === 'atencao' && viewer && MOSTRAR_ATENCAO && <Atencao onNavigate={setPage} />}
         {ABAS[itemDoMenu(view)] && <AbasTela abas={ABAS[itemDoMenu(view)]} atual={view} onTrocar={setPage} />}
-        {view === 'painel' && <Painel onNavigate={setPage} />}
+        {unificado ? (view === 'painel' || view === 'micro') && <TodoUnificado key={profile.id} onNavigate={setPage} telaInicial={view === 'micro' ? 'geral' : 'lista'} /> : view === 'painel' && <Painel onNavigate={setPage} />}
         {view === 'atas' && <Atas />}
-        {view === 'micro' && <Microentregas somenteAtividades />}
+        {view === 'micro' && !unificado && <Microentregas somenteAtividades />}
         {view === 'projetos' && <Projetos key="time" escopo="time" />}
         {view === 'projetos_rocco' && <Projetos key="rocco" escopo="rocco" />}
         {view === 'fixas' && lider && (

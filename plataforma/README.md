@@ -554,3 +554,11 @@ Etapa 1: `src/csat/nativo/base.ts` calcula em código as ~50 colunas calculadas 
 - Etapa 2 (Bloco A): aba **Painel (novo)** em C-SAT Rocco — filtros, cartões de Performance e Executiva (total, C-SAT, nota média, % negativas, respondentes únicos, variação semanal e significância) e destaques de comentários, calculados em `src/csat/nativo/painel.ts`. **✓ Conferir cálculo novo** agora também compara esses valores com o Painel atual, usando os mesmos filtros.
 - Etapa 2 (Bloco B): o Painel (novo) agora tem, por perfil, **Distribuição das notas**, **Satisfação por motivo avaliado** e **Evolução da satisfação** (últimas 12 semanas), em `src/csat/ui/GraficosNovos.tsx`. A conferência compara também os dados desses gráficos com os do Painel atual.
 - Etapa 2 (Bloco C): o Painel (novo) ganhou o **Pareto dos problemas relatados** (com a base e "incluir sem detalhe" escolhidos na própria tela) e a **Visão comparativa mês × mês** (evolução mensal, motivos, pontos de melhoria, C-SAT e % de negativas por site, temas e comentários que pedem ação). A conferência cobre todos esses valores.
+
+## To do unificado: To do + Atividades em uma lista só (migração 066)
+- **O que muda:** o To do deixa de ter blocos e a tela *Atividades* vira a **Visão geral** dentro dele. A entrega é o próprio registro de Atividades (`microdeliveries`, tipo `micro`) e a linha do dia (`daily_tasks.micro_id`) aponta para ela, então ninguém digita duas vezes. Tarefa avulsa conta como entrega; repetida e fixa são rotina.
+- **Quem vê:** com a lista única ligada, cada pessoa vê só as próprias atividades (gestores veem todas; a líder vê as dos guardiões). Projetos seguem abertos a todos.
+- **Chave:** *Configurações → To do e Atividades em uma lista só*: desligada, só para quem está testando ou para todo o time. A migração nasce **desligada**: aplicar o SQL e publicar o código não muda nada para ninguém.
+- **Voltar:** o botão *Voltar para a versão anterior* traz de volta o To do com blocos e a tela Atividades, sem apagar registro. Para retirar também gatilhos e regras do banco, rode `supabase/066_reverter.sql`.
+- **Ordem de publicação:** 1) rodar `066_todo_unificado.sql`; 2) publicar o código; 3) ligar para teste; 4) ligar para o time.
+- **Testes:** `tests/lista-unica.test.ts` e `tests/sql/066_testes.sql` (este precisa de um Postgres de teste com as migrações até a 066).

@@ -6,7 +6,10 @@ import { avisarMudanca, Ideia, listarIdeias } from '../lib/caixaIdeias'
 interface BlocoMin { id: string; numero: number; nome: string; daily_tasks: { ordem: number; grupo: string | null }[] }
 
 /** Caixa de ideias do To do diário: o que foi anotado no post-it espera aqui até ir para um bloco do dia ou para outra data. */
-export default function CaixaIdeias({ uid, blocos, onMudou }: { uid: string; blocos: BlocoMin[]; onMudou: () => void }) {
+export default function CaixaIdeias({ uid, blocos, onMudou, onMandar }: {
+  uid: string; blocos: BlocoMin[]; onMudou: () => void
+  onMandar?: (texto: string, data: string) => Promise<string | null>   // To do unificado: sem blocos, a ideia vira tarefa na data escolhida (devolve o erro, se houver)
+}) {
   const [ideias, setIdeias] = useState<Ideia[]>([])
   const [err, setErr] = useState('')
   const [outroDia, setOutroDia] = useState<Record<string, { data: string; bloco: number }>>({})
@@ -33,6 +36,7 @@ export default function CaixaIdeias({ uid, blocos, onMudou }: { uid: string; blo
   }
   async function paraData(i: Ideia) {
     const o = outroDia[i.id]; if (!o?.data || o.data < amanha) { setErr('Escolha uma data a partir de amanhã.'); return }
+    if (onMandar) { await feito(i.id, await onMandar(i.texto, o.data)); return }
     const r = await supabase.from('atividades_futuras').insert({ user_id: uid, bloco_numero: o.bloco, data_alvo: o.data, descricao: i.texto })
     await feito(i.id, r.error?.message)
     setOutroDia(({ [i.id]: _x, ...resto }) => resto)
@@ -48,7 +52,7 @@ export default function CaixaIdeias({ uid, blocos, onMudou }: { uid: string; blo
     <section className="rounded-lg border border-amber-200 bg-[#FFFBE6] p-4 shadow-sm">
       <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="font-semibold text-amber-950">📝 Caixa de ideias <span className="ml-1 rounded-full bg-amber-200 px-2 py-0.5 text-xs text-amber-900">{ideias.length}</span></h2>
-        <span className="text-xs text-amber-900/70">Anotadas no post-it (Alt+N). Mande cada uma para um bloco de hoje ou para outro dia.</span>
+        <span className="text-xs text-amber-900/70">Anotadas no post-it (Alt+N). {onMandar ? 'Mande cada uma para a lista de hoje ou para outro dia.' : 'Mande cada uma para um bloco de hoje ou para outro dia.'}</span>
       </div>
       {err && <p className="mb-2 text-xs text-red-700">{err}</p>}
       <ul className="space-y-2">
@@ -64,6 +68,7 @@ export default function CaixaIdeias({ uid, blocos, onMudou }: { uid: string; blo
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-1.5">
                 <span className="text-[11px] font-semibold text-slate-500">Mandar para:</span>
+                {onMandar && <button onClick={async () => feito(i.id, await onMandar(i.texto, todayStr()))} className="rounded-full border border-slate-300 bg-white px-2.5 py-0.5 text-xs text-ink hover:bg-slate-50">Hoje</button>}
                 {blocos.map((b) => (
                   <button key={b.id} onClick={() => paraBloco(i, b)} title={`Adicionar ao bloco ${b.numero}. ${b.nome} de hoje`}
                     className="rounded-full border bg-white px-2.5 py-0.5 text-xs text-ink hover:bg-slate-50" style={{ borderColor: BLOCK_COLORS[b.numero - 1] }}>
@@ -75,9 +80,9 @@ export default function CaixaIdeias({ uid, blocos, onMudou }: { uid: string; blo
                 ) : (
                   <span className="flex flex-wrap items-center gap-1.5 rounded-full border border-slate-300 bg-white px-2 py-0.5 text-xs">
                     <input type="date" min={amanha} value={o.data} onChange={(e) => setOutroDia((m) => ({ ...m, [i.id]: { ...o, data: e.target.value } }))} className="bg-transparent text-xs" aria-label="Data" />
-                    <select value={o.bloco} onChange={(e) => setOutroDia((m) => ({ ...m, [i.id]: { ...o, bloco: +e.target.value } }))} className="bg-transparent text-xs" aria-label="Bloco">
+                    {!onMandar && <select value={o.bloco} onChange={(e) => setOutroDia((m) => ({ ...m, [i.id]: { ...o, bloco: +e.target.value } }))} className="bg-transparent text-xs" aria-label="Bloco">
                       {blocos.map((b) => <option key={b.numero} value={b.numero}>{b.numero}. {b.nome}</option>)}
-                    </select>
+                    </select>}
                     <button className="rounded-full bg-[#26294f] px-2 py-0.5 font-semibold text-white" onClick={() => paraData(i)}>Agendar</button>
                     <button className="px-1 text-slate-400 hover:text-ink" onClick={() => setOutroDia(({ [i.id]: _x, ...resto }) => resto)} aria-label="Cancelar">×</button>
                   </span>

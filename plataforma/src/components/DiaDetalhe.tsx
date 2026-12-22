@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { useChaveTodo } from '../lib/chaveTodo'
 import { chk, fmtMin, fmtSec, hhmm } from '../lib/rules'
 import { Chip, Empty, Msg } from './ui'
 
@@ -10,6 +11,7 @@ import { Chip, Empty, Msg } from './ui'
 export default function DiaDetalhe({ userId, date }: { userId: string; date: string }) {
   const [det, setDet] = useState<any>(null)
   const [err, setErr] = useState('')
+  const unificado = useChaveTodo().ativo
 
   useEffect(() => {
     let off = false
@@ -28,6 +30,17 @@ export default function DiaDetalhe({ userId, date }: { userId: string; date: str
   if (err) return <Msg kind="erro">{err}</Msg>
   if (!det) return <p className="py-6 text-center text-sm text-slate-500">Carregando…</p>
   if (det.none) return <Empty>Sem registro nesta data.</Empty>
+
+  if (unificado) {   // lista única: o dia sem a divisão em blocos
+    const t = det.blocks.flatMap((b: any) => b.daily_tasks).sort((x: any, y: any) => Number(y.concluida) - Number(x.concluida) || String(x.concluida_em || '').localeCompare(String(y.concluida_em || '')) || x.ordem - y.ordem)
+    if (!t.length) return <Empty>Nenhuma tarefa nesta data.</Empty>
+    return (
+      <div className="rounded-xl border border-slate-200 p-3 text-sm">
+        <div className="mb-2"><Chip color="#4f46b5">{t.filter((x: any) => x.concluida).length}/{t.length} tarefas</Chip></div>
+        <ul className="ml-1 space-y-0.5">{t.map((x: any) => <li key={x.id} className={x.concluida ? 'text-green-700' : 'text-slate-500'}>{x.concluida ? '✔' : '☐'} {x.descricao}{x.concluida && x.concluida_em ? ` (${hhmm(x.concluida_em)})` : ''}</li>)}</ul>
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-3 text-sm">

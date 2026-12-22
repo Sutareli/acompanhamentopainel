@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthContext'
+import { useChaveTodo } from '../lib/chaveTodo'
 import { addDays, DEFAULT_BLOCKS, fmtDate, todayStr } from '../lib/rules'
 import { btnG, btnP, btnSm, Card, Chip, Empty, Field, inp, Modal, Msg } from '../components/ui'
 import { confirmar } from '../components/Confirm'
@@ -21,6 +22,7 @@ export default function AtividadesFixas({ somenteLeitura = false, soGuardioes = 
   const [regs, setRegs] = useState<Reg[]>([])
   const [err, setErr] = useState(''); const [ok, setOk] = useState('')
   const [quem, setQuem] = useState('')            // id da pessoa, ou 'todos'
+  const unificado = useChaveTodo().ativo   // lista única: a pessoa não vê blocos
   const [desc, setDesc] = useState(''); const [bloco, setBloco] = useState(1)
   const [dias, setDias] = useState<number[]>([1, 2, 3, 4, 5])
   const [ini, setIni] = useState(todayStr()); const [fim, setFim] = useState('')
@@ -97,7 +99,7 @@ export default function AtividadesFixas({ somenteLeitura = false, soGuardioes = 
       {ok && <Msg kind="ok">{ok}</Msg>}
       {!somenteLeitura && <Card>
         <h2 className="mb-1 font-semibold text-ink">Nova atividade fixa</h2>
-        <p className="mb-3 text-sm text-slate-500">Aparece no To do diário da pessoa, no bloco escolhido e nos dias marcados. Ela só consegue marcar como feita; não edita, não move e não exclui.</p>
+        <p className="mb-3 text-sm text-slate-500">Aparece no To do da pessoa{unificado ? '' : ', no bloco escolhido e'} nos dias marcados. Ela só consegue marcar como feita; não edita, não move e não exclui.</p>
         <div className="grid gap-3 md:grid-cols-4">
           <Field label="Para quem" className="md:col-span-1">
             <select className={inp} value={quem} onChange={(e) => setQuem(e.target.value)}>
@@ -107,7 +109,7 @@ export default function AtividadesFixas({ somenteLeitura = false, soGuardioes = 
             </select>
           </Field>
           <Field label="Atividade" className="md:col-span-2"><input className={inp} maxLength={300} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Ex.: Conferir fila de chamados antes das 10h" onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); adicionar() } }} /></Field>
-          <Field label="Bloco do dia"><select className={inp} value={bloco} onChange={(e) => setBloco(Number(e.target.value))}>{DEFAULT_BLOCKS.map((b, i) => <option key={i} value={i + 1}>{i + 1}. {b.nome}</option>)}</select></Field>
+          {!unificado && <Field label="Bloco do dia"><select className={inp} value={bloco} onChange={(e) => setBloco(Number(e.target.value))}>{DEFAULT_BLOCKS.map((b, i) => <option key={i} value={i + 1}>{i + 1}. {b.nome}</option>)}</select></Field>}
         </div>
         <div className="mt-3 flex flex-wrap items-end gap-4">
           <fieldset><legend className="mb-1 text-xs text-slate-600">Dias da semana</legend>
@@ -126,12 +128,12 @@ export default function AtividadesFixas({ somenteLeitura = false, soGuardioes = 
         <Card key={p.id} className="!p-0 overflow-x-auto">
           <h3 className="border-b border-linha px-5 py-3 font-semibold text-ink">{p.nome}</h3>
           <table className="w-full min-w-[720px] text-sm">
-            <thead><tr className="text-left text-xs text-slate-500"><th className="px-5 py-2 font-medium">Atividade</th><th className="font-medium">Bloco</th><th className="font-medium">Dias</th><th className="font-medium">Vigência</th><th className="font-medium">Hoje</th><th className="font-medium" title={`Feitas / registradas nos últimos ${JANELA} dias (só conta os dias em que a pessoa abriu o To do)`}>Últimos {JANELA} dias</th><th /></tr></thead>
+            <thead><tr className="text-left text-xs text-slate-500"><th className="px-5 py-2 font-medium">Atividade</th>{!unificado && <th className="font-medium">Bloco</th>}<th className="font-medium">Dias</th><th className="font-medium">Vigência</th><th className="font-medium">Hoje</th><th className="font-medium" title={`Feitas / registradas nos últimos ${JANELA} dias (só conta os dias em que a pessoa abriu o To do)`}>Últimos {JANELA} dias</th><th /></tr></thead>
             <tbody>
               {itens.map((f) => (
                 <tr key={f.id} className={'border-t border-linha ' + (f.ativa ? '' : 'text-slate-400')}>
                   <td className="px-5 py-2">{f.descricao}{!f.ativa && <span className="ml-2 text-xs">(pausada)</span>}</td>
-                  <td>{f.bloco_numero}. {DEFAULT_BLOCKS[f.bloco_numero - 1]?.nome}</td>
+                  {!unificado && <td>{f.bloco_numero}. {DEFAULT_BLOCKS[f.bloco_numero - 1]?.nome}</td>}
                   <td>{f.dias.length === 5 && f.dias.every((d) => d <= 5) ? 'Seg a sex' : DIAS.filter(([n]) => f.dias.includes(n)).map(([, l]) => l).join(', ')}</td>
                   <td>{fmtDate(f.data_inicio)}{f.data_fim ? ` a ${fmtDate(f.data_fim)}` : ' em diante'}</td>
                   <td>{situacaoHoje(f)}</td>
@@ -145,7 +147,7 @@ export default function AtividadesFixas({ somenteLeitura = false, soGuardioes = 
       {ed && (
         <Modal title="Editar atividade fixa" onClose={() => setEd(null)} wide>
           <div className="space-y-3">
-            <p className="text-sm text-slate-500">Atividade de <b>{pessoas.find((x) => x.id === ed.analista_id)?.nome || 'esta pessoa'}</b>. Texto, bloco e dias mudam no To do de hoje em diante (o que já foi feito em dias passados fica como está).</p>
+            <p className="text-sm text-slate-500">Atividade de <b>{pessoas.find((x) => x.id === ed.analista_id)?.nome || 'esta pessoa'}</b>. {unificado ? 'Texto e dias' : 'Texto, bloco e dias'} mudam no To do de hoje em diante (o que já foi feito em dias passados fica como está).</p>
             {irmas(ed).length > 0 && (
               <label className="flex items-start gap-2 rounded-md border border-linha bg-slate-50 p-3 text-sm text-ink">
                 <input type="checkbox" className="mt-0.5" checked={edTodos} onChange={(e) => setEdTodos(e.target.checked)} />
@@ -153,7 +155,7 @@ export default function AtividadesFixas({ somenteLeitura = false, soGuardioes = 
               </label>)}
             {err && <Msg kind="erro">{err}</Msg>}
             <Field label="Atividade"><input className={inp} maxLength={300} value={edDesc} onChange={(e) => setEdDesc(e.target.value)} autoFocus /></Field>
-            <Field label="Bloco do dia"><select className={inp} value={edBloco} onChange={(e) => setEdBloco(Number(e.target.value))}>{DEFAULT_BLOCKS.map((b, i) => <option key={i} value={i + 1}>{i + 1}. {b.nome}</option>)}</select></Field>
+            {!unificado && <Field label="Bloco do dia"><select className={inp} value={edBloco} onChange={(e) => setEdBloco(Number(e.target.value))}>{DEFAULT_BLOCKS.map((b, i) => <option key={i} value={i + 1}>{i + 1}. {b.nome}</option>)}</select></Field>}
             <fieldset><legend className="mb-1 text-xs text-slate-600">Recorrência (dias da semana)</legend>
               <div className="flex flex-wrap gap-1">{DIAS.map(([n, l]) => (
                 <button type="button" key={n} aria-pressed={edDias.includes(n)} onClick={() => setEdDias((d) => (d.includes(n) ? d.filter((x) => x !== n) : [...d, n].sort()))}

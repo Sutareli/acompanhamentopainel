@@ -26,7 +26,7 @@ export default function MencoesCard({ onNavigate }: { onNavigate?: (p: string) =
       setItens(r.data.map((c: any) => {
         const mel = (m.data || []).find((x: any) => x.id === c.entidade_id), ati = (a.data || []).find((x: any) => x.id === c.entidade_id)
         return { id: c.id, entidade: c.entidade, entidade_id: c.entidade_id, texto: c.texto, criado_em: c.criado_em, autor: (p.data || []).find((x: any) => x.id === c.autor_id)?.nome || 'Alguém',
-          titulo: mel?.melhoria || ati?.demanda || '(item removido)', pagina: c.entidade === 'atividade' ? 'micro' : mel?.tipo_backlog === 'correcao' ? 'backlog' : 'melhorias' }
+          titulo: mel?.melhoria || ati?.demanda || '(item removido ou de outra pessoa)', pagina: c.entidade === 'atividade' ? 'micro' : mel?.tipo_backlog === 'correcao' ? 'backlog' : 'melhorias' }
       }))
     })()
     return () => { vivo = false }

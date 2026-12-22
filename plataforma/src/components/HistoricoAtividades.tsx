@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { useChaveTodo } from '../lib/chaveTodo'
 import { addDays, download, fmtDate, hhmm, toCSV, todayStr } from '../lib/rules'
 import { btnG, Card, Chip, Empty, inp, Msg } from '../components/ui'
 
@@ -11,6 +12,7 @@ interface Ativ { data: string; bloco_numero: number | null; bloco_nome: string |
  */
 export default function HistoricoAtividades({ userId }: { userId: string }) {
   const hoje = todayStr()
+  const unificado = useChaveTodo().ativo   // lista única: não mostra o bloco
   const [de, setDe] = useState(addDays(hoje, -29))
   const [ate, setAte] = useState(hoje)
   const [q, setQ] = useState('')
@@ -60,7 +62,7 @@ export default function HistoricoAtividades({ userId }: { userId: string }) {
             <button className={btnG} onClick={() => quick(30)}>30 dias</button>
             <button className={btnG} onClick={() => quick(90)}>90 dias</button>
           </div>
-          <label className="min-w-[180px] flex-1 text-sm">Buscar<input className={inp} placeholder="Texto da atividade ou do bloco" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+          <label className="min-w-[180px] flex-1 text-sm">Buscar<input className={inp} placeholder={unificado ? 'Texto da atividade' : 'Texto da atividade ou do bloco'} value={q} onChange={(e) => setQ(e.target.value)} /></label>
           <button className={btnG} onClick={exportCsv} disabled={!filtered.length}>Exportar (CSV)</button>
         </div>
         <p className="mt-2 text-sm text-slate-500">{filtered.length} atividade(s) concluída(s) em {days.length} dia(s) entre {fmtDate(de)} e {fmtDate(ate)}.</p>
@@ -77,7 +79,7 @@ export default function HistoricoAtividades({ userId }: { userId: string }) {
               <li key={i} className="flex flex-wrap items-baseline gap-x-2 border-b border-dashed border-slate-100 py-1">
                 <span className="text-green-700">✔</span>
                 <span className="min-w-0 flex-1">{r.descricao}</span>
-                {r.bloco_nome && <span className="text-xs text-slate-500">{r.bloco_numero}. {r.bloco_nome}</span>}
+                {r.bloco_nome && !unificado && <span className="text-xs text-slate-500">{r.bloco_numero}. {r.bloco_nome}</span>}
                 {r.concluida_em && <span className="text-xs text-slate-400">{hhmm(r.concluida_em)}</span>}
                 {r.origem === 'arquivada' && <span className="rounded bg-slate-100 px-1.5 text-[11px] text-slate-500" title="Guardada quando você limpou a lista deste dia">arquivada</span>}
               </li>
