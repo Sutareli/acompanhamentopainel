@@ -7,6 +7,7 @@ import CockpitGeral from './CockpitGeral'
 import { C } from '../lib/cockpitUi'
 import CockpitUso from './CockpitUso'
 import CockpitRanking from './CockpitRanking'
+import MeuRanking from './MeuRanking'
 import { Bar, btnG, btnP, btnSm, Card, Empty, Field, inp, Msg } from '../components/ui'
 
 /**
@@ -90,7 +91,7 @@ export default function Cockpit({ proprio = false }: { proprio?: boolean }) {
     else { const p = addDias(hoje.slice(0, 8) + '01', -1); setIni(p.slice(0, 8) + '01'); setFim(p) }
   }
 
-  const abas: [Aba, string][] = ([['geral', 'Visão geral'], ['ranking', 'Ranking'], ['csat', proprio ? 'C-SAT da minha carteira' : 'C-SAT por carteira'], ['uso', 'Comportamento de uso'], ['tempo', 'Linha do tempo'], ['carteiras', 'Carteiras'], ['jornadas', 'Jornadas']] as [Aba, string][]).filter(([k]) => (!proprio || (k !== 'carteiras' && k !== 'ranking')) && (k !== 'jornadas' || (proprio && !!profile?.lidera_guardioes)))
+  const abas: [Aba, string][] = ([['geral', 'Visão geral'], ['ranking', proprio ? 'Meu ranking' : 'Ranking'], ['csat', proprio ? 'C-SAT da minha carteira' : 'C-SAT por carteira'], ['uso', 'Comportamento de uso'], ['tempo', 'Linha do tempo'], ['carteiras', 'Carteiras'], ['jornadas', 'Jornadas']] as [Aba, string][]).filter(([k]) => (!proprio || k !== 'carteiras') && (k !== 'jornadas' || (proprio && !!profile?.lidera_guardioes)))
 
   const presetAtivo = (() => {
     if (fim !== hoje && ini !== addDias(hoje.slice(0, 8) + '01', -1).slice(0, 8) + '01') return ''
@@ -133,7 +134,7 @@ export default function Cockpit({ proprio = false }: { proprio?: boolean }) {
       {carregando && !resumo.length && <p className="text-sm text-slate-500">Carregando…</p>}
 
       {aba === 'geral' && <CockpitGeral resumo={resumo} csat={csat} />}
-      {aba === 'ranking' && !proprio && <CockpitRanking />}
+      {aba === 'ranking' && (proprio ? <MeuRanking /> : <CockpitRanking />)}
       {aba === 'csat' && <CsatCarteira resumo={resumo} csat={csat} nomes={nomes} />}
       {aba === 'uso' && <CockpitUso ini={ini} fim={fim} />}
       {aba === 'tempo' && <Tempo resumo={resumo} ini={ini} fim={fim} hoje={hoje} />}

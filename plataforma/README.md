@@ -573,3 +573,8 @@ Etapa 1: `src/csat/nativo/base.ts` calcula em código as ~50 colunas calculadas 
 
 ## C-SAT da carteira = painel C-SAT Rocco (migração 068)
 - `cockpit_csat` passa a contar só respostas de **operadores** (módulo Performance), como o painel C-SAT Rocco ao abrir. Vale para Cockpit (Visão geral, Ranking, C-SAT por carteira) e 1:1. Respostas de gestores (Executiva) seguem visíveis no painel, no perfil Executiva.
+
+## Cockpit · Meu ranking (migração 069)
+- O analista tem a aba *Meu ranking* no próprio Cockpit: posição, nota, os quatro pilares, a comparação com o mês anterior e o próximo passo. Nenhum nome, nota ou resultado de colega aparece nem chega ao navegador; só a quantidade de pessoas com nota.
+- **Banco:** `meu_ranking(mês, pessoa)` devolve só a linha de quem pergunta (a gestão pode pedir a de um analista, para o "Ver como"). `ranking_posicoes` calcula todos e é interna: ninguém da API executa. **A conta existe em dois lugares** (`ranking_posicoes` e `src/ranking/regra.ts`): ao mudar uma, mude a outra.
+- **Testes:** `tests/sql/069_testes.sql`.
