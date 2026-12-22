@@ -159,7 +159,8 @@ export default function CockpitRanking() {
       {fora.map((l) => (
         <article className="li" key={l.id}><div className="ln">
           <span className="pos">–</span><span className="av"><img src={img('feliz')} alt="" /></span>
-          <span className="nm"><b>{l.nome}</b><span>Ainda sem nota</span></span><span className="sn">{faltas(l, regra, por).join(' ')}</span>
+          <span className="nm"><b>{l.nome}</b><span>{l.nota === null ? 'Sem nota geral' : nivel(l.nota).nome}</span></span><span className="sn">{faltas(l, regra, por).join(' ')}</span>
+          <span className="nt off">–</span><span className="dl">{por ? 'Sem medição' : 'Sem nota'}</span>
         </div></article>))}
 
       <div className="nv">{NIVEIS.map((n) => <div key={n.nome}><img src={img(n.img)} alt="" /><p><b>{n.nome}</b><span>{n.faixa}</span></p></div>)}</div>

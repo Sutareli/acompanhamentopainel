@@ -21,7 +21,7 @@
 .rk .kp b { display: block; white-space: nowrap; font-size: 32px; line-height: 40px; font-weight: 900 }
 .rk .kp span { font-size: 14px; line-height: 18px; color: #D5CBF0; display: block }
 .rk .txt img { width: 144px; margin-top: auto; padding-top: 16px }
-.rk .pod { position: relative; display: grid; grid-template-columns: 1fr 1.15fr 1fr; gap: 12px; align-items: end }
+.rk .pod { container-type: inline-size; position: relative; display: grid; grid-template-columns: 1fr 1.15fr 1fr; gap: 12px; align-items: end }
 .rk .pod button { display: flex; flex-direction: column; align-items: center; text-align: center; color: #fff }
 .rk .pod img { width: min(100%, 176px); margin-bottom: -12px; position: relative }
 .rk .pod .p1 img { width: min(100%, 232px) }
@@ -29,8 +29,8 @@
 .rk .p1 .bl { background: var(--vivo); padding-bottom: 64px }
 .rk .p2 .bl { padding-bottom: 32px }
 .rk .bl strong { display: block; font-size: 20px; line-height: 24px; font-weight: 600; overflow-wrap: anywhere }
-.rk .bl b { display: block; font-size: 40px; line-height: 48px; font-weight: 900 }
-.rk .p1 b { font-size: 56px; line-height: 64px }
+.rk .bl b { display: block; font-size: min(40px, 7.4cqw); line-height: 1.2; font-weight: 900; white-space: nowrap }
+.rk .p1 .bl b { font-size: min(56px, 9.4cqw) }
 .rk .bl span { font-size: 14px; line-height: 18px; display: block }
 .rk .p1 .bl span { font-size: 16px; font-weight: 500 }
 .rk .dest { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-block: 16px 40px }
@@ -38,7 +38,7 @@
 .rk .dest h4 { font-size: 14px; font-weight: 500; color: var(--sec) }
 .rk .dest b { display: block; font-size: 24px; line-height: 32px; font-weight: 800; color: var(--prof); overflow-wrap: anywhere }
 .rk .li { background: #fff; border-radius: 16px; margin-bottom: 8px; overflow: hidden }
-.rk .ln { width: 100%; text-align: left; padding: 12px 24px; display: grid; grid-template-columns: 32px 64px minmax(0, 200px) minmax(0, 1fr) 72px 104px 16px; gap: 16px; align-items: center }
+.rk .ln { width: 100%; text-align: left; padding: 12px 24px; display: grid; grid-template-columns: 32px 64px minmax(0, 200px) minmax(0, 1fr) 104px 104px 16px; gap: 16px; align-items: center }
 .rk button.ln:hover { background: #FBF9FF }
 .rk .pos { font-size: 24px; font-weight: 900; color: var(--prof) }
 .rk .av { width: 64px; height: 64px; border-radius: 50%; background: var(--lil); display: grid; place-items: center }
@@ -47,12 +47,13 @@
 .rk .nm span { font-size: 14px; color: var(--sec) }
 .rk .bar { height: 24px; border-radius: 8px; background: #F0ECF8; display: flex; gap: 2px; overflow: hidden }
 .rk .bar i { height: 100% }
-.rk .nt { font-size: 32px; line-height: 40px; font-weight: 900; color: var(--prof); text-align: right; font-variant-numeric: tabular-nums }
+.rk .nt { font-size: 32px; line-height: 40px; font-weight: 900; color: var(--prof); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums }
 .rk .dl { font-size: 14px; line-height: 18px; font-weight: 500; color: var(--sec) }
 .rk .dl.up { color: #1E7A41 }
 .rk .sv { width: 10px; height: 10px; border-right: 2px solid var(--sec); border-bottom: 2px solid var(--sec); transform: rotate(45deg) }
 .rk [aria-expanded=true] .sv { transform: rotate(-135deg) }
-.rk .sn { grid-column: 4 / 8; color: var(--sec) }
+.rk .sn { color: var(--sec) }
+.rk .nt.off { color: var(--sec) }
 .rk .dt { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 32px; padding: 8px 24px 24px 136px }
 .rk .pl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 16px; padding: 8px 0 }
 .rk .pl small { font-size: 14px; color: var(--sec) }
@@ -84,11 +85,11 @@
   .rk .dest { grid-template-columns: 1fr } .rk .nv { grid-template-columns: 1fr 1fr }
   .rk .ln { grid-template-columns: 24px 56px minmax(0, 1fr) auto; gap: 8px 12px; padding: 12px 16px }
   .rk .av { width: 56px; height: 56px } .rk .av img { width: 44px; height: 44px }
-  .rk .ln .bar { grid-column: 1 / 5; grid-row: 2 } .rk .ln .dl { grid-column: 3 / 5; grid-row: 3; text-align: right } .rk .sv { display: none } .rk .sn { grid-column: 3 / 5 }
+  .rk .ln .bar { grid-column: 1 / 5; grid-row: 2 } .rk .ln .dl { grid-column: 3 / 5; grid-row: 3; text-align: right } .rk .sv { display: none } .rk .sn { grid-column: 3 / 5; grid-row: 2 } .rk .nt.off { display: none } .rk .sn + .nt + .dl { grid-column: 4; grid-row: 1 }
   .rk .dt { grid-template-columns: 1fr; padding: 8px 16px 16px; gap: 16px }
 }
 @media (max-width: 600px) {
-  .rk .pod { gap: 6px } .rk .bl b { font-size: 32px; line-height: 40px } .rk .p1 b { font-size: 40px; line-height: 48px } .rk .bl strong { font-size: 16px } .rk .kp { gap: 24px }
+  .rk .pod { gap: 6px } .rk .bl strong { font-size: 16px } .rk .kp { gap: 24px }
   .rk .nv > div { flex-direction: column; align-items: flex-start; gap: 4px }
   .rk details { padding: 0 16px } .rk .rg { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 8px } .rk .rg > .vazio { display: none } .rk .rg > .n { grid-column: 1 / 5; margin-top: 12px }
 }
