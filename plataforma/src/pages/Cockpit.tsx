@@ -124,12 +124,15 @@ export default function Cockpit({ proprio = false }: { proprio?: boolean }) {
                 <option value="">Toda a equipe</option>
                 {opcoes.map((r) => <option key={r.id} value={r.id}>{r.nome}</option>)}
               </select></Field>}
+          {/* o ranking fecha por mês e tem o próprio seletor */}
+          {aba !== 'ranking' && <>
           <Field label="De"><input type="date" className={inp} value={ini} max={fim} onChange={(e) => setIni(e.target.value)} /></Field>
           <Field label="Até"><input type="date" className={inp} value={fim} min={ini} max={hoje} onChange={(e) => setFim(e.target.value)} /></Field>
           <button className={btnP2('7')} onClick={() => preset('7')}>7 dias</button>
           <button className={btnP2('30')} onClick={() => preset('30')}>30 dias</button>
           <button className={btnP2('mes')} onClick={() => preset('mes')}>Este mês</button>
           <button className={btnP2('mesant')} onClick={() => preset('mesant')}>Mês anterior</button>
+          </>}
         </div>
       </div>
 
@@ -144,7 +147,7 @@ export default function Cockpit({ proprio = false }: { proprio?: boolean }) {
       {carregando && !resumoTodos.length && <p className="text-sm text-slate-500">Carregando…</p>}
 
       {aba === 'geral' && (!pessoa || resumoTodos.length > 0) && <CockpitGeral resumo={resumo} csat={csat} individual={!!pessoa} />}
-      {aba === 'ranking' && !proprio && <CockpitRanking resumo={resumo} csat={csat} />}
+      {aba === 'ranking' && !proprio && <CockpitRanking />}
       {aba === 'csat' && <CsatCarteira resumo={resumo} csat={csat} nomes={nomes} />}
       {aba === 'uso' && <CockpitUso key={pessoa} ini={ini} fim={fim} pessoa={pessoa} />}
       {aba === 'tempo' && <Tempo key={pessoa} individual={!!pessoa} resumo={resumo} ini={ini} fim={fim} hoje={hoje} />}
