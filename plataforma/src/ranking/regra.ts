@@ -6,7 +6,7 @@
  */
 export type Chave = 'csat' | 'entregas' | 'chamados' | 'jornada'
 export const PILARES: { k: Chave; nome: string; dica: string; unid: [string, string]; cor: string }[] = [
-  { k: 'csat', nome: 'Cliente', dica: 'C-SAT positivo da carteira', unid: ['avaliação', 'avaliações'], cor: '#3C008C' },
+  { k: 'csat', nome: 'Cliente', dica: 'C-SAT dos operadores da carteira', unid: ['avaliação', 'avaliações'], cor: '#3C008C' },
   { k: 'entregas', nome: 'Entregas', dica: 'Tarefas avulsas no prazo', unid: ['tarefa', 'tarefas'], cor: '#8A42FF' },
   { k: 'chamados', nome: 'Chamados', dica: 'Chamados da carteira no prazo', unid: ['chamado', 'chamados'], cor: '#007A99' },
   { k: 'jornada', nome: 'Jornada', dica: 'Dias úteis com jornada registrada', unid: ['dia útil', 'dias úteis'], cor: '#B79CF0' },

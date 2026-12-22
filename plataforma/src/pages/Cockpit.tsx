@@ -174,7 +174,7 @@ function CsatCarteira({ resumo, csat, nomes }: { resumo: Resumo[]; csat: CsatRes
   }
   return (
     <div className="space-y-4">
-      <p className="text-sm text-slate-600">C-SAT = respostas com nota 4 ou 5 ÷ total de respostas, no período, dos clientes da carteira de cada analista (cadastre em <b>Carteiras</b>). Mesma regra do módulo C-SAT Rocco.</p>
+      <p className="text-sm text-slate-600">C-SAT = respostas de operadores com nota 4 ou 5 ÷ total de respostas de operadores, no período, dos clientes da carteira de cada analista (cadastre em <b>Carteiras</b>). Mesmo número do painel C-SAT Rocco em Performance; respostas de gestores (Executiva) ficam fora.</p>
       <div className="grid gap-3 lg:grid-cols-2">
         {grupos.map(({ r, cli }) => {
           const n = cli.reduce((a, c) => a + c.n, 0), p = cli.reduce((a, c) => a + c.prom, 0), v = pct(p, n)
