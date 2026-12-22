@@ -110,12 +110,15 @@ export default function Cockpit({ proprio = false }: { proprio?: boolean }) {
           <p className="text-sm text-slate-500">{proprio ? (profile?.lidera_guardioes ? 'Seu acompanhamento e o dos Guardiões que você lidera: prazo, uso da ferramenta, C-SAT da carteira e jornada do dia.' : 'Seu acompanhamento: prazo das atividades, uso da ferramenta, C-SAT da sua carteira e jornada do dia.') : 'Acompanhamento dos analistas: prazo, uso da ferramenta, C-SAT da carteira e jornada do dia.'}</p>
         </div>
         <div className="flex flex-wrap items-end gap-2">
+          {/* o ranking fecha por mês e tem o próprio seletor */}
+          {aba !== 'ranking' && <>
           <Field label="De"><input type="date" className={inp} value={ini} max={fim} onChange={(e) => setIni(e.target.value)} /></Field>
           <Field label="Até"><input type="date" className={inp} value={fim} min={ini} max={hoje} onChange={(e) => setFim(e.target.value)} /></Field>
           <button className={btnP2('7')} onClick={() => preset('7')}>7 dias</button>
           <button className={btnP2('30')} onClick={() => preset('30')}>30 dias</button>
           <button className={btnP2('mes')} onClick={() => preset('mes')}>Este mês</button>
           <button className={btnP2('mesant')} onClick={() => preset('mesant')}>Mês anterior</button>
+          </>}
         </div>
       </div>
 
@@ -130,7 +133,7 @@ export default function Cockpit({ proprio = false }: { proprio?: boolean }) {
       {carregando && !resumo.length && <p className="text-sm text-slate-500">Carregando…</p>}
 
       {aba === 'geral' && <CockpitGeral resumo={resumo} csat={csat} />}
-      {aba === 'ranking' && !proprio && <CockpitRanking resumo={resumo} csat={csat} />}
+      {aba === 'ranking' && !proprio && <CockpitRanking />}
       {aba === 'csat' && <CsatCarteira resumo={resumo} csat={csat} nomes={nomes} />}
       {aba === 'uso' && <CockpitUso ini={ini} fim={fim} />}
       {aba === 'tempo' && <Tempo resumo={resumo} ini={ini} fim={fim} hoje={hoje} />}

@@ -562,3 +562,11 @@ Etapa 1: `src/csat/nativo/base.ts` calcula em código as ~50 colunas calculadas 
 - **Voltar:** o botão *Voltar para a versão anterior* traz de volta o To do com blocos e a tela Atividades, sem apagar registro. Para retirar também gatilhos e regras do banco, rode `supabase/066_reverter.sql`.
 - **Ordem de publicação:** 1) rodar `066_todo_unificado.sql`; 2) publicar o código; 3) ligar para teste; 4) ligar para o time.
 - **Testes:** `tests/lista-unica.test.ts` e `tests/sql/066_testes.sql` (este precisa de um Postgres de teste com as migrações até a 066).
+
+## Cockpit · Ranking por mês com o Rocco (migração 067)
+- **O que muda:** o ranking fecha por mês (o primeiro é novembro/2026) e compara nota e posição com o mês anterior. Tem pódio, quatro níveis com poses do Rocco, a nota aberta em quatro pilares e o próximo passo de cada pessoa. Só a gestão vê; guardiões não entram.
+- **Nota:** 0 a 100, média ponderada de Cliente (C-SAT), Entregas, Chamados e Jornada. Cada pilar vale 0 no piso (metade da meta) e 100 na meta. A meta é **fixa** (antes era a média da equipe). Pilar sem amostra mínima sai da conta; abaixo da cobertura mínima (75% dos pesos) a pessoa fica sem nota.
+- **Entregas:** só tarefa avulsa. Projetos, recorrentes e o que foi marcado como rotina ficam fora (`ranking_entregas`).
+- **Regra única:** pesos, metas e amostras ficam em `ranking_config` e valem para todos os gestores (*Regras da nota → Salvar para todos*). Sem nada salvo, vale a regra sugerida de `src/ranking/regra.ts`.
+- **Ordem de publicação:** 1) `supabase/067_ranking.sql`; 2) o código. A migração só acrescenta: para voltar, basta reverter o commit.
+- **Testes:** `tests/ranking.test.ts` e `tests/sql/067_testes.sql`. A fonte Jost (`public/ranking`) é livre (licença OFL no mesmo diretório).
