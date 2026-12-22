@@ -26,14 +26,20 @@ const vazio = (v: Esc) => v === null || v === ''
 const saida = (v: Esc): Esc => (v === null ? 0 : v)   // INDEX de célula vazia devolve 0
 const minus = (s: string) => s.toLowerCase()
 /** padrão com curingas do Excel (* ? ~) → RegExp */
+const cacheCuringa = new Map<string, RegExp>()
 function curinga(p: string, inteiro: boolean): RegExp {
+  const ck = (inteiro ? '1' : '0') + p, achado = cacheCuringa.get(ck)
+  if (achado) return achado
+  if (cacheCuringa.size > 20000) cacheCuringa.clear()
   let r = ''
   for (let i = 0; i < p.length; i++) {
     const ch = p[i]
     if (ch === '~' && i + 1 < p.length && /[*?~]/.test(p[i + 1])) { r += '\\' + p[++i]; continue }
     r += ch === '*' ? '[\\s\\S]*' : ch === '?' ? '[\\s\\S]' : ch.replace(/[.+^${}()|[\]\\\/-]/g, '\\$&')
   }
-  return new RegExp(inteiro ? '^' + r + '$' : r, 'i')
+  const re = new RegExp(inteiro ? '^' + r + '$' : r, 'i')
+  cacheCuringa.set(ck, re)
+  return re
 }
 const temCuringa = (p: string) => /[*?~]/.test(p)
 /** SEARCH(chave; texto) > 0 */
@@ -50,6 +56,43 @@ function acha(valor: Esc, col: Esc[]): number {
   return i + 1
 }
 
+/**
+ * MATCH indexado: dá exatamente a mesma resposta de acha(valor, col), mas monta o índice uma vez só.
+ * Antes, cada resposta da base varria o quadro inteiro (~20 mil linhas), o que travava o navegador à medida que a base crescia.
+ */
+export function achaIndexado(col: Esc[]): (valor: Esc) => number {
+  const num = new Map<number, number>(), tx = new Map<string, number>()
+  col.forEach((x, i) => {
+    if (typeof x === 'number') { if (!num.has(x)) num.set(x, i + 1) }
+    else if (typeof x === 'string') { const k = minus(x); if (!tx.has(k)) tx.set(k, i + 1) }
+  })
+  return (valor: Esc) => {
+    if (typeof valor === 'number') return num.get(valor) ?? 0
+    const t = txt(valor)
+    return temCuringa(t) ? acha(valor, col) : tx.get(minus(t)) ?? 0
+  }
+}
+export const achaLinear = (valor: Esc, col: Esc[]) => acha(valor, col)
+/**
+ * COUNTIF(chaves até aqui; chave): quantas chaves já vistas (incluindo esta) são iguais à atual.
+ * Mesmo resultado da comparação com todas as anteriores, mas por contagem (antes era quadrático no tamanho da base).
+ */
+export function contadorDeIguais() {
+  const lista: string[] = [], cont = new Map<string, number>(), porTam = new Map<number, string[]>()
+  return (chave: string) => {
+    lista.push(chave)
+    const tam = porTam.get(chave.length); if (tam) tam.push(chave); else porTam.set(chave.length, [chave])
+    const k = minus(chave); cont.set(k, (cont.get(k) ?? 0) + 1)
+    if (!temCuringa(chave)) return cont.get(k)!
+    const re = curinga(chave, true)
+    // sem "*", o padrão só casa com textos do mesmo tamanho ("?" vale 1 caractere; "~x" é 1 caractere literal)
+    let estrela = false, efetivo = 0
+    for (let i = 0; i < chave.length; i++) { if (chave[i] === '~' && i + 1 < chave.length && /[*?~]/.test(chave[i + 1])) { i++; efetivo++ } else if (chave[i] === '*') estrela = true; else efetivo++ }
+    if (!estrela) return (porTam.get(efetivo) ?? []).filter((x) => re.test(x)).length
+    return lista.filter((x) => re.test(x)).length
+  }
+}
+
 const NOMES_MES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez']
 const p2 = (n: number) => String(n).padStart(2, '0')
 
@@ -61,10 +104,13 @@ export function calcularBase(base: EntradaBase[], quadros: { colab: Quadro; staf
   const H = Object.fromEntries(Object.entries(cad.hier).map(([k, v]) => [k, { c: col(quadros.colab, v.colab), s: col(quadros.staff, v.staff) }])) as Record<string, { c: number; s: number }>
   const colunaMat = (q: Quadro, n: number) => (n ? q.map((l) => l[n - 1] ?? null) : [])
   const matC = colunaMat(quadros.colab, H['Matrícula'].c), matS = colunaMat(quadros.staff, H['Matrícula'].s)
+  const achaC = achaIndexado(matC), achaS = achaIndexado(matS)
 
   const out: Calculada[] = []
   const vistoUser = new Set<string>()
-  const chavesAnt: string[] = [], comentAnt: string[] = []
+  const contaChave = contadorDeIguais(), contaComent = contadorDeIguais()
+  const achaSite = achaIndexado(cad.sites.map((s) => s.sigla)), achaCamp = achaIndexado(cad.campanhas.map((c) => c.campanha))
+  const achaCli = achaIndexado(cad.clientes.map((c) => c.cliente)), achaCat = achaIndexado(cad.categorias.map((c) => c.categoria))
 
   base.forEach((b, i) => {
     const L = b.linha, g = (k: string) => (L[k] ?? null) as Esc
@@ -96,8 +142,8 @@ export function calcularBase(base: EntradaBase[], quadros: { colab: Quadro; staf
     /* hierarquia */
     let hl = 0, hs = 0
     if (usuario !== '') {
-      if (H['Matrícula'].c !== 0) { const n = parseNum(usuario); hl = n !== null ? acha(n, matC) || acha(usuario, matC) : acha(usuario, matC) }
-      if (hl === 0 && H['Matrícula'].s !== 0) { const n = parseNum(usuario); hs = n !== null ? acha(n, matS) || acha(usuario, matS) : acha(usuario, matS) }
+      if (H['Matrícula'].c !== 0) { const n = parseNum(usuario); hl = n !== null ? achaC(n) || achaC(usuario) : achaC(usuario) }
+      if (hl === 0 && H['Matrícula'].s !== 0) { const n = parseNum(usuario); hs = n !== null ? achaS(n) || achaS(usuario) : achaS(usuario) }
     }
     o['H_Linha'] = hl || ''; o['H_Staff'] = hs || ''
     const fonte = hl ? 'Colaboradores' : hs ? 'STAFF' : ''
@@ -112,7 +158,7 @@ export function calcularBase(base: EntradaBase[], quadros: { colab: Quadro; staf
     o['Superintendente'] = fonte === '' ? '(sem hierarquia)' : sup === '' ? '(não informado no quadro)' : sup
     o['Diretoria'] = fonte === '' ? '(sem hierarquia)' : dir === '' ? '(não informado no quadro)' : dir
     o['Nome_Completo'] = o['Q_Nome'] !== '' ? o['Q_Nome'] : txt(g('Nome'))
-    const siteIdx = acha(sigla, cad.sites.map((s) => s.sigla))
+    const siteIdx = achaSite(sigla)
     o['NomeSite'] = o['Q_Site'] !== '' ? o['Q_Site'] : siteIdx ? saida(cad.sites[siteIdx - 1].site) : sigla === '' ? 'Não identificado' : 'Sigla ' + o['Sigla_Site'] + ' (sem cadastro)'
     o['Origem_Site'] = o['Q_Site'] !== '' ? 'Quadro (hierarquia)' : siteIdx ? 'Sigla da campanha' : 'Não identificado'
     o['Supervisor'] = o['Q_Sup'] !== '' ? o['Q_Sup'] : fonte === '' ? '(sem hierarquia)' : '(não informado no quadro)'
@@ -129,7 +175,7 @@ export function calcularBase(base: EntradaBase[], quadros: { colab: Quadro; staf
     const av = g('Avaliação CSAT')
     o['Avaliação'] = vazio(av) ? '' : 'Nota ' + txt(av)
     /* empresa / diretor */
-    const ic = acha(camp1, cad.campanhas.map((c) => c.campanha)), icl = acha(cliente, cad.clientes.map((c) => c.cliente))
+    const ic = achaCamp(camp1), icl = achaCli(cliente)
     o['EMP'] = ic ? saida(cad.campanhas[ic - 1].empresa) : icl ? saida(cad.clientes[icl - 1].empresa) : 'Não mapeado'
     o['Diretor'] = ic ? saida(cad.campanhas[ic - 1].diretor) : icl ? saida(cad.clientes[icl - 1].diretor) : 'Não mapeado'
     /* categoria por palavra-chave */
@@ -145,7 +191,7 @@ export function calcularBase(base: EntradaBase[], quadros: { colab: Quadro; staf
     const man = b.cat_manual ?? ''
     o['Categoria_Manual'] = b.cat_manual ?? null
     o['Categoria'] = trim(man) !== '' ? man : catAuto
-    const it = acha(o['Categoria'], cad.categorias.map((c) => c.categoria))
+    const it = achaCat(o['Categoria'])
     const tipo = it ? saida(cad.categorias[it - 1].tipo) : 'Categoria inexistente'
     o['Tipo_Comentario'] = tipo
     o['Origem_Classificacao'] = trim(man) !== '' ? 'Manual (revisada)' : 'Automática (regra)'
@@ -153,8 +199,7 @@ export function calcularBase(base: EntradaBase[], quadros: { colab: Quadro; staf
     const cod = trim(txt(g('Código')))
     const chave = cod !== '' ? 'C' + cod : txt(g('Usuário')) + '|' + (typeof DataHora === 'number' ? numTexto(Math.round(DataHora * 86400)) : '')
     o['Chave'] = chave
-    chavesAnt.push(chave)
-    const oc = chavesAnt.filter((k) => igualTxt(chave, k)).length
+    const oc = contaChave(chave)
     o['Ocorrencia'] = oc
     const bruta: Esc = typeof av === 'number' ? av : (() => { const n = parseNum(trim(txt(av))); return n === null ? '' : n })()
     o['Nota_Bruta'] = bruta
@@ -185,8 +230,8 @@ export function calcularBase(base: EntradaBase[], quadros: { colab: Quadro; staf
       : rec || sug ? 'Negativa explicada' : elo ? 'Divergente (nota negativa com elogio)' : 'Negativa sem detalhe'
     const ck = txt(g('Usuário')) + '|' + coment.trim().replace(/ {2,}/g, ' ').toLowerCase().slice(0, 200)
     o['Coment_Chave'] = ck
-    comentAnt.push(ck)
-    o['Comentario_Repetido'] = trim(coment) === '' ? 'Não' : comentAnt.filter((k) => igualTxt(ck, k)).length > 1 ? 'Sim' : 'Não'
+    const repet = contaComent(ck)
+    o['Comentario_Repetido'] = trim(coment) === '' ? 'Não' : repet > 1 ? 'Sim' : 'Não'
     const m = minus(trim(txt(g('Módulo'))))
     o['Perfil'] = m === 'executive' ? 'Executiva (gestores)' : m === 'performance' ? 'Performance (operadores)' : m === '' ? '(sem módulo)' : proper(txt(g('Módulo')))
     out.push(o)

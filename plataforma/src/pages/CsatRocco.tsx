@@ -15,6 +15,7 @@ import EvolucaoNova from '../csat/ui/EvolucaoNova'
 import AnaliseNova from '../csat/ui/AnaliseNova'
 import PainelNovo, { FILTROS_INICIAIS } from '../csat/ui/PainelNovo'
 import { carregarDados, Dados, gravarAjuste, gravarRevisao, podeEditar } from '../csat/dados'
+import { ehArquivoDeVersaoAntiga, recarregarParaVersaoNova } from '../lib/versaoNova'
 
 /** C-SAT Rocco — a planilha Rocco_CSAT_Dashboard dentro do painel: mesmas abas, mesmo layout e as mesmas fórmulas (executadas aqui).
  *  Os filtros valem só para quem está olhando; a base é atualizada em Importar bases. */
@@ -75,6 +76,7 @@ export default function CsatRocco({ onNavigate }: { onNavigate: (p: string) => v
       setPronto(true); setCalc(''); setVersao((v) => v + 1)
     } catch (e) {
       const msg = (e as Error).message
+      if (ehArquivoDeVersaoAntiga(msg) && recarregarParaVersaoNova()) return   // versão nova publicada com a aba aberta
       setErr(/csat_(base|quadros|ajustes)/.test(msg) ? 'O módulo ainda não foi instalado no banco: execute a migração supabase/041_csat_rocco_planilha.sql no SQL Editor do Supabase.' : msg)
     }
   }, [])
@@ -176,7 +178,7 @@ export default function CsatRocco({ onNavigate }: { onNavigate: (p: string) => v
           )}
         </div>
       )}
-      {err && <Msg kind="erro">{err}</Msg>}
+      {err && <div className="flex flex-wrap items-center gap-3"><div className="min-w-0 flex-1"><Msg kind="erro">{err}</Msg></div><button className={btnForte} onClick={carregar}>Tentar de novo</button></div>}
       {aviso && <Msg kind="aviso">{aviso}</Msg>}
       {!err && !pronto && <div className="flex flex-1 items-center justify-center gap-3 text-sm text-slate-500"><span className="h-4 w-4 animate-spin rounded-full border-2 border-violet-300 border-t-[#6A2FC9]" />{calc}</div>}
       {!err && pronto && dados && !dados.base.length && <Msg kind="aviso">A base ainda está vazia. {admin ? 'Em Importar bases → C-SAT Rocco, carregue a planilha Rocco_CSAT_Dashboard.xlsx (primeira carga) ou uma exportação do Rocco.' : 'O Analista Sr carrega a base em Importar bases.'}</Msg>}

@@ -28,17 +28,40 @@ export const DA_PLANILHA: Record<string, [number, number, number, number][]> = {
 }
 export const podeEditar = (folha: string, r: number, c: number) => (EDITAVEIS[folha] ?? []).some(([r1, c1, r2, c2]) => r >= r1 && r <= r2 && c >= c1 && c <= c2)
 
-async function paginado<T>(q: (de: number, ate: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>): Promise<T[]> {
+type Resp<T> = { data: T | null; error: { message: string } | null }
+/**
+ * Consulta com limite de tempo e novas tentativas: numa rede corporativa uma resposta às vezes "trava" no caminho e
+ * nunca chega; sem limite o painel ficava eternamente em "Carregando…" e só voltava com F5.
+ */
+async function comTentativas<T>(q: (sinal: AbortSignal) => PromiseLike<Resp<T>>, tentativas = 3, limiteMs = 30000): Promise<Resp<T>> {
+  let ultimo = ''
+  for (let n = 1; n <= tentativas; n++) {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), limiteMs)
+    try {
+      const r = await q(ctl.signal)
+      if (!r.error) return r
+      ultimo = r.error.message
+      if (!/fetch|network|abort|timeout|503|502|504/i.test(ultimo)) return r   // erro de verdade (permissão, tabela): não adianta repetir
+    } catch (e) { ultimo = (e as Error).message } finally { clearTimeout(t) }
+    if (n < tentativas) await new Promise((ok) => setTimeout(ok, 800 * n))
+  }
+  throw new Error('A conexão com o banco não respondeu (' + (ultimo || 'tempo esgotado') + '). Tente "Recarregar".')
+}
+async function paginado<T>(q: (de: number, ate: number, sinal: AbortSignal) => PromiseLike<Resp<T[]>>, limiteMs = 30000): Promise<T[]> {
   const out: T[] = []
-  for (let de = 0; ; de += 1000) { const r = await q(de, de + 999); if (r.error) throw new Error(r.error.message); out.push(...(r.data || [])); if (!r.data || r.data.length < 1000) break }
+  for (let de = 0; ; de += 1000) {
+    const r = await comTentativas<T[]>((sinal) => q(de, de + 999, sinal), 3, limiteMs)
+    if (r.error) throw new Error(r.error.message)
+    out.push(...(r.data || [])); if (!r.data || r.data.length < 1000) break
+  }
   return out
 }
 export async function carregarDados(): Promise<Dados> {
   const [base, quadros, ajustes, carga] = await Promise.all([
-    paginado<LinhaBase>((a, b) => supabase.from('csat_base').select('id,ordem,codigo,linha,cat_manual,obs_revisao').order('ordem').order('id').range(a, b)),
-    paginado<{ fonte: string; parte: number; linhas: Esc[][] }>((a, b) => supabase.from('csat_quadros').select('fonte,parte,linhas').order('fonte').order('parte').range(a, b)),
-    paginado<{ folha: string; celula: string; valor: Esc }>((a, b) => supabase.from('csat_ajustes').select('folha,celula,valor').range(a, b)),
-    supabase.from('csat_cargas').select('em,arquivo').in('tipo', ['base', 'planilha']).order('em', { ascending: false }).limit(1),
+    paginado<LinhaBase>((a, b, s) => supabase.from('csat_base').select('id,ordem,codigo,linha,cat_manual,obs_revisao').order('ordem').order('id').range(a, b).abortSignal(s)),
+    paginado<{ fonte: string; parte: number; linhas: Esc[][] }>((a, b, s) => supabase.from('csat_quadros').select('fonte,parte,linhas').order('fonte').order('parte').range(a, b).abortSignal(s), 120000),   // ~7 MB: limite maior
+    paginado<{ folha: string; celula: string; valor: Esc }>((a, b, s) => supabase.from('csat_ajustes').select('folha,celula,valor').order('folha').order('celula').range(a, b).abortSignal(s)),
+    comTentativas<{ em: string; arquivo: string | null }[]>((s) => supabase.from('csat_cargas').select('em,arquivo').in('tipo', ['base', 'planilha']).order('em', { ascending: false }).limit(1).abortSignal(s)),
   ])
   const q: Record<string, Esc[][]> = {}
   for (const p of quadros) (q[p.fonte] ??= []).push(...p.linhas)

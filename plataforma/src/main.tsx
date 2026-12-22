@@ -4,6 +4,9 @@ import './index.css'
 import App from './App'
 import ErroTela from './components/ErroTela'
 import { AuthProvider } from './auth/AuthContext'
+import { instalarRecargaDeVersao } from './lib/versaoNova'
+
+instalarRecargaDeVersao()
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
