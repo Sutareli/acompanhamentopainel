@@ -570,3 +570,6 @@ Etapa 1: `src/csat/nativo/base.ts` calcula em código as ~50 colunas calculadas 
 - **Regra única:** pesos, metas e amostras ficam em `ranking_config` e valem para todos os gestores (*Regras da nota → Salvar para todos*). Sem nada salvo, vale a regra sugerida de `src/ranking/regra.ts`.
 - **Ordem de publicação:** 1) `supabase/067_ranking.sql`; 2) o código. A migração só acrescenta: para voltar, basta reverter o commit.
 - **Testes:** `tests/ranking.test.ts` e `tests/sql/067_testes.sql`. A fonte Jost (`public/ranking`) é livre (licença OFL no mesmo diretório).
+
+## C-SAT da carteira = painel C-SAT Rocco (migração 068)
+- `cockpit_csat` passa a contar só respostas de **operadores** (módulo Performance), como o painel C-SAT Rocco ao abrir. Vale para Cockpit (Visão geral, Ranking, C-SAT por carteira) e 1:1. Respostas de gestores (Executiva) seguem visíveis no painel, no perfil Executiva.
