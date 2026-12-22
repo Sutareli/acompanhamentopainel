@@ -46,7 +46,8 @@ type Linha = {
 }
 type Col = 'nome' | 'clientes' | 'uso' | 'tar' | 'perda' | 'csat'
 
-export default function CockpitGeral({ resumo, csat }: { resumo: Resumo[]; csat: CsatRes | null }) {
+/** `individual`: uma pessoa escolhida no topo. O resumo já vem só com ela; a tabela da equipe dá lugar ao detalhe aberto. */
+export default function CockpitGeral({ resumo, csat, individual = false }: { resumo: Resumo[]; csat: CsatRes | null; individual?: boolean }) {
   const [sel, setSel] = useState<string | null>(null)
   const [ord, setOrd] = useState<{ c: Col; asc: boolean }>({ c: 'nome', asc: true })
 
@@ -95,17 +96,17 @@ export default function CockpitGeral({ resumo, csat }: { resumo: Resumo[]; csat:
       {/* Área 2 · indicadores gerais */}
       <section aria-label="Indicadores gerais" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi icone={ICO.uso} titulo="Uso da ferramenta" valor={fmtPct(uso)} estadoK={estado(uso, LIMITES.uso)} barra={uso}
-          apoio={`${s((r) => r.dias_com_acesso)} de ${s((r) => r.dias_uteis)} dias úteis com acesso`} dica="Dias úteis em que abriu a plataforma ÷ dias úteis do período, somando a equipe" />
+          apoio={`${s((r) => r.dias_com_acesso)} de ${s((r) => r.dias_uteis)} dias úteis com acesso`} dica="Dias úteis em que abriu a plataforma ÷ dias úteis do período" />
         <Kpi icone={ICO.prazo} titulo="Perda de prazo" valor={perda === null ? 'Sem dados' : vencidas} estadoK={estado(perda, LIMITES.perda)} barra={perda}
           apoio={perda === null ? 'Nenhuma atividade com data-alvo até hoje' : `atividades vencidas em aberto · ${perda}% de ${s((r) => r.ativ_prazo)} com prazo`} dica="Atividades com data-alvo vencida e ainda não concluídas ÷ atividades com data-alvo até hoje" />
         <Kpi icone={ICO.tarefas} titulo="Tarefas concluídas" valor={fmtPct(tarefas)} estadoK={estado(tarefas, LIMITES.tarefas)} barra={tarefas}
           apoio={`${s((r) => r.feitas)} de ${s((r) => r.tarefas)} tarefas do To do diário`} dica="Tarefas concluídas ÷ tarefas planejadas no To do diário" />
-        <Kpi icone={ICO.csat} titulo="C-SAT geral" valor={csatV === null ? 'Sem respostas' : csatV + '%'} estadoK={estado(csatV, LIMITES.csat)} barra={csatV}
+        <Kpi icone={ICO.csat} titulo={individual ? 'C-SAT da carteira' : 'C-SAT geral'} valor={csatV === null ? 'Sem respostas' : csatV + '%'} estadoK={estado(csatV, LIMITES.csat)} barra={csatV}
           apoio={csatN ? `${csatN} resposta${csatN > 1 ? 's' : ''} no período` : 'Nenhuma resposta no período'} dica="Respostas com nota 4 ou 5 ÷ total de respostas" />
       </section>
 
       {/* Área 3 · desempenho individual */}
-      <section aria-label="Desempenho individual" className="rounded-xl border bg-white" style={{ borderColor: C.borda }}>
+      {individual ? <section aria-label="Detalhe da pessoa" className="overflow-hidden rounded-xl border bg-white" style={{ borderColor: C.borda }}><Detalhe l={linhas[0]} /></section> : <section aria-label="Desempenho individual" className="rounded-xl border bg-white" style={{ borderColor: C.borda }}>
         <div className="flex flex-wrap items-baseline justify-between gap-2 px-4 pt-4">
           <h2 className="text-base font-semibold" style={{ color: C.navy }}>Desempenho individual</h2>
           <span className="text-xs" style={{ color: C.neutro }}>{resumo.length} analista(s) · clique em uma linha para ver o detalhe</span>
@@ -138,7 +139,7 @@ export default function CockpitGeral({ resumo, csat }: { resumo: Resumo[]; csat:
           </table>
         </div>
         {atual && <Detalhe l={atual} onFechar={() => setSel(null)} />}
-      </section>
+      </section>}
 
       {/* Área 4 · pontos de atenção */}
       <section aria-label="Pontos de atenção" className="rounded-xl border bg-white p-4" style={{ borderColor: C.borda }}>
@@ -153,7 +154,7 @@ export default function CockpitGeral({ resumo, csat }: { resumo: Resumo[]; csat:
               return (
                 <li key={a.id} className="flex flex-wrap items-start gap-x-3 gap-y-1 py-2.5" style={{ borderColor: C.borda }}>
                   <span className="mt-0.5 w-24 shrink-0 rounded-full px-2 py-0.5 text-center text-[11px] font-medium" style={{ color: cor, background: cor + '1A' }}>{a.prioridade}</span>
-                  <div className="min-w-0 flex-1 basis-64 text-sm"><b style={{ color: C.navy }}>{a.tipo}</b> <span style={{ color: C.neutro }}>· {a.quem}</span><div style={{ color: C.texto }}>{a.descricao}</div></div>
+                  <div className="min-w-0 flex-1 basis-64 text-sm"><b style={{ color: C.navy }}>{a.tipo}</b> {!individual && <span style={{ color: C.neutro }}>· {a.quem}</span>}<div style={{ color: C.texto }}>{a.descricao}</div></div>
                 </li>
               )
             })}
@@ -169,7 +170,7 @@ export default function CockpitGeral({ resumo, csat }: { resumo: Resumo[]; csat:
 }
 
 /* ───────────── detalhe individual ───────────── */
-function Detalhe({ l, onFechar }: { l: Linha; onFechar: () => void }) {
+function Detalhe({ l, onFechar }: { l: Linha; onFechar?: () => void }) {
   const { r } = l
   const Ind = ({ rotulo, valor, e, barra, apoio, dica }: { rotulo: string; valor: string; e: Estado; barra?: number | null; apoio?: string; dica?: string }) => (
     <div className="rounded-lg border p-3" style={{ borderColor: C.borda }} title={dica}>
@@ -187,13 +188,14 @@ function Detalhe({ l, onFechar }: { l: Linha; onFechar: () => void }) {
       <div className="flex items-center justify-between gap-2">
         <div><h3 className="text-base font-semibold" style={{ color: C.navy }}>{r.nome}</h3>
           <p className="text-xs" style={{ color: C.neutro }}>{r.perfil} · {r.clientes.length ? r.clientes.length + ' cliente' + (r.clientes.length > 1 ? 's' : '') + ': ' + r.clientes.join(', ') : 'sem carteira cadastrada'}</p></div>
-        <button className="rounded-lg border px-3 py-1 text-xs hover:bg-white" style={{ borderColor: C.borda, color: C.navy }} onClick={onFechar}>Fechar</button>
+        {onFechar && <button className="rounded-lg border px-3 py-1 text-xs hover:bg-white" style={{ borderColor: C.borda, color: C.navy }} onClick={onFechar}>Fechar</button>}
       </div>
-      <Grupo t="Indicadores principais">
+      {/* na visão de uma pessoa só, estes três já estão nos cartões do topo */}
+      {onFechar && <Grupo t="Indicadores principais">
         <Ind rotulo="Uso da ferramenta" valor={fmtPct(l.uso)} e={eUso} barra={l.uso} apoio={`${r.dias_com_acesso} de ${r.dias_uteis} dias úteis`} dica="Dias úteis com acesso ÷ dias úteis" />
         <Ind rotulo="Perda de prazo" valor={l.perda === null ? 'Sem dados' : fmtPct(l.perda)} e={ePerda} barra={l.perda} apoio={`${r.ativ_perdidas} vencida(s) de ${r.ativ_prazo} com prazo`} dica="Atividades vencidas e não concluídas ÷ atividades com data-alvo até hoje" />
         <Ind rotulo="C-SAT da carteira" valor={l.csatN ? fmtPct(l.csat) : 'Sem respostas'} e={eCs} barra={l.csatN ? l.csat : null} apoio={l.csatN ? l.csatN + ' resposta(s)' : 'Nenhuma resposta no período'} />
-      </Grupo>
+      </Grupo>}
       <Grupo t="Indicadores operacionais">
         <Ind rotulo="Jornada registrada" valor={fmtPct(l.jorn)} e={estado(l.jorn, LIMITES.jornada)} barra={l.jorn} apoio={`${r.dias_com_jornada} de ${r.dias_uteis} dias úteis`} dica="Dias úteis em que montou o To do diário" />
         <Ind rotulo="Tarefas concluídas" valor={fmtPct(l.tar)} e={estado(l.tar, LIMITES.tarefas)} barra={l.tar} apoio={`${r.feitas} de ${r.tarefas}`} />

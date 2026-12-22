@@ -7,6 +7,7 @@ import CockpitGeral from './CockpitGeral'
 import { C } from '../lib/cockpitUi'
 import CockpitUso from './CockpitUso'
 import CockpitRanking from './CockpitRanking'
+import { ABAS_DA_EQUIPE, gravarPessoa, lerPessoa, recortarPessoa } from '../lib/cockpitPessoa'
 import { Bar, btnG, btnP, btnSm, Card, Empty, Field, inp, Msg } from '../components/ui'
 
 /**
@@ -15,6 +16,7 @@ import { Bar, btnG, btnP, btnSm, Card, Empty, Field, inp, Msg } from '../compone
  *  · C-SAT por carteira: C-SAT dos clientes de cada analista
  *  · Linha do tempo: jornada do dia (uso da ferramenta + blocos + checks + ações) e semana
  *  · Carteiras: quais clientes são de cada analista
+ * Com uma pessoa escolhida no topo, todas as abas mostram só os dados dela (lib/cockpitPessoa.ts).
  * Os cálculos ficam no banco (migração 043). Permissão: is_viewer_all() nas funções; escrita da carteira: is_manager().
  */
 const TZ = 'America/Sao_Paulo'
@@ -64,13 +66,18 @@ const cor = (v: number | null, bom: number, ruim: number, pior = true) => {
 export default function Cockpit({ proprio = false }: { proprio?: boolean }) {
   const { profile } = useAuth()
   const hoje = todayStr()
-  const [aba, setAba] = useState<Aba>('geral')
+  const [abaEscolhida, setAba] = useState<Aba>('geral')
+  const [pessoa, setPessoaSt] = useState(() => lerPessoa(profile?.id ?? ''))   // '' = toda a equipe
+  const setPessoa = (id: string) => { gravarPessoa(profile?.id ?? '', id); setPessoaSt(id) }
+  const aba: Aba = pessoa && ABAS_DA_EQUIPE.includes(abaEscolhida) ? 'geral' : abaEscolhida
   const [ini, setIni] = useState(hoje.slice(0, 8) + '01')
   const [fim, setFim] = useState(hoje)
-  const [resumo, setResumo] = useState<Resumo[]>([])
-  const [csat, setCsat] = useState<CsatRes | null>(null)
+  const [resumoTodos, setResumo] = useState<Resumo[]>([])
+  const [csatTodos, setCsat] = useState<CsatRes | null>(null)
   const [erro, setErro] = useState('')
   const [carregando, setCarregando] = useState(false)
+  const { resumo, csat } = useMemo(() => recortarPessoa(resumoTodos, csatTodos, pessoa), [resumoTodos, csatTodos, pessoa])
+  const opcoes = useMemo(() => [...resumoTodos].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')), [resumoTodos])
   const nomes = useMemo(() => Object.fromEntries(resumo.map((r) => [r.id, r.nome])), [resumo])
 
   const carregar = useCallback(async () => {
@@ -90,7 +97,7 @@ export default function Cockpit({ proprio = false }: { proprio?: boolean }) {
     else { const p = addDias(hoje.slice(0, 8) + '01', -1); setIni(p.slice(0, 8) + '01'); setFim(p) }
   }
 
-  const abas: [Aba, string][] = ([['geral', 'Visão geral'], ['ranking', 'Ranking'], ['csat', proprio ? 'C-SAT da minha carteira' : 'C-SAT por carteira'], ['uso', 'Comportamento de uso'], ['tempo', 'Linha do tempo'], ['carteiras', 'Carteiras'], ['jornadas', 'Jornadas']] as [Aba, string][]).filter(([k]) => (!proprio || (k !== 'carteiras' && k !== 'ranking')) && (k !== 'jornadas' || (proprio && !!profile?.lidera_guardioes)))
+  const abas: [Aba, string][] = ([['geral', 'Visão geral'], ['ranking', 'Ranking'], ['csat', proprio ? 'C-SAT da minha carteira' : 'C-SAT por carteira'], ['uso', 'Comportamento de uso'], ['tempo', 'Linha do tempo'], ['carteiras', 'Carteiras'], ['jornadas', 'Jornadas']] as [Aba, string][]).filter(([k]) => (!proprio || (k !== 'carteiras' && k !== 'ranking')) && (k !== 'jornadas' || (proprio && !!profile?.lidera_guardioes)) && !(pessoa && ABAS_DA_EQUIPE.includes(k)))
 
   const presetAtivo = (() => {
     if (fim !== hoje && ini !== addDias(hoje.slice(0, 8) + '01', -1).slice(0, 8) + '01') return ''
@@ -106,10 +113,17 @@ export default function Cockpit({ proprio = false }: { proprio?: boolean }) {
     <div className="-m-1 rounded-2xl p-4 sm:p-5" style={{ background: C.fundo }}>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold" style={{ color: C.navy }}>{proprio ? (profile?.lidera_guardioes ? 'Meu cockpit e dos guardiões' : 'Meu cockpit') : 'Cockpit'}</h1>
-          <p className="text-sm text-slate-500">{proprio ? (profile?.lidera_guardioes ? 'Seu acompanhamento e o dos Guardiões que você lidera: prazo, uso da ferramenta, C-SAT da carteira e jornada do dia.' : 'Seu acompanhamento: prazo das atividades, uso da ferramenta, C-SAT da sua carteira e jornada do dia.') : 'Acompanhamento dos analistas: prazo, uso da ferramenta, C-SAT da carteira e jornada do dia.'}</p>
+          <h1 className="text-xl font-bold" style={{ color: C.navy }}>{pessoa ? 'Cockpit de ' + (resumo[0]?.nome ?? '…') : proprio ? (profile?.lidera_guardioes ? 'Meu cockpit e dos guardiões' : 'Meu cockpit') : 'Cockpit'}</h1>
+          <p className="text-sm text-slate-500">{pessoa ? 'Mostrando somente os dados desta pessoa, em todas as abas.' : proprio ? (profile?.lidera_guardioes ? 'Seu acompanhamento e o dos Guardiões que você lidera: prazo, uso da ferramenta, C-SAT da carteira e jornada do dia.' : 'Seu acompanhamento: prazo das atividades, uso da ferramenta, C-SAT da sua carteira e jornada do dia.') : 'Acompanhamento dos analistas: prazo, uso da ferramenta, C-SAT da carteira e jornada do dia.'}</p>
         </div>
         <div className="flex flex-wrap items-end gap-2">
+          {/* com alguém escolhido, a lista de nomes também some: só fica o botão para voltar à equipe */}
+          {pessoa
+            ? <button className={btnG + ' ' + btnSm} onClick={() => setPessoa('')}>Ver toda a equipe</button>
+            : resumoTodos.length > 1 && <Field label="Pessoa"><select className={inp} value="" onChange={(e) => setPessoa(e.target.value)}>
+                <option value="">Toda a equipe</option>
+                {opcoes.map((r) => <option key={r.id} value={r.id}>{r.nome}</option>)}
+              </select></Field>}
           <Field label="De"><input type="date" className={inp} value={ini} max={fim} onChange={(e) => setIni(e.target.value)} /></Field>
           <Field label="Até"><input type="date" className={inp} value={fim} min={ini} max={hoje} onChange={(e) => setFim(e.target.value)} /></Field>
           <button className={btnP2('7')} onClick={() => preset('7')}>7 dias</button>
@@ -127,13 +141,13 @@ export default function Cockpit({ proprio = false }: { proprio?: boolean }) {
       </div>
 
       {erro && <Msg kind="erro">{erro}</Msg>}
-      {carregando && !resumo.length && <p className="text-sm text-slate-500">Carregando…</p>}
+      {carregando && !resumoTodos.length && <p className="text-sm text-slate-500">Carregando…</p>}
 
-      {aba === 'geral' && <CockpitGeral resumo={resumo} csat={csat} />}
+      {aba === 'geral' && (!pessoa || resumoTodos.length > 0) && <CockpitGeral resumo={resumo} csat={csat} individual={!!pessoa} />}
       {aba === 'ranking' && !proprio && <CockpitRanking resumo={resumo} csat={csat} />}
       {aba === 'csat' && <CsatCarteira resumo={resumo} csat={csat} nomes={nomes} />}
-      {aba === 'uso' && <CockpitUso ini={ini} fim={fim} />}
-      {aba === 'tempo' && <Tempo resumo={resumo} ini={ini} fim={fim} hoje={hoje} />}
+      {aba === 'uso' && <CockpitUso key={pessoa} ini={ini} fim={fim} pessoa={pessoa} />}
+      {aba === 'tempo' && <Tempo key={pessoa} individual={!!pessoa} resumo={resumo} ini={ini} fim={fim} hoje={hoje} />}
       {aba === 'jornadas' && <Jornadas embedded />}
       {aba === 'carteiras' && <Carteiras resumo={resumo} nomes={nomes} onSalvo={carregar} uid={profile!.id} />}
     </div>
@@ -192,7 +206,7 @@ const COR_ACAO: Record<string, string> = { microdeliveries: '#4f46b5', backlog_m
 const TAB_LABEL: Record<string, string> = { microdeliveries: 'Projetos e atividades', backlog_melhorias: 'Melhorias', ideas: 'Banco de ideias', agenda: 'Agenda', imprevistos: 'Imprevistos', profiles: 'Perfil' }
 const ACAO_LABEL: Record<string, string> = { INSERT: 'criou', UPDATE: 'atualizou', DELETE: 'excluiu', insert: 'criou', update: 'atualizou', delete: 'excluiu' }
 
-function Tempo({ resumo, ini, fim, hoje }: { resumo: Resumo[]; ini: string; fim: string; hoje: string }) {
+function Tempo({ resumo, ini, fim, hoje, individual }: { individual: boolean; resumo: Resumo[]; ini: string; fim: string; hoje: string }) {
   const [uid, setUid] = useState('')
   const [dia, setDia] = useState(hoje)
   const [semana, setSemana] = useState<Dia[]>([])
@@ -248,7 +262,7 @@ function Tempo({ resumo, ini, fim, hoje }: { resumo: Resumo[]; ini: string; fim:
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-3">
-        <Field label="Analista"><select className={inp} value={uid} onChange={(e) => setUid(e.target.value)}>{resumo.map((r) => <option key={r.id} value={r.id}>{r.nome}</option>)}</select></Field>
+        {!individual && <Field label="Analista"><select className={inp} value={uid} onChange={(e) => setUid(e.target.value)}>{resumo.map((r) => <option key={r.id} value={r.id}>{r.nome}</option>)}</select></Field>}
         <Field label="Dia"><input type="date" className={inp} value={dia} max={hoje} onChange={(e) => e.target.value && setDia(e.target.value)} /></Field>
         <button className={btnG + ' ' + btnSm} onClick={() => setDia(addDias(dia, -1))}>Dia anterior</button>
         <button className={btnG + ' ' + btnSm} disabled={dia >= hoje} onClick={() => setDia(addDias(dia, 1))}>Próximo dia</button>

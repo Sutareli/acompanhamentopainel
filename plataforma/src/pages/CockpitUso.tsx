@@ -51,9 +51,10 @@ const SELO_INFO: Record<Selo, { emoji: string; nome: string; cor: string; ordem:
   insuficiente: { emoji: '⚪', nome: 'Poucos dados', cor: '#94a3b8', ordem: 3 },
 }
 
-export default function CockpitUso({ ini, fim }: { ini: string; fim: string }) {
+/** `pessoa`: quando preenchido, só as linhas dela entram na tela. */
+export default function CockpitUso({ ini, fim, pessoa = '' }: { ini: string; fim: string; pessoa?: string }) {
   const [rows, setRows] = useState<Uso[]>([])
-  const [sel, setSel] = useState('')
+  const [sel, setSel] = useState(pessoa)
   const [calor, setCalor] = useState<Calor[]>([])
   const [erro, setErro] = useState('')
   const [carregando, setCarregando] = useState(true)
@@ -63,9 +64,9 @@ export default function CockpitUso({ ini, fim }: { ini: string; fim: string }) {
     supabase.rpc('cockpit_uso', { p_ini: ini, p_fim: fim }).then(({ data, error }) => {
       setCarregando(false)
       if (error) { setErro(error.message); return }
-      setRows((data as Uso[]) || [])
+      setRows(((data as Uso[]) || []).filter((u) => !pessoa || u.id === pessoa))
     })
-  }, [ini, fim])
+  }, [ini, fim, pessoa])
 
   const lista = useMemo(() => rows.map((u) => ({ u, c: classificar(u) })).sort((a, b) => SELO_INFO[a.c.selo].ordem - SELO_INFO[b.c.selo].ordem || a.u.nome.localeCompare(b.u.nome, 'pt-BR')), [rows])
   useEffect(() => { if (!sel && lista.length) setSel(lista[0].u.id) }, [lista, sel])
@@ -138,7 +139,7 @@ export default function CockpitUso({ ini, fim }: { ini: string; fim: string }) {
       <Card>
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="font-semibold text-ink">Mapa de calor — {nomeSel || '…'}</h2>
-          <span className="text-xs text-slate-500">ações por hora (check, criar ou editar tarefa e atividade, status, comentário). Clique numa linha da tabela para trocar de analista.</span>
+          <span className="text-xs text-slate-500">ações por hora (check, criar ou editar tarefa e atividade, status, comentário).{!pessoa && ' Clique numa linha da tabela para trocar de analista.'}</span>
         </div>
         <div className="overflow-x-auto">
           <div className="inline-block min-w-full">
