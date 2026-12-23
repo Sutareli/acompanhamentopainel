@@ -118,11 +118,11 @@ export function lerBase(text: string): Leitura {
     rows.push({
       id_chamado: clean(g(r, 'id')), data_identificacao: ident, data_ref: ref,
       categoria: clean(g(r, 'categoria')), subcategoria: clean(g(r, 'subcategoria')), tipo: tipoNorm(clean(g(r, 'tipo'))),
-      item_sintoma: clean(g(r, 'itemsintoma')), sistema_ofensor: clean(g(r, 'sistemaofensor')), cliente: clean(g(r, 'cliente')),
+      item_sintoma: clean(g(r, 'itemsintoma')), sistema_ofensor: clean(g(r, 'sistemaofensor')), cliente: clean(g(r, 'cliente')) || clean(g(r, 'ambientesquedeveaplicado')),
       site: clean(g(r, 'site')), status: clean(g(r, 'status')),
       responsavel: clean(g(r, 'responsavel')), empresa_responsavel: clean(g(r, 'empresaresponsavel')), responsavel_rocco: clean(g(r, 'responsavelrocco')), fase: clean(g(r, 'fase')),
       prazo: prazoRaw === 'dentro do prazo' ? 'Dentro do prazo' : prazoRaw === 'fora do prazo' ? 'Fora do prazo' : null,
-      planilha: extrasPlanilha(r, cabecalho),
+      planilha: extrasPlanilha(r, cabecalho),   // H e CLIENTE sempre iguais: o banco repete o cliente nas duas colunas
       reincidente: 'reincidente' in idx ? (reincRaw === '' ? null : reincRaw === 'sim') : null,
     })
   }

@@ -42,6 +42,7 @@ function ChamadosCard({ onNavigate }: { onNavigate: (p: string) => void }) {
   const [rows, setRows] = useState<ChamadoImport[] | null>(null)
   const [nome, setNome] = useState(''); const [avisos, setAvisos] = useState<string[]>([])
   const [err, setErr] = useState(''); const [ok, setOk] = useState(''); const [busy, setBusy] = useState(false); const [key, setKey] = useState(0)
+  const [prevalece, setPrevalece] = useState(false)
 
   const carga = async () => { const c = await supabase.from('backlog_chamados_carga').select('em,qtd').order('em', { ascending: false }).limit(1); setAtual(c.data?.[0] || null) }
   useEffect(() => { carga() }, [])
@@ -63,8 +64,9 @@ function ChamadosCard({ onNavigate }: { onNavigate: (p: string) => void }) {
   async function enviar() {
     if (!rows) return
     setBusy(true); setErr('')
-    const r = await supabase.rpc('chamados_substituir', { p_rows: rows })
+    const r = await supabase.rpc('chamados_substituir', { p_rows: rows, p_arquivo_prevalece: prevalece })
     setBusy(false)
+    if (!r.error) setPrevalece(false)
     if (r.error) return setErr('Falha na importação (a base atual foi mantida): ' + r.error.message)
     // confere se os campos de responsável foram gravados (se a migração 007 não foi executada, o banco os descarta em silêncio)
     const esperados = rows.filter((x) => x.empresa_responsavel || x.responsavel).length
@@ -94,6 +96,7 @@ function ChamadosCard({ onNavigate }: { onNavigate: (p: string) => void }) {
         {avisos.map((a) => <Msg key={a} kind="aviso">{a}</Msg>)}
         {rows && <div className="rounded-xl bg-violet-50 p-3"><b>{nome}</b>: {rows.length} chamados · período {fmtDate(datas[0])} a {fmtDate(datas[datas.length - 1])} · {new Set(rows.map((x) => x.tipo?.toLowerCase()).filter(Boolean)).size} tipos · {new Set(rows.map((x) => x.subcategoria?.toLowerCase()).filter(Boolean)).size} subcategorias · <b>{rows.filter((x) => x.empresa_responsavel).length}</b> com empresa responsável · <b>{rows.filter((x) => x.responsavel_rocco).length}</b> com responsável ROCCO.</div>}
         <div className="flex flex-wrap gap-2">
+          <label className="flex items-center gap-1.5 text-xs text-slate-600" title="Uso pontual: os chamados cadastrados na plataforma (P00xx) que também estão no arquivo passam a ter os dados do arquivo (status etc.). Volta ao normal após a importação."><input type="checkbox" checked={prevalece} onChange={(e) => setPrevalece(e.target.checked)} /> O arquivo prevalece sobre os chamados da plataforma (só desta vez)</label>
           <button className={btnP} disabled={!rows || busy} onClick={enviar}>{busy ? 'Importando…' : rows ? `Substituir base (${rows.length})` : 'Substituir base'}</button>
           <button className={btnG} disabled={busy} onClick={desfazer} title="Devolve a base que existia antes da última importação">↩ Desfazer última carga</button>
         </div>

@@ -10,6 +10,7 @@ const d = (v?: string | null) => (v ? fmtDate(v) : '')
 /** Valor de cada coluna: o que veio da planilha (texto original) e, na falta, o campo equivalente guardado pela plataforma (chamados cadastrados nela). */
 function valor(c: Chamado, h: string): string | null | undefined {
   const p = c.planilha || {}
+  if (h === 'CLIENTE' || h === 'AMBIENTES QUE DEVE APLICADO') return c.cliente || p['CLIENTE'] || p['AMBIENTES QUE DEVE APLICADO'] || ''   // H e BO sempre iguais
   if (p[h]) return p[h]
   switch (h) {
     case 'ID': return c.id_chamado
