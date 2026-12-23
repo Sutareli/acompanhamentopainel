@@ -9,7 +9,7 @@ import { btnG, btnP, btnSm, Card, Empty, inp, Kpi, Modal, Msg } from '../compone
 
 type Aba = 'resumo' | 'base' | 'isentos' | 'historico'
 interface Imp { arquivo: string | null; linhas: number; criado_por: string | null; criado_em: string }
-interface Hist { id: number; campanha: string | null; kpi: string | null; produto: string | null; de: ValorMeta; para: ValorMeta & { excluida?: boolean; replicada?: boolean }; usuario: string | null; em: string }
+interface Hist { id: number; campanha: string | null; kpi: string | null; produto: string | null; de: ValorMeta; para: ValorMeta & { excluida?: boolean; replicada?: boolean; criada?: boolean }; usuario: string | null; em: string }
 interface Replica { linhas: number; indicadores: number; divergentes: number }
 const POR_PAGINA = 100
 const VERDE = '#059669'
@@ -29,7 +29,9 @@ async function carregarBase(): Promise<LinhaMeta[]> {
 /** Cadastro de metas: base campanha × KPI, resumo automático por pilar e cliente, edição por filtro, nova base e download. */
 export default function CadastroMetas() {
   const { profile } = useAuth()
-  const pode = !!profile && (canAdmin(profile.perfil) || !!profile.edita_metas || !!profile.so_metas)   // espelha pode_cadmetas() no banco
+  const admin = !!profile && (canAdmin(profile.perfil) || !!profile.edita_metas || !!profile.so_metas)   // espelha pode_cadmetas() no banco: subir base, replicar, excluir
+  const pode = admin || profile?.perfil === 'analista'   // espelha pode_cadmetas_editar(): alterar metas e criar indicadores
+  const [novo, setNovo] = useState(false)
   const [linhas, setLinhas] = useState<LinhaMeta[] | null>(null)
   const [imp, setImp] = useState<Imp | null>(null)
   const [isentos, setIsentos] = useState<Isento[]>([])   // indicadores sem meta nativa (contam como informados)
@@ -130,6 +132,14 @@ export default function CadastroMetas() {
     return null
   }
 
+  /** Cria linhas novas (campanha × indicador) já com a meta. */
+  async function criar(novas: Omit<LinhaMeta, 'linha'>[]): Promise<{ criadas: number; ignoradas: number } | string> {
+    const r = await supabase.rpc('cadmetas_criar', { p_linhas: novas })
+    if (r.error) return r.error.message
+    await recarregar()
+    return r.data as { criadas: number; ignoradas: number }
+  }
+
   /** Exclui linhas da base (registra no histórico). */
   async function excluir(ids: number[]): Promise<string | null> {
     const r = await supabase.rpc('cadmetas_excluir', { p_ids: ids })
@@ -168,8 +178,8 @@ export default function CadastroMetas() {
         </div>
 
         {aba === 'resumo' && <ResumoView resumo={resumo} onCliente={abrirCliente} />}
-        {aba === 'base' && <BaseView linhas={linhas} isentos={isentos} fl={fl} setFl={(f) => { setFl(f); setPagina(0) }} pagina={pagina} setPagina={setPagina} pode={pode} definir={definir} excluir={excluir} />}
-        {aba === 'isentos' && <IsentosView linhas={linhas} isentos={isentos} pode={pode} uid={profile?.id || ''} onMudou={recarregar} />}
+        {aba === 'base' && <BaseView linhas={linhas} isentos={isentos} fl={fl} setFl={(f) => { setFl(f); setPagina(0) }} pagina={pagina} setPagina={setPagina} pode={pode} admin={admin} definir={definir} excluir={excluir} />}
+        {aba === 'isentos' && <IsentosView linhas={linhas} isentos={isentos} pode={admin} uid={profile?.id || ''} onMudou={recarregar} />}
         {aba === 'historico' && <HistoricoView nomes={nomes} />}
   </>)
   const vazio = !linhas.length
@@ -193,11 +203,12 @@ export default function CadastroMetas() {
             <svg aria-hidden width="15" height="15" viewBox="0 0 16 16"><path d="M8 2v8m0 0L5 7m3 3 3-3M3 12.5h10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
             Baixar base (.xlsx)
           </button>
-          {pode && !vazio && <button className={btnG} onClick={replicar} disabled={!!ocupado} title="Preenche linhas sem meta com a meta de outra campanha do mesmo produto e mesmo indicador">
+          {admin && !vazio && <button className={btnG} onClick={replicar} disabled={!!ocupado} title="Preenche linhas sem meta com a meta de outra campanha do mesmo produto e mesmo indicador">
             <svg aria-hidden width="15" height="15" viewBox="0 0 16 16"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.4" /><path d="M10.5 3.5v-.5A1.5 1.5 0 0 0 9 1.5H4A1.5 1.5 0 0 0 2.5 3v5A1.5 1.5 0 0 0 4 9.5h.5" fill="none" stroke="currentColor" strokeWidth="1.4" /></svg>
             Replicar metas
           </button>}
-          {pode && <button className={btnP} onClick={() => arq.current?.click()} disabled={!!ocupado}>
+          {pode && !vazio && <button className={btnP} onClick={() => setNovo(true)} disabled={!!ocupado} title="Cria um indicador novo e já define a meta dele para os clientes e campanhas escolhidos">+ Novo indicador</button>}
+          {admin && <button className={btnP} onClick={() => arq.current?.click()} disabled={!!ocupado}>
             <svg aria-hidden width="15" height="15" viewBox="0 0 16 16"><path d="M8 11V3m0 0L5 6m3-3 3 3M3 12.5h10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
             Subir nova base
           </button>}
@@ -209,8 +220,9 @@ export default function CadastroMetas() {
       {msg && <Msg kind="ok">{msg}</Msg>}
       {ocupado && <Msg kind="aviso">{ocupado}</Msg>}
 
+      {novo && linhas && <NovoIndicador linhas={linhas} criar={criar} onClose={() => setNovo(false)} onFeito={(t) => { setNovo(false); setMsg(t) }} />}
       {vazio ? (
-        <Card><Empty>{pode ? 'Nenhuma base de metas ainda. Use “Subir nova base” e escolha a planilha (.xlsx) com a aba “base”.' : 'Nenhuma base de metas foi enviada ainda.'}</Empty></Card>
+        <Card><Empty>{admin ? 'Nenhuma base de metas ainda. Use “Subir nova base” e escolha a planilha (.xlsx) com a aba “base”.' : 'Nenhuma base de metas foi enviada ainda.'}</Empty></Card>
       ) : !apres && corpo()}
 
       {apres && (
@@ -372,8 +384,8 @@ function TabelaResumo({ titulo, sub, filtroTexto, onLimpar, linhas, total, comCl
 
 /* ---------------- Base (tabela igual à planilha, com filtro e edição) ---------------- */
 type Filtro = { pilar: string; cliente: string; kpi: string; q: string; semMeta: boolean }
-function BaseView({ linhas, isentos, fl, setFl, pagina, setPagina, pode, definir, excluir }: {
-  linhas: LinhaMeta[]; isentos: Isento[]; fl: Filtro; setFl: (f: Filtro) => void; pagina: number; setPagina: (n: number) => void; pode: boolean
+function BaseView({ linhas, isentos, fl, setFl, pagina, setPagina, pode, admin, definir, excluir }: {
+  linhas: LinhaMeta[]; isentos: Isento[]; fl: Filtro; setFl: (f: Filtro) => void; pagina: number; setPagina: (n: number) => void; pode: boolean; admin: boolean
   definir: (ids: number[], v: ValorMeta) => Promise<string | null>; excluir: (ids: number[]) => Promise<string | null>
 }) {
   const mapa = useMemo(() => mapaPilares(linhas), [linhas])   // Tipo vazio → pilar das outras linhas do mesmo produto
@@ -406,7 +418,7 @@ function BaseView({ linhas, isentos, fl, setFl, pagina, setPagina, pode, definir
           <span><b className="font-semibold text-ink tabular-nums">{lista.length.toLocaleString('pt-BR')}</b> linhas{filtrado ? ' no filtro' : ''} · <span className={semMetaN ? 'text-amber-700' : ''}>{semMetaN.toLocaleString('pt-BR')} sem meta</span></span>
           {filtrado && <button className="font-medium text-turq hover:underline" onClick={() => setFl({ pilar: '', cliente: '', kpi: '', q: '', semMeta: false })}>Limpar filtros</button>}
         </div>
-        {pode && lista.length > 0 && <EmLote lista={lista} filtrado={filtrado} definir={definir} excluir={excluir} />}
+        {pode && lista.length > 0 && <EmLote lista={lista} filtrado={filtrado} definir={definir} excluir={admin ? excluir : undefined} />}
       </Card>
 
       <Card className="!p-0 overflow-hidden">
@@ -414,7 +426,7 @@ function BaseView({ linhas, isentos, fl, setFl, pagina, setPagina, pode, definir
           <table className="w-full min-w-[1000px] text-sm">
             <thead><tr className="border-b border-[#e9ebf1]">
               {['Campanha WFM', 'KPI', 'Meta', 'Mês', 'Período específico', 'Produto', 'Tipo'].map((h, i) => <th key={h} className={'px-3 py-2.5 font-semibold ' + (i < 2 ? 'text-left' : '')}>{h}</th>)}
-              {pode && <th className="w-10 px-2 py-2.5"><span className="sr-only">Excluir</span></th>}
+              {admin && <th className="w-10 px-2 py-2.5"><span className="sr-only">Excluir</span></th>}
             </tr></thead>
             <tbody>
               {vis.map((l) => (
@@ -426,10 +438,10 @@ function BaseView({ linhas, isentos, fl, setFl, pagina, setPagina, pode, definir
                   <td className="px-3 py-2 text-[13px] text-slate-600">{l.periodo || ''}</td>
                   <td className="px-3 py-2 text-[13px] text-slate-600">{l.produto}</td>
                   <td className="px-3 py-2"><span className="rounded-md bg-[#f1f2f7] px-2 py-0.5 text-[11px] font-semibold text-slate-600">{l.tipo}</span></td>
-                  {pode && <td className="px-2 py-2"><BotaoExcluir l={l} excluir={excluir} /></td>}
+                  {admin && <td className="px-2 py-2"><BotaoExcluir l={l} excluir={excluir} /></td>}
                 </tr>
               ))}
-              {!vis.length && <tr><td colSpan={pode ? 8 : 7} className="px-3 py-10 text-center text-slate-500">Nenhuma linha neste filtro.</td></tr>}
+              {!vis.length && <tr><td colSpan={admin ? 8 : 7} className="px-3 py-10 text-center text-slate-500">Nenhuma linha neste filtro.</td></tr>}
             </tbody>
           </table>
         </div>
@@ -449,7 +461,7 @@ function BaseView({ linhas, isentos, fl, setFl, pagina, setPagina, pode, definir
 }
 
 /** Mesma meta para todas as linhas do filtro (ex.: o mesmo KPI em todas as campanhas de um cliente). */
-function EmLote({ lista, filtrado, definir, excluir }: { lista: LinhaMeta[]; filtrado: boolean; definir: (ids: number[], v: ValorMeta) => Promise<string | null>; excluir: (ids: number[]) => Promise<string | null> }) {
+function EmLote({ lista, filtrado, definir, excluir }: { lista: LinhaMeta[]; filtrado: boolean; definir: (ids: number[], v: ValorMeta) => Promise<string | null>; excluir?: (ids: number[]) => Promise<string | null> }) {
   const [txt, setTxt] = useState(''); const [busy, setBusy] = useState(false); const [res, setRes] = useState<{ ok: boolean; t: string } | null>(null)
   const fmtComum = useMemo(() => { const c = new Map<string, number>(); lista.forEach((l) => l.meta_fmt && c.set(l.meta_fmt, (c.get(l.meta_fmt) || 0) + 1)); return [...c.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || null }, [lista])
   const v = parseMeta(txt, fmtComum); const prev = fmtMeta(v)
@@ -468,7 +480,7 @@ function EmLote({ lista, filtrado, definir, excluir }: { lista: LinhaMeta[]; fil
       {txt.trim() && <span className="text-xs text-slate-500">vai ficar <b className="text-ink">{prev || 'sem meta'}</b></span>}
       <button className={btnP + ' ' + btnSm} disabled={busy || !txt.trim()} onClick={aplicar}>{busy ? 'Aplicando…' : `Aplicar a ${lista.length.toLocaleString('pt-BR')} linhas`}</button>
       {res && <span className={'text-xs font-medium ' + (res.ok ? 'text-emerald-700' : 'text-red-600')}>{res.t}</span>}
-      {filtrado && <button className={btnG + ' ' + btnSm + ' ml-auto !border-red-200 !text-red-600 hover:!bg-red-50'} disabled={busy} onClick={excluirFiltro}>Excluir as {lista.length.toLocaleString('pt-BR')} linhas do filtro</button>}
+      {filtrado && excluir && <button className={btnG + ' ' + btnSm + ' ml-auto !border-red-200 !text-red-600 hover:!bg-red-50'} disabled={busy} onClick={excluirFiltro}>Excluir as {lista.length.toLocaleString('pt-BR')} linhas do filtro</button>}
     </div>
   )
   async function excluirFiltro() {
@@ -477,7 +489,7 @@ function EmLote({ lista, filtrado, definir, excluir }: { lista: LinhaMeta[]; fil
     const ok = await confirmar({ titulo: 'Excluir indicadores?', mensagem: <>Excluir <b>{ids.length.toLocaleString('pt-BR')} linhas</b> da base ({kpis} indicador{kpis > 1 ? 'es' : ''}, {cls} cliente{cls > 1 ? 's' : ''})? Elas saem do resumo e do download. A exclusão fica registrada no Histórico, mas para trazer de volta é preciso subir a base de novo.</>, confirmar: `Excluir ${ids.length.toLocaleString('pt-BR')} linhas`, perigo: true })
     if (!ok) return
     setBusy(true); setRes(null)
-    const e = await excluir(ids)
+    const e = await excluir!(ids)
     setBusy(false); setRes(e ? { ok: false, t: e } : { ok: true, t: `${ids.length.toLocaleString('pt-BR')} linhas excluídas.` })
   }
 }
@@ -549,7 +561,7 @@ function HistoricoView({ nomes }: { nomes: Record<string, string> }) {
                 <td className="px-3 py-2 text-[12.5px]">{(x.usuario && nomes[x.usuario]) || '—'}</td>
                 <td className="px-3 py-2 text-left text-[12.5px]"><b className="font-medium text-ink">{x.kpi}</b><span className="block max-w-[320px] truncate text-slate-500" title={x.campanha || ''}>{clienteDe(x.produto)} · {x.campanha}</span></td>
                 <td className="px-3 py-2 text-[12.5px] text-slate-500 line-through decoration-slate-300">{fmtMeta(x.de) || 'sem meta'}</td>
-                <td className="px-3 py-2 text-[12.5px] font-semibold text-ink">{x.para?.excluida ? <span className="text-red-600">linha excluída</span> : <>{fmtMeta(x.para) || 'sem meta'}{x.para?.replicada && <span className="ml-1.5 rounded bg-[#f1f2f7] px-1.5 py-0.5 text-[10px] font-medium text-slate-500" title="Meta copiada de outra campanha do mesmo indicador">replicada</span>}</>}</td>
+                <td className="px-3 py-2 text-[12.5px] font-semibold text-ink">{x.para?.excluida ? <span className="text-red-600">linha excluída</span> : <>{fmtMeta(x.para) || 'sem meta'}{x.para?.criada && <span className="ml-1.5 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">indicador criado</span>}{x.para?.replicada && <span className="ml-1.5 rounded bg-[#f1f2f7] px-1.5 py-0.5 text-[10px] font-medium text-slate-500" title="Meta copiada de outra campanha do mesmo indicador">replicada</span>}</>}</td>
               </tr>
             ))}</tbody>
           </table></div>
@@ -629,5 +641,103 @@ function IsentosView({ linhas, isentos, pode, uid, onMudou }: { linhas: LinhaMet
         )}
       </Card>
     </div>
+  )
+}
+
+/** Cria um indicador novo e já distribui a meta para os clientes (produtos) e campanhas escolhidos. Mês e período seguem os das demais linhas de cada campanha. */
+function NovoIndicador({ linhas, criar, onClose, onFeito }: { linhas: LinhaMeta[]; criar: (n: Omit<LinhaMeta, 'linha'>[]) => Promise<{ criadas: number; ignoradas: number } | string>; onClose: () => void; onFeito: (t: string) => void }) {
+  const [kpi, setKpi] = useState(''); const [meta, setMeta] = useState(''); const [tipo, setTipo] = useState('')
+  const [busca, setBusca] = useState(''); const [sel, setSel] = useState<Set<string>>(new Set()); const [aberto, setAberto] = useState<string | null>(null)
+  const [fora, setFora] = useState<Set<string>>(new Set())   // campanhas desmarcadas (chave produto|campanha)
+  const [err, setErr] = useState(''); const [busy, setBusy] = useState(false)
+  const chave = (p: string, c: string) => p + '\u0001' + c
+  const maisComum = <T,>(xs: T[]): T | null => { const m = new Map<T, number>(); xs.forEach((x) => m.set(x, (m.get(x) || 0) + 1)); return [...m.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null }
+
+  const { produtos, kpis, tipos } = useMemo(() => {
+    const porProd = new Map<string, Map<string, LinhaMeta[]>>()
+    linhas.forEach((l) => { const p = (l.produto || '').trim(), c = (l.campanha || '').trim(); if (!p || !c) return; if (!porProd.has(p)) porProd.set(p, new Map()); const m = porProd.get(p)!; if (!m.has(c)) m.set(c, []); m.get(c)!.push(l) })
+    const produtos = [...porProd.entries()].map(([p, m]) => ({ produto: p, cliente: clienteDe(p), campanhas: [...m.entries()].map(([c, ls]) => ({ campanha: c, ls })).sort((a, b) => a.campanha.localeCompare(b.campanha, 'pt-BR')), tipo: maisComum(linhas.filter((l) => (l.produto || '').trim() === p).map((l) => (l.tipo || '').trim()).filter(Boolean)) }))
+      .sort((a, b) => a.cliente.localeCompare(b.cliente, 'pt-BR'))
+    const kpis = [...new Set(linhas.map((l) => (l.kpi || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'))
+    const tipos = [...new Set(linhas.map((l) => (l.tipo || '').trim()).filter(Boolean))].sort()
+    return { produtos, kpis, tipos }
+  }, [linhas])
+
+  const kpiTxt = kpi.trim().toLowerCase()
+  const fmtDoKpi = useMemo(() => maisComum(linhas.filter((l) => (l.kpi || '').trim().toLowerCase() === kpiTxt && l.meta_fmt).map((l) => l.meta_fmt as string)), [linhas, kpiTxt])   // eslint-disable-line react-hooks/exhaustive-deps
+  const v = parseMeta(meta, fmtDoKpi)
+  const existe = useMemo(() => new Set(linhas.filter((l) => (l.kpi || '').trim().toLowerCase() === kpiTxt).map((l) => chave((l.produto || '').trim().toLowerCase(), (l.campanha || '').trim().toLowerCase()))), [linhas, kpiTxt])
+
+  const visiveis = produtos.filter((p) => !busca.trim() || p.cliente.toLowerCase().includes(busca.trim().toLowerCase()) || p.produto.toLowerCase().includes(busca.trim().toLowerCase()))
+  const alvo = produtos.filter((p) => sel.has(p.produto)).flatMap((p) => p.campanhas.filter((c) => !fora.has(chave(p.produto, c.campanha))).map((c) => ({ p, c })))
+  const novas = alvo.filter(({ p, c }) => !existe.has(chave(p.produto.toLowerCase(), c.campanha.toLowerCase())))
+  const marcar = (p: string, on: boolean) => setSel((s) => { const n = new Set(s); on ? n.add(p) : n.delete(p); return n })
+
+  async function salvar() {
+    setErr('')
+    if (!kpi.trim()) return setErr('Digite o nome do indicador.')
+    if (!sel.size) return setErr('Escolha pelo menos um cliente.')
+    if (!novas.length) return setErr(alvo.length ? 'Esse indicador já existe em todas as campanhas escolhidas. Para mudar a meta, edite na aba “Base de metas”.' : 'Escolha pelo menos uma campanha.')
+    if (novas.length > 2000) return setErr('São mais de 2.000 campanhas de uma vez. Escolha menos clientes.')
+    setBusy(true)
+    const linhasNovas = novas.map(({ p, c }) => {
+      const ref = c.ls[0]
+      return { campanha: c.campanha, kpi: kpi.trim(), meta_num: v.num, meta_txt: v.txt, meta_fmt: v.fmt, mes: maisComum(c.ls.map((l) => l.mes || '').filter(Boolean)) ?? ref.mes, periodo: maisComum(c.ls.map((l) => l.periodo || '').filter(Boolean)) ?? ref.periodo, produto: p.produto, tipo: tipo.trim() || p.tipo }
+    })
+    const r = await criar(linhasNovas)
+    setBusy(false)
+    if (typeof r === 'string') return setErr(r)
+    onFeito(`Indicador “${kpi.trim()}” criado em ${r.criadas.toLocaleString('pt-BR')} campanha${r.criadas === 1 ? '' : 's'} de ${sel.size} cliente${sel.size === 1 ? '' : 's'}${metaVazia(v) ? ' (sem meta ainda)' : ' com meta ' + fmtMeta(v)}.${r.ignoradas ? ` ${r.ignoradas} já existiam e foram mantidas.` : ''}`)
+  }
+
+  return (
+    <Modal title="Novo indicador" onClose={() => !busy && onClose()} wide>
+      {err && <Msg kind="erro">{err}</Msg>}
+      <div className="grid gap-3 md:grid-cols-3">
+        <label className="text-sm md:col-span-2"><span className="mb-1 block font-medium text-slate-600">Indicador (KPI) *</span>
+          <input className={inp} list="novo-kpis" value={kpi} onChange={(e) => setKpi(e.target.value)} placeholder="Nome do indicador (ou escolha um existente)" autoFocus />
+          <datalist id="novo-kpis">{kpis.map((k) => <option key={k} value={k} />)}</datalist></label>
+        <label className="text-sm"><span className="mb-1 block font-medium text-slate-600">Meta</span>
+          <input className={inp} value={meta} onChange={(e) => setMeta(e.target.value)} placeholder="85% · 00:04:30 · 650" />
+          <span className="mt-1 block text-xs text-slate-500">{meta.trim() ? <>vai ficar <b className="text-ink">{fmtMeta(v) || 'sem meta'}</b></> : 'Pode deixar em branco e informar depois.'}</span></label>
+        <label className="text-sm md:col-span-3"><span className="mb-1 block font-medium text-slate-600">Pilar (tipo)</span>
+          <input className={inp + ' md:!w-72'} list="novo-tipos" value={tipo} onChange={(e) => setTipo(e.target.value)} placeholder="Em branco = o do próprio cliente" />
+          <datalist id="novo-tipos">{tipos.map((t) => <option key={t} value={t} />)}</datalist></label>
+      </div>
+
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <span className="text-sm font-medium text-slate-600">Clientes que recebem o indicador *</span>
+        <input className={inp + ' !w-56'} placeholder="Buscar cliente…" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar cliente" />
+        <button type="button" className={btnG + ' ' + btnSm} onClick={() => setSel(new Set([...sel, ...visiveis.map((p) => p.produto)]))}>Marcar {busca.trim() ? 'os da busca' : 'todos'}</button>
+        <button type="button" className={btnG + ' ' + btnSm} onClick={() => setSel(new Set())}>Limpar</button>
+      </div>
+      <div className="mt-2 max-h-72 overflow-auto rounded-xl border border-[#e9ebf1]">
+        {visiveis.map((p) => {
+          const marcado = sel.has(p.produto), abre = aberto === p.produto
+          const ativas = p.campanhas.filter((c) => !fora.has(chave(p.produto, c.campanha))).length
+          return (
+            <div key={p.produto} className="border-b border-[#eef0f4] last:border-0">
+              <div className="flex items-center gap-2 px-3 py-2 text-sm">
+                <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2"><input type="checkbox" checked={marcado} onChange={(e) => marcar(p.produto, e.target.checked)} /><span className="truncate font-medium text-ink">{p.cliente}</span></label>
+                <span className="whitespace-nowrap text-xs text-slate-500">{marcado ? `${ativas} de ${p.campanhas.length}` : p.campanhas.length} campanha{p.campanhas.length === 1 ? '' : 's'}</span>
+                <button type="button" className="text-xs font-medium text-turq hover:underline" onClick={() => setAberto(abre ? null : p.produto)}>{abre ? 'Fechar' : 'Escolher campanhas'}</button>
+              </div>
+              {abre && <div className="max-h-48 overflow-auto bg-[#fafbfd] px-9 py-2 text-[13px]">
+                {p.campanhas.map((c) => { const k = chave(p.produto, c.campanha); return (
+                  <label key={k} className="flex cursor-pointer items-center gap-2 py-0.5"><input type="checkbox" checked={!fora.has(k)} onChange={(e) => setFora((f) => { const n = new Set(f); e.target.checked ? n.delete(k) : n.add(k); return n })} />
+                    <span className="truncate">{c.campanha}</span>{existe.has(chave(p.produto.toLowerCase(), c.campanha.toLowerCase())) && <span className="rounded bg-[#f1f2f7] px-1.5 text-[10px] text-slate-500">já tem este indicador</span>}</label>) })}
+              </div>}
+            </div>
+          )
+        })}
+        {!visiveis.length && <p className="p-4 text-center text-sm text-slate-500">Nenhum cliente encontrado.</p>}
+      </div>
+
+      <p className="mt-3 text-xs text-slate-500">Mês e período de cada campanha seguem os das linhas que ela já tem na base. {sel.size ? <b className="text-ink">{novas.length.toLocaleString('pt-BR')} linha{novas.length === 1 ? '' : 's'} nova{novas.length === 1 ? '' : 's'}{alvo.length > novas.length ? ` (${alvo.length - novas.length} já existem e serão mantidas)` : ''}.</b> : null}</p>
+      <div className="mt-3 flex justify-end gap-2">
+        <button className={btnG} onClick={onClose} disabled={busy}>Cancelar</button>
+        <button className={btnP} onClick={salvar} disabled={busy || !kpi.trim() || !sel.size}>{busy ? 'Criando…' : 'Criar indicador'}</button>
+      </div>
+    </Modal>
   )
 }

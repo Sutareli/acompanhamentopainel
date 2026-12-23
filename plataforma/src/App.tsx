@@ -117,7 +117,7 @@ export default function App() {
   const gestor1a1 = profile.perfil === 'analista_sr' || profile.perfil === 'gerente'   // 1:1: só quem é is_manager() no banco
   const diretor = profile.perfil === 'diretor'   // visão gerencial: só 4 itens à vista; o resto fica em "Demais itens"
   const soMetas = !!profile.so_metas   // conta só do Cadastro de metas: entra direto nele e não vê o resto
-  const veMetas = viewer || soMetas || !!profile.edita_metas
+  const veMetas = viewer || soMetas || !!profile.edita_metas || profile.perfil === 'analista'
   const ITEM_METAS: [string, string, string] = ['cadmetas', '', 'Cadastro de metas']
   const page = soMetas ? 'cadmetas' : pg ?? (diretor ? 'projetos' : viewer && MOSTRAR_ATENCAO ? 'atencao' : 'painel')
   const unificado = chave.ativo && !soMetas
@@ -125,7 +125,7 @@ export default function App() {
   const doMenu = unificado ? ITEMS.filter(([k]) => k !== 'micro').map((i): [string, string, string] => (i[0] === 'painel' ? ['painel', '', 'To do'] : i)) : ITEMS
   const todos: [string, string, string][] = soMetas ? [ITEM_METAS] : viewer
     ? [...(MOSTRAR_ATENCAO ? [['atencao', '', 'Atenção'] as [string, string, string]] : []), ...doMenu, ['equipe', '', canSeeAdmin(profile.perfil) ? 'Gestão da equipe' : 'Visão consolidada'], ['cockpit', '', 'Cockpit'], ...(gestor1a1 ? [['umaum', '', 'Jornada 1:1'] as [string, string, string]] : []), ...(canSeeAdmin(profile.perfil) ? [['acessos', '', 'Acesso da equipe'] as [string, string, string]] : []), ...(canSeeAdmin(profile.perfil) ? [['semanal', '', 'Status Rocco'] as [string, string, string]] : []), ...(canViewAll(profile.perfil) ? [...(MOSTRAR_VALIDACAO_METAS ? [['metas', '', 'Validação de metas'] as [string, string, string]] : []), ITEM_METAS] : []), ['csat', '', 'C-SAT Rocco'], ['saude', '', 'Índice de Saúde'], ...BACKLOG_ITEMS, ...(canSeeAdmin(profile.perfil) ? IMPORT_ITEM : [])]
-    : [...doMenu.filter(([k]) => k !== 'config'), ...(profile.perfil === 'analista' ? [['cockpit', '', profile.lidera_guardioes ? 'Cockpit e guardiões' : 'Meu cockpit'] as [string, string, string], ...(lider ? [['fixas', '', 'Atividades dos guardiões'] as [string, string, string]] : []), ['minhajornada', '', 'Minha jornada 1:1'] as [string, string, string], ['csat', '', 'C-SAT Rocco'] as [string, string, string], ['saude', '', 'Índice de Saúde'] as [string, string, string]] : []), ...(profile.edita_metas ? [ITEM_METAS] : []), ...BACKLOG_ITEMS]   // Analistas e Guardiões não veem Configurações
+    : [...doMenu.filter(([k]) => k !== 'config'), ...(profile.perfil === 'analista' ? [['cockpit', '', profile.lidera_guardioes ? 'Cockpit e guardiões' : 'Meu cockpit'] as [string, string, string], ...(lider ? [['fixas', '', 'Atividades dos guardiões'] as [string, string, string]] : []), ['minhajornada', '', 'Minha jornada 1:1'] as [string, string, string], ['csat', '', 'C-SAT Rocco'] as [string, string, string], ['saude', '', 'Índice de Saúde'] as [string, string, string]] : []), ...(profile.edita_metas || profile.perfil === 'analista' ? [ITEM_METAS] : []), ...BACKLOG_ITEMS]   // Analistas e Guardiões não veem Configurações
   const PRINCIPAIS_DIRETOR = ['projetos', unificado ? 'painel' : 'micro', 'melhorias', 'backlog', 'csat', 'saude']
   const principais = diretor ? PRINCIPAIS_DIRETOR.map((k) => todos.find(([x]) => x === k)!).filter(Boolean) : todos
   const demais: [string, string, string][] = diretor ? [...todos.filter(([k]) => !PRINCIPAIS_DIRETOR.includes(k)), ['seguranca', '', 'Segurança']] : []
